@@ -7,6 +7,7 @@ import re
 import shutil
 import struct
 import sys
+import textwrap
 sys.dont_write_bytecode = True  # importing check_site must not leave legible/__pycache__/
 from pathlib import Path
 from dataclasses import dataclass, field
@@ -14,7 +15,7 @@ from datetime import datetime
 from types import SimpleNamespace
 from urllib.parse import quote
 
-from common import (BuildError, fail, get_git_info, load_site_config, read_text, report_lines,
+from common import (BuildError, fail, get_git_commit_message, get_git_info, load_site_config, read_text, report_lines,
                     resolve_site_url, write_text)
 import check_site
 from minify import minify_css, minify_html
@@ -781,6 +782,14 @@ class _Box:
 
     def hr(self): print('╠' + '═' * self.W + '╣')
     def row(self, label, value): print(f'║  {label:<{self.LBL}}: {str(value):<{self.COL}}║')
+
+    def wrapped_row(self, label, value):
+        """Print a row whose value may span lines without changing the box width."""
+        lines = textwrap.wrap(str(value), width=self.COL, break_long_words=True, break_on_hyphens=False) or ['']
+        self.row(label, lines[0])
+        for line in lines[1:]:
+            print(f'║  {"":<{self.LBL}}  {line:<{self.COL}}║')
+
     def centered(self, text): print(f'║{text.center(self.W)}║')
     def empty(self): print(f'║{" " * self.W}║')
 
@@ -821,7 +830,8 @@ def _report_findings(box, success, errors, warnings, strict):
 
 def print_report(banner, success, errors, warnings, generated, total_bytes, out, minify,
                  git_branch, git_commit, build_time,
-                 total_html_before, total_html_after, css_size_before, css_size_after, strict=False):
+                 total_html_before, total_html_after, css_size_before, css_size_after, strict=False,
+                 git_commit_message='unknown'):
     box = _Box()
     print('╔' + '═' * box.W + '╗')
     box.empty()
@@ -835,6 +845,7 @@ def print_report(banner, success, errors, warnings, generated, total_bytes, out,
     box.row('Status', '✓  SUCCESS' if success else '✗  FAILED')
     box.row('Branch', git_branch)
     box.row('Commit', git_commit)
+    box.wrapped_row('Commit Message', git_commit_message or 'unknown')
     box.row('Build Time', build_time)
     box.row('Pages Generated', str(generated))
     box.row('Total Size', f'{total_bytes:,} bytes')
@@ -920,6 +931,7 @@ def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site
     root = Path(root)
     site = load_site(root, site_url_override)
     git_branch, git_commit = get_git_info(root)
+    git_commit_message = get_git_commit_message(root)
     build_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     out = Path(out_dir or root / 'dist')
     css_size_before, css_size_after = _prepare_output(root, out, minify)
@@ -955,6 +967,7 @@ def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site
         git_branch=git_branch,
         git_commit=git_commit,
         build_time=build_time,
+        git_commit_message=git_commit_message,
         total_html_before=writer.html_before,
         total_html_after=writer.html_after,
         css_size_before=css_size_before,

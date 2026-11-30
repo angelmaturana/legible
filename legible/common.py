@@ -93,6 +93,18 @@ def _first_env(names):
     return None
 
 
+def get_git_commit_message(root):
+    """Return the subject (first line) of HEAD's commit, or 'unknown' when Git is unavailable."""
+    try:
+        message = subprocess.check_output(['git', 'log', '-1', '--format=%s', 'HEAD'], cwd=root, text=True,
+                                          stderr=subprocess.DEVNULL)
+        # A commit subject is normally one line, but normalize whitespace before printing it in the report.
+        message = re.sub(r'\s+', ' ', message).strip()
+        return ''.join(char for char in message if char.isprintable()) or 'unknown'
+    except Exception:
+        return 'unknown'
+
+
 def get_git_info(root):
     """(branch, commit) for the reports. Git is optional: any failure gives 'unknown'."""
     git_branch = _first_env(_BRANCH_ENV_VARS)

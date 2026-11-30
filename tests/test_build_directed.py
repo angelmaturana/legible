@@ -20,6 +20,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'legible'))
 sys.path.insert(0, str(HERE))
 import build  # noqa: E402
+import common  # noqa: E402
 import report_cases as G  # noqa: E402
 
 USAGE = build.USAGE
@@ -28,6 +29,19 @@ SRC = 'src/data/site.json'
 
 def entry(label='A', url='/a/', **extra):
     return {'label': label, 'url': url, **extra}
+
+
+class TestGitCommitMessage(unittest.TestCase):
+    def test_reads_and_normalizes_the_commit_subject(self):
+        with mock.patch.object(common.subprocess, 'check_output', return_value='feat: add report\n') as run:
+            self.assertEqual(common.get_git_commit_message('/repo'), 'feat: add report')
+        run.assert_called_once_with(['git', 'log', '-1', '--format=%s', 'HEAD'], cwd='/repo', text=True,
+                                    stderr=common.subprocess.DEVNULL)
+
+    def test_returns_unknown_when_git_is_unavailable(self):
+        with mock.patch.object(common.subprocess, 'check_output', side_effect=OSError('git not found')):
+            self.assertEqual(common.get_git_commit_message('/repo'), 'unknown')
+
 
 
 class TestNavItems(unittest.TestCase):
@@ -262,6 +276,19 @@ class TestPrintReport(unittest.TestCase):
         self.assertIn(G.LONG_OUT, self.report('LONG_PATH'))
         self.assertIn('feature/' + 'b' * 40, self.report('LONG_PATH'))
 
+    def test_a_long_commit_message_wraps_without_widening_the_box(self):
+        report = self.report('LONG_COMMIT_MESSAGE')
+        lines = report.splitlines()
+        start = next(i for i, line in enumerate(lines) if line[3:18].strip() == 'Commit Message')
+        parts = [lines[start][20:70].strip()]
+        for line in lines[start + 1:]:
+            if line.startswith('║  ') and not line[3:18].strip() and line[18:20] == '  ':
+                parts.append(line[20:70].strip())
+            else:
+                break
+        self.assertEqual(' '.join(parts), G.LONG_COMMIT_MESSAGE.strip())
+        self.assertTrue(all(len(line) == 71 for line in lines))
+
     def test_success_and_failure_headers(self):
         self.assertIn('✓  BUILD SUCCESS', self.report('SUCCESS_CLEAN'))
         self.assertIn('Site ready for deployment', self.report('SUCCESS_CLEAN'))
@@ -277,11 +304,12 @@ class TestPrintReport(unittest.TestCase):
 
     def test_the_fixed_rows(self):
         rows = self.rows('SUCCESS_CLEAN')
-        self.assertEqual({k: rows[k] for k in ('Branch', 'Commit', 'Build Time', 'Pages Generated', 'Total Size',
-                                               'Output Dir', 'Minify')},
-                         {'Branch': 'main', 'Commit': 'abc1234', 'Build Time': '2026-01-01 12:00:00',
-                          'Pages Generated': '7', 'Total Size': '12,345 bytes', 'Output Dir': 'dist',
-                          'Minify': 'True'})
+        self.assertEqual({k: rows[k] for k in ('Branch', 'Commit', 'Commit Message', 'Build Time',
+                                               'Pages Generated', 'Total Size', 'Output Dir', 'Minify')},
+                         {'Branch': 'main', 'Commit': 'abc1234',
+                          'Commit Message': 'feat: add local SEO metadata',
+                          'Build Time': '2026-01-01 12:00:00', 'Pages Generated': '7',
+                          'Total Size': '12,345 bytes', 'Output Dir': 'dist', 'Minify': 'True'})
 
     def test_size_breakdown_and_percentages(self):
         rows = self.rows('SUCCESS_CLEAN')
