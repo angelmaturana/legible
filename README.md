@@ -8,6 +8,7 @@
 [![Runtime dependencies: none](https://img.shields.io/badge/runtime%20dependencies-none-2ea44f)](#requirements)
 [![Client-side JavaScript: none](https://img.shields.io/badge/client--side%20JavaScript-none-ff6b6b)](#requirements)
 [![Schema.org](https://img.shields.io/badge/structured%20data-Schema.org-1a73e8)](https://schema.org/)
+[![Version 1.0.0](https://img.shields.io/badge/version-1.0.0-blue)](CHANGELOG.md)
 [![MIT License](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
 </div>
@@ -42,7 +43,7 @@ Set `site_url` in `src/data/site.json` to the real HTTPS origin before deploying
 
 ## Build a site with an AI
 
-The zip is a generic base. Attach it to an AI assistant and give one command, always in English whatever language you speak:
+The repository (or a zip of it) is a generic base. Attach it to an AI assistant and give one command, always in English whatever language you speak:
 
 | Command | What happens |
 |---|---|
@@ -88,7 +89,7 @@ Publish directory:  dist
 Environment:        SITE_URL=https://your-domain.com
 ```
 
-A failed validation exits non-zero, so a host that checks the exit code will not publish a broken build. Details and alternatives (unminified output, non-fatal warnings) are in [`DOCUMENTATION.md`](DOCUMENTATION.md).
+A failed validation exits non-zero, so a host that checks the exit code will not publish a broken build. The included `wrangler.toml` serves `dist/` as static assets on Cloudflare Workers (`npx wrangler deploy` after a build); change its `name` or delete it if you deploy elsewhere. Details and alternatives (unminified output, non-fatal warnings) are in [`DOCUMENTATION.md`](DOCUMENTATION.md).
 
 ## Scope and limitations
 
@@ -97,9 +98,13 @@ A failed validation exits non-zero, so a host that checks the exit code will not
 - The legal pages are templates, not legal advice: review them before publishing.
 - Interactive features (a booking engine, a cart, a form with a backend, a map) need JavaScript or a backend and are outside the base.
 
+## Versioning
+
+`legible` follows [Semantic Versioning](https://semver.org/). The current version is in [`VERSION`](VERSION), each release is a Git tag `vX.Y.Z`, and every change is listed in [`CHANGELOG.md`](CHANGELOG.md). A change that makes an existing site stop building is a new MAJOR version and is marked **Breaking** in the changelog.
+
 ## Contributing
 
-`legible/` and `tests/` are deliberately fixed (see `AGENTS.md`); a change there needs an explicit, named reason and keeps the suite and the strict validator green. Run the quick-start checks above before submitting, and record any engine change in `CHANGELOG.md`.
+`legible/` and `tests/` are deliberately fixed (see `AGENTS.md`); a change there needs an explicit, named reason and keeps the suite and the strict validator green. Branches, commit messages, the checks to run before a pull request and the release process are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## License
 

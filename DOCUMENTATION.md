@@ -1,6 +1,6 @@
 # legible: technical reference
 
-`legible` turns the files in `src/` into a static site in `dist/`. This file is the reference for the engine and the data model. The procedure for an AI is in [`AGENTS.md`](AGENTS.md); how to use the project is in [`README.md`](README.md). The standard expected for audits, design and engine changes is in [`SKILLS.md`](SKILLS.md), which links here instead of copying this reference.
+`legible` turns the files in `src/` into a static site in `dist/`. This file is the reference for the engine and the data model; what changed between versions is in [`CHANGELOG.md`](CHANGELOG.md). The procedure for an AI is in [`AGENTS.md`](AGENTS.md); how to use the project is in [`README.md`](README.md). The standard expected for audits, design and engine changes is in [`SKILLS.md`](SKILLS.md), which links here instead of copying this reference.
 
 ## What it is and what it is not
 
@@ -256,12 +256,14 @@ Reference for people; an AI building a site does not handle this (`AGENTS.md`).
 Publish `dist/` on any static host (Cloudflare Pages, GitHub Pages, Netlify, Render, S3 behind a CDN, Nginx):
 
 ```text
-Build command:      ./legible/build.sh
+Build command:      python3 legible/build.py --all
 Publish directory:  dist
 Environment:        SITE_URL=https://your-domain.com
 ```
 
-A failed validation exits non-zero, so the host will not publish a broken build.
+A failed validation exits non-zero, so the host will not publish a broken build. `./legible/build.sh` is the same command for a host that expects a shell script.
+
+`wrangler.toml` at the root serves `dist/` as static assets on Cloudflare Workers: build, then run `npx wrangler deploy`. Change its `name` to your own project, or delete the file if you deploy elsewhere; the engine does not read it.
 
 ## Brand and design notes
 

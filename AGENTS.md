@@ -32,7 +32,7 @@ Example: `legible start name: Casa Lola; activity: family restaurant; city: Sevi
 | Improve, refactor or change `legible/`, `tests/` or the architecture | Explain that the engine is deliberately fixed and ask which need it would solve. Check whether `src/` can meet it. Enter engine mode only if the user confirms (the words `engine mode` plus a named change count as confirmation) |
 | Anything else, or two instructions that conflict | Stop, say what is missing or contradictory, and ask ONE question |
 
-**Engine mode** has no file: say `Engine mode on: <the change>` when you enter and end your final message with `Engine mode off` and what changed. Make the smallest change, add no dependency, keep the tests and the strict validator green, and never weaken a test or a validator rule. Add one line to `CHANGELOG.md`.
+**Engine mode** has no file: say `Engine mode on: <the change>` when you enter and end your final message with `Engine mode off` and what changed. Make the smallest change, add no dependency, keep the tests and the strict validator green, and never weaken a test or a validator rule. Add one line under `[Unreleased]` in `CHANGELOG.md`.
 
 ## Interview (`legible start` without data)
 
@@ -102,4 +102,5 @@ If a test fails on the adapted site, first check whether your change caused it. 
 
 - `src/`: what you edit (`data/`, `pages/`, `partials/`, `layout.html`, `css/`, `static/`).
 - `legible/`: build, validator (`check_site.py`), dev server. `tests/`: the suite. Neither is edited. Engine mode only: to add a validator rule follow "How to add a rule to the validator" in `DOCUMENTATION.md`; the order of `PAGE_RULES` is the order of the messages.
+- `CHANGELOG.md`, `CONTRIBUTING.md`, `VERSION`: history, Git workflow and release process (engine mode only).
 - `README.md`: what `legible` is and how to use it. `DOCUMENTATION.md`: technical reference. `SKILLS.md`: depth for audits, design, AI-search policy and engine mode; read it only for those. If either differs from this file on a procedure, a command or a limit, follow this file.
