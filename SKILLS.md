@@ -68,8 +68,8 @@ La estructura de carpetas está en [`DOCUMENTATION.md` › Structure](DOCUMENTAT
 | Zona | Se edita | Notas |
 |---|---|---|
 | `src/` (`data/`, `pages/`, `partials/`, `layout.html`, `css/`, `static/`) | Sí (modos A y B) | Lo que adapta la IA |
-| `legible/` (`common.py`, `build.py`, `check_site.py`, `minify.py`, `dev.py`, `run_all.py`, `build.sh`) | Solo modo C | Motor fijo |
-| `tests/` (`fixtures.py`, `report_cases.py`, `test_engine.py`, `test_build_directed.py`, `test_site.py`, `test_validator*.py`, `golden/`) | Solo modo C | `test_site.py` es el único que lee la plantilla de `src/` |
+| `legible/` (`common.py`, `build.py`, `check_site.py`, `minify.py`, `new_page.py`, `dev.py`, `run_all.py`, `build.sh`) | Solo modo C | Motor fijo |
+| `tests/` (`fixtures.py`, `report_cases.py`, `test_engine.py`, `test_build_directed.py`, `test_site.py`, `test_validator*.py`, `golden/`, `new_page_kit.py`, `test_new_page*.py`) | Solo modo C | `test_site.py` es el único que lee la plantilla de `src/` |
 
 El flujo de `build()` (carga y validación de `site.json` → marcadores → composición → escritura → minificado → validación → informe, código de salida 0/1) está en [`DOCUMENTATION.md` › Architecture and flow](DOCUMENTATION.md).
 
@@ -81,7 +81,7 @@ El flujo de `build()` (carga y validación de `site.json` → marcadores → com
 | Front matter | `title`, `description` (obligatorios), `updated`, `robots`, `canonical` (`auto`/`none`), `active`. Una línea `clave: valor`; **sin valores multilínea ni YAML** |
 | Nodo principal | En `entity.json`, `@id` terminado en `/#business`, `@type` libre (texto o lista) |
 | Rutas | `pages/x/index.html` → `/x/`; `index.html` → `/`; `404.html` → `/404.html` |
-| CLI y entorno | Flags de `build.py`, `check_site.py`, `dev.py`, `run_all.py`; variables `SITE_URL`, `CSS_MINIFY`, `CHECK_STRICT`; códigos de salida 0 (ok) y 1 (error, validación fallida o warning con `--strict`) |
+| CLI y entorno | Flags de `build.py`, `check_site.py`, `new_page.py`, `dev.py`, `run_all.py`; variables `SITE_URL`, `CSS_MINIFY`, `CHECK_STRICT`; códigos de salida 0 (ok) y 1 (error, validación fallida o warning con `--strict`) |
 | Formato de errores | `✗ <LABEL>: <mensaje>` con **fichero y arreglo nombrados** |
 | Idiomas | `en` y `es` (`LANGUAGES` + tabla `UI` con las mismas claves) |
 
@@ -172,7 +172,7 @@ El motor solo se toca si el usuario escribe `engine mode` **más un cambio con n
 4. **Compatibilidad hacia atrás por defecto.** Si un sitio que hoy compila dejaría de compilar, es **Breaking**: se marca, se justifica y se ofrece migración o un mensaje de error que guíe.
 5. **Sin regresión.** Los tests existentes siguen verdes; ninguno se modifica salvo que el propio test sea la especificación que cambia y el usuario lo haya confirmado.
 6. **Sincroniza la documentación** que describa lo que cambió (reglas del validador, marcadores, comandos) y, si afecta a una sección de este fichero, esa sección.
-7. **Una línea en `CHANGELOG.md`** (Keep a Changelog; marca **Breaking** si procede).
+7. **Una línea bajo `[Unreleased]` en `CHANGELOG.md`** (Keep a Changelog; marca **Breaking** si procede).
 
 ### 5.4 Cierre
 
@@ -264,9 +264,9 @@ Los cinco principios del proyecto están en [`DOCUMENTATION.md` › Principles](
 | **Nuevo idioma** | `LANGUAGES` y una entrada **completa** en `UI` (mismas claves que `en`) en `build.py`; luego `language` y traducir páginas y legales | Prueba que compila y valida en estricto |
 | **Nuevo marcador derivado** | La tabla de valores del sitio; si es reservado, `RESERVED_MARKERS`; documentar en “Markers” | Un `site.json` que ya usaba ese nombre pasa a error: **Breaking** |
 | **Nueva clave de front matter** | `compose_page` / `_write_pages`; documentar en la tabla de front matter | Es de una línea; sin listas ni YAML |
-| **Nueva regla del validador** | `check_site.py` + test en `test_validator.py` + fila en la tabla de reglas de `DOCUMENTATION.md` | Error vs warning (5.5); el modo estricto la hará fallar |
+| **Nueva regla del validador** | Sigue [`DOCUMENTATION.md` › How to add a rule to the validator](DOCUMENTATION.md): `check_site.py`, fila en `tests/test_validator_rules.py`, *golden* regenerado a mano y fila en la tabla de reglas | Error vs warning (5.5); el modo estricto la hará fallar |
 | **Nueva clave `ui`** | `UI` en **todos** los idiomas; se publica como `{{ui_<clave>}}` | Si falta en un idioma, el build falla |
-| **Nuevo estático de texto con marcadores** | `TEXT_STATIC_SUFFIXES` solo normaliza LF; los marcadores **solo se resuelven en `robots.txt` y `llms.txt`** (`_write_site_files`) | Ver límite 17.2 |
+| **Nuevo estático de texto con marcadores** | `TEXT_STATIC_SUFFIXES` solo normaliza LF; los marcadores **solo se resuelven en `robots.txt` y `llms.txt`** (`_write_site_files`); el validador solo busca marcadores sin resolver en `.html` | Ampliarlo es cambio de motor |
 | **Cambio del contrato de `dist/`** | `_prepare_output`, `check_out_dir` y los tests de humo | Los hosts publican `dist/`; casi siempre Breaking |
 
 ### 7.4 ADR corto para decidir
@@ -349,7 +349,7 @@ Una hoja, *mobile-first*, 10 secciones numeradas: 1 Tokens · 2 Base · 3 Tipogr
 
 ### 9.2 Tokens (`:root`)
 
-La lista vive en el propio `:root` de `site.css`; no la copies aquí. Familias: **superficies** (`--bg*`, `--surface-2`), **líneas** (`--line`, `--edge`, `--nav-line`), **texto** (`--text*`), **marca y estado** (`--accent*`, `--success`, `--warn`, brillos y solapes, `--whatsapp*`), **tipografía** (`--font-*`) y **medidas** (`--r*`, `--gap`, `--hero-top`, `--breadcrumb-*`, `--logo-ratio`). `color-scheme` también se declara en `:root` pero no cuenta como token.
+La lista vive en el propio `:root` de `site.css`; no la copies aquí. Familias: **superficies** (`--bg*`, `--surface-2`), **líneas** (`--line`, `--edge`, `--nav-line`), **texto** (`--text*`), **marca y estado** (`--accent*`, `--success`, `--warn`, brillos y solapes, `--whatsapp*`), **tipografía** (`--font-*`) y **medidas** (`--header-h`, `--r-*`, `--z-*`, `--gap`, `--hero-top`, `--breadcrumb-*`, `--logo-ratio`). `color-scheme` también se declara en `:root` pero no cuenta como token.
 
 **Nombres antiguos prohibidos** (un test falla si reaparecen): `--ink`, `--soft`, `--muted`, `--accent-ink`, `--blue`, `--blue-2`, `--glow-teal`, `--glow-amber`, `--s1`, `--s2`, `--s3`, `--term`, `--deep`, `--deep-line`, `--line-2`, `--green`, `--amber`, `--font-mono`.
 
@@ -362,18 +362,18 @@ La lista vive en el propio `:root` de `site.css`; no la copies aquí. Familias: 
 | `theme_color` (`site.json`) = `--bg`; `color-scheme` de `:root` y del `<meta>` coinciden con la luminosidad de `--bg` | Un tema claro cambia ambos (y la imagen social debería acompañar) |
 | Sin `transition*`, `animation*`, `@keyframes`, `scroll-behavior`, `will-change` | Feedback inmediato con color, forma, subrayado o contorno |
 | `:focus-visible { outline: Npx solid var(--accent) }`; jamás `outline: none/0` | No sustituyas el contorno por sombras |
-| `min-height ≥ 44px` en `.site-header nav a`, `.site-header nav li ul a`, `.footer-nav a`, `.footer-contact-item`, `.footer-logo`, `.breadcrumb a`, `.button`; botón de menú de 44×44 | Todo componente accionable nuevo cumple 44 px |
+| `min-height ≥ 44px` en `.nav-link`, `.nav-sublink`, `.footer-nav a`, `.footer-contact-item`, `.footer-logo`, `.breadcrumb a`, `.button`; botón de menú de 44×44 | Todo componente accionable nuevo cumple 44 px |
 | Los tests ignoran los **comentarios** CSS (el helper `stylesheet()` los elimina) | Documenta decisiones en comentarios de sección sin disparar reglas |
 | Un solo `@media (forced-colors: active)` con **una sola** regla | No lo amplíes sin cambiar el test |
 | Toda clase se usa en una página o la escribe el motor; todo token se usa y todo uso está definido | **No se puede añadir un token ni una clase “por si acaso”** |
 | `var(--logo-ratio)` exactamente 2 veces fuera de `:root`; prohibido `aspect-ratio: <número>` suelto | Proporción nueva = token nuevo, usado |
-| `.site-header nav` móvil con `overflow-y: auto`, `max-height: calc(100dvh…)` y `overscroll-behavior: contain` | No lo quites |
+| `.site-nav` móvil con `overflow-y: auto`, `max-height: calc(100dvh - var(--header-h))` y `overscroll-behavior: contain` | No lo quites |
 
 ### 9.4 Buenas prácticas dentro de esas reglas
 
 - `grid`, `flex`, `gap`, `clamp()`, `min()`, `max()`, propiedades lógicas, `dvh`, `content-visibility`.
 - **Medida de lectura < 80 caracteres** (`max-width` en `ch`); interlineado del cuerpo 1,5–1,7.
-- **Mobile-first**; los puntos de ruptura los dicta el contenido (hoy: 640, 768, 901, 960 y 1100/1101 px).
+- **Mobile-first**; los puntos de ruptura los dicta el contenido (solo 640, 768, 960 y 1100 px; un test lo vigila).
 - **Especificidad bajo control:** sin `!important`; ordena por especificidad creciente.
 - **Nombres de clase por función** (`.page-note`), no por apariencia (`.mt-15`).
 - **`minify_css` es regex.** Protege cadenas, `url()` y `unicode-range`, y compacta `calc/min/max/clamp`. **Cualquier sintaxis nueva** (anidamiento, `@layer`, `@container`, `@supports` complejos) se **verifica con `--minify true`** y su salida; no se asume que sobreviva *(no probado)*.
@@ -701,13 +701,13 @@ ni contenido masivo. Pregúntame la política de bots una vez; si la decido, apl
 Hallazgos de la última revisión que conviene tener presentes (verificados leyendo el código salvo que se indique):
 
 1. **Un solo idioma por sitio.** No hay `hreflang` ni rutas por idioma (7.2).
-2. **Marcadores en estáticos.** `DOCUMENTATION.md` y `README.md` dicen que los marcadores funcionan en “un fichero estático de texto”, pero el código solo los resuelve en `robots.txt` y `llms.txt`; en otros (p. ej. un `.webmanifest`) un `{{x}}` se copiaría tal cual, y el validador solo busca marcadores sin resolver en `.html`.
+2. **Marcadores en estáticos.** Solo se resuelven en `robots.txt` y `llms.txt`; en otro estático (p. ej. un `.webmanifest`) un `{{x}}` se copiaría tal cual, y el validador solo busca marcadores sin resolver en `.html`.
 3. **El pie usa `datetime.now()`** para `{{year}}`: la salida no es reproducible bit a bit al cruzar de año.
 4. **`get_git_info` lee `RENDER_GIT_BRANCH`/`RENDER_GIT_COMMIT`:** acoplamiento leve a un host, solo para el informe; degrada a `unknown`.
 5. **El front matter es de una línea por clave.**
 6. **No se comprueba** el vocabulario de schema.org, los enlaces externos, el peso de imágenes ni los Core Web Vitals (11.6).
 7. **`minify_css` es regex:** la sintaxis CSS moderna nueva debe probarse con minificación activa *(inferencia, no probado)*.
-8. **Python 3.10 no se ha probado** en esta revisión: solo había 3.12. Los resultados son de 3.12 *(NOT RUN en 3.10)*.
+8. **Python 3.10 y 3.11 no se han probado:** la suite se ha ejecutado en 3.12 y 3.13 *(NOT RUN en 3.10 y 3.11)*.
 
 Cuando uno de estos puntos se resuelva, bórralo de aquí en el mismo cambio.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Infrastructure of `check_site.py`: `Findings`, `PageCtx`, the JSON-LD parsed once (`p.ld_docs`) (F5) and `PAGE_RULES` (F6).
+"""Infrastructure of `check_site.py`: `Findings`, `PageCtx`, the JSON-LD parsed once (`p.ld_docs`) and `PAGE_RULES`.
 
     python3 -B -m unittest tests.test_validator_infra
 """
@@ -197,7 +197,7 @@ class TestFaqEntryPoints(T._CleanBase):
 
 
 class TestPageRules(unittest.TestCase):
-    """F6: the order of `PAGE_RULES` is the order of the messages."""
+    """The order of `PAGE_RULES` is the order of the messages."""
 
     EXPECTED = (
         'rules_head', 'rules_canonical', 'rules_social', 'rules_headings', 'rules_images',

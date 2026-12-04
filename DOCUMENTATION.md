@@ -1,6 +1,6 @@
 # legible: technical reference
 
-`legible` turns the files in `src/` into a static site in `dist/`. This file is the reference for the engine and the data model. The procedure for an AI is in [`AGENTS.md`](AGENTS.md); how to use the project is in [`README.md`](README.md). The standard expected for audits, design and engine changes is in [`SKILLS.md`](SKILLS.md), which links here instead of copying this reference.
+`legible` turns the files in `src/` into a static site in `dist/`. This file is the reference for the engine and the data model; what changed between versions is in [`CHANGELOG.md`](CHANGELOG.md). The procedure for an AI is in [`AGENTS.md`](AGENTS.md); how to use the project is in [`README.md`](README.md). The standard expected for audits, design and engine changes is in [`SKILLS.md`](SKILLS.md), which links here instead of copying this reference.
 
 ## What it is and what it is not
 
@@ -83,7 +83,7 @@ A list of JSON-LD nodes added to the graph of every page: the main node (`@id` `
 
 ### Markers
 
-Write `{{name}}` in a page, a partial, `layout.html`, `entity.json` or a static text file and the build replaces it, once.
+Write `{{name}}` in a page, a partial, `layout.html`, `entity.json`, `src/static/robots.txt` or `src/static/llms.txt` and the build replaces it, once. Other static files are copied as they are.
 
 - **Site texts:** every top-level key of `site.json` whose value is text is a marker. A value that contains `{{` is an error; a key that takes a reserved name or starts with `ui_` is an error.
 - **Derived from the site:** `lang`, `og_locale`, `in_language`, `location` (city and region, only the parts that exist), `whatsapp_link`, `whatsapp_base`, `phone_digits`, `year`, `og_image_width`, `og_image_height`.
@@ -175,7 +175,7 @@ Every page the base ships, and every page an adapted site adds by copying `examp
 
 | Area | Rule |
 |---|---|
-| `<head>` | `charset`, viewport, a unique `title` (20–60 characters), a unique `description` (70–160), an absolute `https://` canonical, `robots` (`noindex` only on the legal pages and `404.html` if a page needs it), `theme-color` = `--bg`, `color-scheme`, complete `og:*`/`twitter:*`, `og:image` with `alt` and its real width/height |
+| `<head>` | `charset`, viewport, a unique `title` (20–60 characters), a unique `description` (70–160), an absolute `https://` canonical, `robots` (`noindex` only on the legal pages and `404.html` if a page needs it), `theme-color` = `--bg`, `color-scheme`, `author` (the site name), `generator` (`legible`, with no version), complete `og:*`/`twitter:*`, `og:image` with `alt` and its real width/height |
 | Language | `<html lang>` = `language`; `og:locale` and `inLanguage` agree with it |
 | JSON-LD | One `@graph` per page: the main node (`/#business`), `WebSite`, and a `WebPage` or `ContactPage` plus a `BreadcrumbList` for the page itself. URLs and dates come from `{{page_url}}`/`{{page_updated}}`. `@id`s are unique. No `FAQPage` in the base (the validator still checks one if a site adds it: its visible text must match the JSON-LD). No empty field is published |
 | Structure | One `h1`, no skipped heading levels, `<main id="main">`, a skip-to-content link, `alt` and `width`/`height` on every `<img>` |
@@ -256,12 +256,14 @@ Reference for people; an AI building a site does not handle this (`AGENTS.md`).
 Publish `dist/` on any static host (Cloudflare Pages, GitHub Pages, Netlify, Render, S3 behind a CDN, Nginx):
 
 ```text
-Build command:      ./legible/build.sh
+Build command:      python3 legible/build.py --all
 Publish directory:  dist
 Environment:        SITE_URL=https://your-domain.com
 ```
 
-A failed validation exits non-zero, so the host will not publish a broken build.
+A failed validation exits non-zero, so the host will not publish a broken build. `./legible/build.sh` is the same command for a host that expects a shell script.
+
+`wrangler.toml` at the root serves `dist/` as static assets on Cloudflare Workers: build, then run `npx wrangler deploy`. Change its `name` to your own project, or delete the file if you deploy elsewhere; the engine does not read it.
 
 ## Brand and design notes
 

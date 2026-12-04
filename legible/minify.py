@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""CSS and HTML minifiers used by build.py. Pure functions with no project knowledge (standard library only).
-Moved out of build.py as they were (plan S2: the minifiers are not rewritten)."""
+"""CSS and HTML minifiers used by build.py. Pure functions with no project knowledge (standard library only)."""
 import json
 import re
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Directed tests of the four functions of `build.py` that G4b/G4c split: `_nav_items` (and its inner `check`),
+"""Directed tests of `build.py`: `_nav_items` (and its inner `check`),
 `print_report` and `parse_args`. In process, standard library only.
 
     python3 -B -m unittest tests.test_build_directed
@@ -10,6 +10,7 @@ code cannot change what the user sees. The inputs go straight to the function: n
 import contextlib
 import io
 import os
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -301,6 +302,19 @@ class TestPrintReport(unittest.TestCase):
             self.assertNotIn('Site ready for deployment', text)
         self.assertEqual(self.rows('FAILED_ERRORS')['Status'], '✗  FAILED')
         self.assertEqual(self.rows('SUCCESS_CLEAN')['Status'], '✓  SUCCESS')
+
+    def test_the_report_names_the_version_of_legible(self):
+        for case in ('SUCCESS_CLEAN', 'FAILED_ERRORS'):
+            with self.subTest(case=case):
+                self.assertEqual(self.rows(case)['Legible Version'], common.__version__)
+
+    def test_the_version_is_semantic_and_is_the_latest_release_of_the_changelog(self):
+        self.assertRegex(common.__version__, r'^\d+\.\d+\.\d+$')
+        changelog = (Path(__file__).resolve().parent.parent / 'CHANGELOG.md').read_text(encoding='utf-8')
+        latest = re.search(r'^## \[(\d+\.\d+\.\d+)\] - \d{4}-\d{2}-\d{2}$', changelog, re.M)
+        self.assertIsNotNone(latest, 'CHANGELOG.md has no released version heading')
+        self.assertEqual(latest.group(1), common.__version__,
+                         'legible/common.py __version__ and the latest release of CHANGELOG.md must agree')
 
     def test_the_fixed_rows(self):
         rows = self.rows('SUCCESS_CLEAN')

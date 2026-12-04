@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Console and CLI of `check_site.py`: `print_check_report`, `print_prelaunch_report`, `_Box`, `_report_issues`
-and `main` (G3 of docs/PLAN-fases-restantes.md).
+and `main`.
 
     python3 -B -m unittest tests.test_validator_console
 
@@ -11,8 +11,7 @@ findings / with findings. Regenerate only by hand, reviewing the diff:
 
     UPDATE_GOLDEN=1 python3 -B -m unittest tests.test_validator_console.TestConsoleGolden.test_console_matches_golden
 
-Found while writing this (not a bug introduced here; documented, not changed -- the plan keeps G3 text/behaviour
-exactly as is): in non-strict mode, `success` is True whenever there are no *errors*, even if there are
+Known behaviour: in non-strict mode, `success` is True whenever there are no *errors*, even if there are
 warnings; `_report_issues` then takes its `if success:` branch and prints "No issues", so warnings never appear
 in the console report unless `--strict` is on. `CASE_WARNING_ONLY_NOT_STRICT` below pins this down on purpose.
 """
@@ -147,8 +146,7 @@ class TestConsoleGolden(_CleanBuild):
 
 
 class TestMainRunChecks(_CleanBuild):
-    """`main(argv)` end to end, with temporary folders, for the exit-code matrix of docs/PLAN-fases-restantes.md
-    G3: 0 clean, 1 with errors, `--strict` turns warnings into a failing exit code too."""
+    """`main(argv)` end to end, with temporary folders, for the exit-code matrix: 0 clean, 1 with errors, `--strict` turns warnings into a failing exit code too."""
 
     def run_main(self, argv):
         out, err = io.StringIO(), io.StringIO()
@@ -208,7 +206,7 @@ class TestMainPrelaunch(unittest.TestCase):
 
 
 class TestCliSmoke(unittest.TestCase):
-    """The one subprocess test the plan allows (in-process `main(argv)` calls cover the exit codes above; this
+    """The only subprocess test (in-process `main(argv)` calls cover the exit codes above; this
     one instead catches anything only a real process run would show: the shebang, running as `__main__`,
     `sys.exit(main())`, argument parsing from a real argv)."""
 

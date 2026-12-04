@@ -1,0 +1,104 @@
+# Contributing to `legible`
+
+This file is for people who change `legible` itself: the engine, the tests, the documentation or a release. To build a site with `legible`, read [`README.md`](README.md); an AI assistant follows [`AGENTS.md`](AGENTS.md).
+
+## Before you change anything
+
+`legible/` and `tests/` are deliberately fixed. A change there needs a named need that `src/` cannot meet, the smallest possible diff, no new dependency, and the suite and the strict validator green. Never weaken or skip a test or a validator rule. The standard expected for engine work is in [`SKILLS.md`](SKILLS.md) (sections 5 to 7).
+
+## Branches
+
+- `main` always builds and passes the suite. Nobody commits to it directly: every change arrives through a pull request.
+- Work on a short-lived branch from the latest `main`, named by intent: `feat/<topic>`, `fix/<topic>`, `docs/<topic>`, `test/<topic>`, `refactor/<topic>`, `chore/<topic>`.
+- Keep a branch to one topic. Bring it up to date with `git fetch origin main` and `git merge origin/main` (or a rebase, if nobody else uses the branch).
+- Merge with **squash** when the branch history is noisy (one commit per change on `main`), or with a merge commit when every commit on the branch is already clean.
+
+## Commit messages
+
+Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), in English:
+
+```text
+<type>(<optional scope>): <summary in the imperative, lowercase, no final dot, ≤ 72 characters>
+
+<optional body: why the change was made, wrapped at 72 columns>
+
+<optional footer: BREAKING CHANGE: what a site must change>
+```
+
+| Type | For |
+|---|---|
+| `feat` | A new capability of the engine or the base (MINOR) |
+| `fix` | A bug fix (PATCH) |
+| `docs` | Documentation only |
+| `test` | Tests only |
+| `refactor` | A code change with no change in behaviour or output |
+| `style` | CSS or formatting with no change in behaviour |
+| `chore` | Maintenance: tooling, `.gitignore`, release commits |
+
+Scopes in use: `build`, `validator`, `new-page`, `dev`, `css`, `site` (the sample site in `src/`), `agents`. A breaking change adds `!` after the type (`feat(build)!: …`) and a `BREAKING CHANGE:` footer.
+
+Examples:
+
+```text
+feat(new-page): accept a publication date with --date
+fix(validator): report a JSON-LD @id that is a list instead of crashing
+docs: explain how to deploy with wrangler
+chore(release): 1.0.0
+```
+
+## Before a pull request
+
+Run, from the project root, and paste the results in the pull request:
+
+```bash
+python3 -B -m unittest discover tests
+```
+
+```bash
+python3 legible/build.py --all
+```
+
+Add a line to `[Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) for any change a user of `legible` would notice, and update `README.md`, `DOCUMENTATION.md`, `AGENTS.md` or `SKILLS.md` when the change touches what they describe.
+
+## What the version number protects
+
+`legible` follows [Semantic Versioning](https://semver.org/). The public contract is:
+
+- the files and keys a site writes: `src/data/site.json`, `src/data/entity.json`, the front matter of a page, the markers (`{{…}}`), the layout and partial slots, and the generated menu classes;
+- the command-line interface of `build.py`, `check_site.py`, `new_page.py`, `dev.py` and `run_all.py`, and the environment variables `SITE_URL`, `CSS_MINIFY` and `CHECK_STRICT`;
+- the shape of the output in `dist/` (URLs, `sitemap.xml`, `robots.txt`, `llms.txt`, JSON-LD) and the rules of the validator.
+
+| Change | Version |
+|---|---|
+| A site that used to build no longer builds, or builds a different URL; a key, marker or option is removed or renamed; a new validator **error** | **MAJOR** (`**Breaking:**` in the changelog) |
+| A new key, marker, option, command or validator **warning**, compatible with existing sites | **MINOR** |
+| A fix that keeps every valid site building the same way; documentation; tests | **PATCH** |
+
+The text of console messages and the internal Python functions are not part of the contract.
+
+## Releasing a version
+
+The version number lives in one place, `__version__` in `legible/common.py`; the build report prints it. The heading in `CHANGELOG.md` and the Git tag `vX.Y.Z` repeat it, and a test fails if `__version__` and the latest release of the changelog disagree.
+
+1. From an up-to-date `main`, create `release/X.Y.Z`.
+2. In `CHANGELOG.md`, rename `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD`, add an empty `## [Unreleased]` above it, and update the link references at the bottom of the file.
+3. Write `X.Y.Z` in `__version__` in `legible/common.py`.
+4. Run the two checks above on the release branch; both must pass.
+5. Commit with `chore(release): X.Y.Z`, open a pull request to `main` and merge it.
+6. Tag the merge commit on `main` with an annotated tag and push the tag:
+
+   ```bash
+   git switch main && git pull --ff-only
+   ```
+
+   ```bash
+   git tag -a vX.Y.Z -m "legible X.Y.Z"
+   ```
+
+   ```bash
+   git push origin vX.Y.Z
+   ```
+
+7. Create the GitHub release from the tag, with the `CHANGELOG.md` section of that version as its notes.
+
+A tag that was pushed is never moved or deleted: a mistake is fixed with a new PATCH version.

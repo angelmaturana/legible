@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Defensive branches of `check_site.py` that no rule row reaches (G2).
+"""Defensive branches of `check_site.py` that no rule row reaches.
 
     python3 -B -m unittest tests.test_validator_branches
 
