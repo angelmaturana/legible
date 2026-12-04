@@ -1,4 +1,4 @@
-# Salidas generadas por el build
+# Build output
 dist/
 .dev-dist/
 
@@ -6,8 +6,11 @@ dist/
 __pycache__/
 *.pyc
 
-# Sistema / editor
+# Operating system and editors
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/
+
+# Cloudflare Wrangler local state
+.wrangler/
