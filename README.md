@@ -61,7 +61,7 @@ The assistant follows [`AGENTS.md`](AGENTS.md): it edits `site.json`, `entity.js
 - `src/pages/` — one folder per page (`index.html` inside); copy `src/pages/example/` for a new one, or create an article or guide from a JSON file with `python3 -B -I legible/new_page.py page.json` (`--template` prints an example, `--dry-run` only checks; see [`DOCUMENTATION.md`](DOCUMENTATION.md)).
 - `src/css/site.css` — one stylesheet; every colour is a token in `:root`.
 
-Write `{{key}}` in a page, a partial or a static text file to use a value from `site.json`, or one of the markers the build derives (page URL, date, generated menus…). The build fails on an unresolved or unknown marker, with a message that names it. The full data model is in [`DOCUMENTATION.md`](DOCUMENTATION.md).
+Write `{{key}}` in a page, a partial, `robots.txt` or `llms.txt` to use a value from `site.json`, or one of the markers the build derives (page URL, date, generated menus…). The build fails on an unresolved or unknown marker, with a message that names it. The full data model is in [`DOCUMENTATION.md`](DOCUMENTATION.md).
 
 ## Before launch
 
@@ -100,7 +100,7 @@ A failed validation exits non-zero, so a host that checks the exit code will not
 
 ## Versioning
 
-`legible` follows [Semantic Versioning](https://semver.org/). The current version is in [`VERSION`](VERSION), each release is a Git tag `vX.Y.Z`, and every change is listed in [`CHANGELOG.md`](CHANGELOG.md). A change that makes an existing site stop building is a new MAJOR version and is marked **Breaking** in the changelog.
+`legible` follows [Semantic Versioning](https://semver.org/). The current version is `__version__` in [`legible/common.py`](legible/common.py) and appears in the build report; each release is a Git tag `vX.Y.Z`, and every change is listed in [`CHANGELOG.md`](CHANGELOG.md). A change that makes an existing site stop building is a new MAJOR version and is marked **Breaking** in the changelog.
 
 ## Contributing
 

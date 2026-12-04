@@ -15,8 +15,8 @@ from datetime import datetime
 from types import SimpleNamespace
 from urllib.parse import quote
 
-from common import (BuildError, fail, get_git_commit_message, get_git_info, load_site_config, read_text, report_lines,
-                    resolve_site_url, write_text)
+from common import (__version__, BuildError, fail, get_git_commit_message, get_git_info, load_site_config, read_text,
+                    report_lines, resolve_site_url, write_text)
 import check_site
 from minify import minify_css, minify_html
 
@@ -843,6 +843,7 @@ def print_report(banner, success, errors, warnings, generated, total_bytes, out,
     box.centered('BUILD REPORT')
     box.hr()
     box.row('Status', '✓  SUCCESS' if success else '✗  FAILED')
+    box.row('Legible Version', __version__)
     box.row('Branch', git_branch)
     box.row('Commit', git_commit)
     box.wrapped_row('Commit Message', git_commit_message or 'unknown')

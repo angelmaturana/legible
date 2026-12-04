@@ -78,11 +78,11 @@ The text of console messages and the internal Python functions are not part of t
 
 ## Releasing a version
 
-The version lives in three places that must agree: the `VERSION` file, the heading in `CHANGELOG.md` and the Git tag `vX.Y.Z`.
+The version number lives in one place, `__version__` in `legible/common.py`; the build report prints it. The heading in `CHANGELOG.md` and the Git tag `vX.Y.Z` repeat it, and a test fails if `__version__` and the latest release of the changelog disagree.
 
 1. From an up-to-date `main`, create `release/X.Y.Z`.
 2. In `CHANGELOG.md`, rename `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD`, add an empty `## [Unreleased]` above it, and update the link references at the bottom of the file.
-3. Write `X.Y.Z` in `VERSION`.
+3. Write `X.Y.Z` in `__version__` in `legible/common.py`.
 4. Run the two checks above on the release branch; both must pass.
 5. Commit with `chore(release): X.Y.Z`, open a pull request to `main` and merge it.
 6. Tag the merge commit on `main` with an annotated tag and push the tag:
