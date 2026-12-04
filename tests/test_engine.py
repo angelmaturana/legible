@@ -4,7 +4,7 @@
     python3 -B -m unittest discover tests
 
 They use the fixture of `fixtures.py`, not the template in `src/` (the one exception is the smoke test of
-the LF output). The rest of the engine tests migrate here in F10A-F10C.
+the LF output).
 """
 import ast
 import contextlib
@@ -425,7 +425,7 @@ class TestSitemapOrder(Project):
 
 
 class TestSiteTextMarkers(Project):
-    """Texts of site.json used as markers in the layout, the pages and llms.txt (F4B)."""
+    """Texts of site.json used as markers in the layout, the pages and llms.txt."""
 
     KEYS = {'site_description': 'A short & plain description.', 'theme_color': '#0E131A',
             'legal_name': 'Fixture Legal S.L.', 'legal_tax_id': 'B-0000', 'legal_address': '1 Fixture <Street>',
@@ -577,7 +577,7 @@ class TestOutputIsLf(Project):
 
 
 class TestMarkerRule(Project):
-    """Plan 4.3: every text of site.json is a marker; one pass; reserved names and `{{` in a value are errors (F5A)."""
+    """Every text of site.json is a marker; one pass; reserved names and `{{` in a value are errors."""
 
     def tables(self, **site):
         fixtures.make_project(self.root, site=site)
@@ -629,7 +629,7 @@ class TestMarkerRule(Project):
 
 
 class TestMainNodeAndPruning(unittest.TestCase):
-    """The main node is the one whose @id ends in /#business; empty data is not published (F5A)."""
+    """The main node is the one whose @id ends in /#business; empty data is not published."""
 
     def test_the_main_node_is_found_by_its_id_whatever_its_type(self):
         nodes = [{'@type': 'WebSite', '@id': 'x/#website'}, {'@type': 'Dentist', '@id': 'x/#business'}]
@@ -655,7 +655,7 @@ class TestMainNodeAndPruning(unittest.TestCase):
 
 
 class TestEntityAddressCountry(Project):
-    """entity.json has no code of its own for the business address (F5B): `addressCountry` is just another
+    """entity.json has no code of its own for the business address: `addressCountry` is just another
     `{{country_code}}` marker of site.json, and an address left fully blank is dropped by `_prune_empty`."""
 
     ADDRESS_ENTITY = [{
@@ -690,7 +690,7 @@ class TestEntityAddressCountry(Project):
 
 
 class TestInterfaceTexts(Project):
-    """The fixed words of the interface (plan 4.4): the UI table, `language`, and `ui` of site.json."""
+    """The fixed words of the interface: the UI table, `language`, and `ui` of site.json."""
 
     BREADCRUMB = '<nav aria-label="{{ui_breadcrumb_label}}"><a href="/">{{ui_home}}</a></nav>'
 
@@ -844,7 +844,7 @@ class TestRenderContactMarkers(unittest.TestCase):
 
 
 class TestContactOptional(Project):
-    """Email, phone and WhatsApp are optional (plan F7): what is not given is not written, so no link is broken."""
+    """Email, phone and WhatsApp are optional: what is not given is not written, so no link is broken."""
 
     def everything(self, **site):
         fixtures.make_project(self.root, site=site)
@@ -977,7 +977,7 @@ class TestErrorsNameTheFix(Project):
 
 
 class TestCommandLineAll(unittest.TestCase):
-    """`build.py --all` (plan F8B): the pipeline is chosen by the options and the variables, without bash."""
+    """`build.py --all`: the pipeline is chosen by the options and the variables, without bash."""
 
     def parse(self, *args, **environ):
         return build.parse_args(list(args), environ)

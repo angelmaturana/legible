@@ -6,7 +6,7 @@
 How it works: `fixtures.make_clean_project` builds a site for which `run_checks` reports NOTHING. Each row of
 `RULES` changes ONE thing in one built page (`old` -> `new`, every occurrence) and states the exact message that
 must appear, and nothing else. A rule that is deleted or changed breaks its row; a message that changes
-text breaks it too. The ids (R01...) are those of the rule inventory in `docs/PLAN-refactor-check-site.md`.
+text breaks it too. The ids (R01...) are stable and are also the keys of `tests/golden/check_site.json`.
 
 Row: (id, page, old, new, severity, text, also)
   severity  'E' (error) or 'W' (warning)
@@ -227,7 +227,7 @@ LD_RULES = [
      'FAQPage Question "Q1" without acceptedAnswer @type="Answer"', ()),
     ('R57', _faq(QUESTION), '', 'E', 'JSON-LD FAQ not visible on the page: "Q1"', ()),
     ('R58', _faq(QUESTION), VISIBLE_FAQ_OTHER, 'E', 'FAQ answer differs between JSON-LD and visible text: "Q1"', ()),
-    # R89-R95 (added in F4): JSON-LD with an unexpected shape used to CRASH the build; now it is a message
+    # R89-R95: JSON-LD with an unexpected shape used to CRASH the build; now it is a message
     ('R89', lambda d: [{'@context': 'https://schema.org'}], '', 'E', SHAPE + 'the root is a list, expected an object',
      (('E', 'missing WebSite node in the JSON-LD'), ('E', f'missing main node (@id {URL}/#business) in the JSON-LD'))),
     ('R90', lambda d: None, '', 'E', SHAPE + 'the root is null, expected an object',
@@ -238,7 +238,7 @@ LD_RULES = [
      (('E', SHAPE + 'FAQPage.mainEntity item is not an object: "b"'),)),
     ('R94', _set('WebPage', 'dateModified', 2024), '', 'W', 'dateModified is not text: 2024', ()),
     ('R95', _set('WebPage', 'name', 5), '', 'W', 'name is not text: 5', ()),
-    # R96-R101 (added after F10): the other shapes that still crashed the build (unhashable @id, numbers as FAQ texts,
+    # R96-R101: the other shapes that still crashed the build (unhashable @id, numbers as FAQ texts,
     # acceptedAnswer as text)
     ('R96', _graph_with({'@type': 'Thing', '@id': ['x']}), '', 'E', SHAPE + '@id is not text: ["x"]', ()),
     ('R97', _set('WebPage', 'publisher', {'@id': ['x']}), '', 'E', SHAPE + '@id is not text: ["x"]', ()),
@@ -249,7 +249,7 @@ LD_RULES = [
      'FAQPage Question "Q1" without acceptedAnswer @type="Answer"',
      (('E', 'FAQ answer differs between JSON-LD and visible text: "Q1"'),)),
     ('R101', _graph_with({'@type': 'Thing', '@id': 5}), '', 'E', SHAPE + '@id is not text: 5', ()),
-    # R102-R104 (G1): an odd @type used to pass in silence; WebPage.url as a number was never pinned by a test
+    # R102-R104: an odd @type used to pass in silence; WebPage.url as a number was never pinned by a test
     ('R102', _graph_with({'@type': {'a': 1}, '@id': f'{URL}/#thing'}), '', 'W',
      'JSON-LD @type is not text or a list of texts: {"a": 1}', ()),
     ('R103', _graph_with({'@type': ['Thing', 5], '@id': f'{URL}/#thing'}), '', 'W',
@@ -444,7 +444,7 @@ class RuleTable(_CleanBase):
 
 
 class TestMalformedJsonLd(_CleanBase):
-    """JSON-LD with an unexpected shape used to CRASH `run_checks` (and so the build) with a traceback; since F4 each
+    """JSON-LD with an unexpected shape used to CRASH `run_checks` (and so the build) with a traceback; now each
     case is a validator message. One test per case (the rows R89-R104 of `LD_RULES` also feed the golden)."""
 
     def check_row(self, rule_id):

@@ -35,6 +35,8 @@ Compared with the last development milestone (0.2.0), the project was restructur
 - The sample site is Home, Example page, Contact, Legal notice, Privacy policy, Cookie policy and 404.
 - `AGENTS.md` (commands `legible start` / `continue` / `help`, a two-round interview, quick start), `README.md` and `DOCUMENTATION.md` rewritten.
 - CSS helper classes named by function (`.page-note`, `.lead-follow`).
+- Comments and docstrings in `legible/` and `tests/` describe the code as it is, with no references to internal plans or phases. No change in behaviour.
+- The licence names 2026 as its year.
 
 ### Removed
 

@@ -6,9 +6,8 @@
 GOLDEN. `tests/golden/check_site.json` stores, for the clean project and for every row of the rule tables of
 `test_validator_rules.py` (`RULES`, `LD_RULES`, `SITE_RULES`, `MISSING_FILES`), the EXACT pair
 `{"errors": [...], "warnings": [...]}` that `run_checks` returns: same texts, same order, no sorting. Keys are the rule
-ids (R01...), plus `CLEAN` (the clean project) and `FAQ_OK` (a consistent FAQ). The file was generated from the
-original code, before any refactor. If this test fails during the refactor it is a REGRESSION: restore the last green
-copy of `check_site.py`; do not regenerate the file "to make it pass".
+ids (R01...), plus `CLEAN` (the clean project) and `FAQ_OK` (a consistent FAQ). If this test fails after a change that
+was not meant to change a message, it is a REGRESSION: fix the code; do not regenerate the file "to make it pass".
 
 Regenerating (only when a rule or a row is added or changed ON PURPOSE, and reviewing the diff by hand):
 
@@ -31,7 +30,7 @@ import test_validator_rules as T  # noqa: E402  (also puts legible/ in sys.path)
 check_site = T.check_site
 GOLDEN = Path(__file__).resolve().parent / 'golden' / 'check_site.json'
 
-# the 9 public names of docs/PLAN-refactor-check-site.md §1.4 and the parameters each one takes, in order
+# the 9 public names of check_site.py and the parameters each one takes, in order
 PUBLIC_API = {
     'run_checks': ['out_dir', 'site_url'],
     'prelaunch_findings': ['root', 'out', 'site_url_override'],

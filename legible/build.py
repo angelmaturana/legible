@@ -28,7 +28,7 @@ TEXT_STATIC_SUFFIXES = {'.txt', '.svg', '.xml', '.json', '.html', '.css', '.js',
 # language -> (html lang, og:locale, inLanguage); add a row here and an entry in UI below to support another language.
 LANGUAGES = {'en': ('en', 'en_US', 'en-US'), 'es': ('es', 'es_ES', 'es-ES')}
 
-# Interface texts (plan 4.4): the fixed words of the layout, the partials and the breadcrumb of the pages, in each
+# Interface texts: the fixed words of the layout, the partials and the breadcrumb of the pages, in each
 # language. Each key is published as the marker `{{ui_<key>}}` (plain text, escaped where it is used). A site
 # rewords any of them with `ui` in src/data/site.json: {"ui": {"skip_to_content": "..."}}. The text of the PAGES is
 # content, not interface: it is translated by editing the pages.
@@ -152,7 +152,7 @@ _MARKER = re.compile(r'\{\{[A-Za-z0-9_]+\}\}')
 
 
 def _apply_markers(text, table):
-    """Replace every known `{{marker}}` of `text` in ONE pass (plan 4.3, rule 1): a value is never expanded again.
+    """Replace every known `{{marker}}` of `text` in ONE pass: a value is never expanded again.
     A marker the table does not know stays as it is; check_unrendered reports it."""
     return _MARKER.sub(lambda m: table.get(m.group(0), m.group(0)), text)
 
@@ -200,7 +200,7 @@ def replace_placeholders_in_content(content, html_replacements, json_replacement
     return ''.join(parts)
 
 
-# Names the engine uses for its own markers (plan 4.3): a text key of site.json cannot take one of them, nor start
+# Names the engine uses for its own markers: a text key of site.json cannot take one of them, nor start
 # with `ui_` (the prefix of the interface texts).
 RESERVED_MARKERS = frozenset((
     'lang og_locale in_language location whatsapp_link whatsapp_base phone_digits year og_image_width og_image_height '
@@ -210,7 +210,7 @@ RESERVED_MARKERS = frozenset((
 
 
 def _site_values(site):
-    """The values derived from site.json that the pages receive (plan 4.3, "Derivados de sitio").
+    """The values derived from site.json that the pages receive.
 
     Returns a namespace with `derived`, the table of derived markers, and `og_problem`, the warning about the
     og:image file (or None)."""
@@ -254,7 +254,7 @@ def _site_values(site):
 
 
 def _site_text_markers(config):
-    """Every text (string) of site.json is a marker, `{{key}}`; lists and objects (nav, ...) are not (plan 4.3).
+    """Every text (string) of site.json is a marker, `{{key}}`; lists and objects (nav, ...) are not.
     A text with `{{` inside, or a key the engine reserves, stops the build and names the key."""
     markers = {}
     for key, value in config.items():
@@ -271,7 +271,7 @@ def _site_text_markers(config):
 
 
 def _marker_tables(site, derived):
-    """Build the marker table (plan 4.3). Returns `(replacements, html_replacements)`: the first has the plain
+    """Build the marker table. Returns `(replacements, html_replacements)`: the first has the plain
     values (the texts of site.json under the derived values, which win), the second the same values escaped
     for HTML, plus the generated HTML (menus), which is already escaped."""
     ui_markers = {'{{ui_' + key + '}}': text for key, text in site.ui.items()}

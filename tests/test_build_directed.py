@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Directed tests of the four functions of `build.py` that G4b/G4c split: `_nav_items` (and its inner `check`),
+"""Directed tests of `build.py`: `_nav_items` (and its inner `check`),
 `print_report` and `parse_args`. In process, standard library only.
 
     python3 -B -m unittest tests.test_build_directed

@@ -1173,7 +1173,7 @@ def run_checks(out_dir, site_url=None):
     return errors, warnings
 
 
-# --------------------------------------------------------------------------- --prelaunch (plan 4.6)
+# --------------------------------------------------------------------------- --prelaunch
 
 # `site.json` key -> the example value of the template. `--prelaunch` fails while a key still has it. A test checks
 # that this table matches the site.json that ships with the project.

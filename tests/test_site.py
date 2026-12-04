@@ -3,8 +3,8 @@
 
     python3 -B -m unittest discover tests
 
-Each test works on a temporary copy of `src/`, so nothing in the project changes. The rest (the command line
-tests of the old suite) are here since F10C.
+Each test works on a temporary copy of `src/`, so nothing in the project changes. The command-line tests
+are here too.
 """
 import contextlib
 import io
@@ -569,8 +569,8 @@ class TestCommandLine(unittest.TestCase):
                                   capture_output=True, text=True, cwd=project, env=env)
 
     def test_build_script_warns_when_example_data_is_left(self):
-        """Forgetting the real data must not pass silently, but it must not stop the build either (F8B: the
-        notice of `build.py --all` replaces the old warning about the sample domain)."""
+        """Forgetting the real data must not pass silently, but it must not stop the build either: `build.py
+        --all` prints a notice and exits 0."""
         r = self._run_build_script()
         self.assertEqual(r.returncode, 0, f'{r.stdout}\n{r.stderr}')
         self.assertIn('WARNING', r.stderr)

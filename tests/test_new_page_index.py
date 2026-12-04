@@ -124,7 +124,7 @@ class TestAtomicWriting(_Base):
         self.assertFalse((self.root / 'src/pages/blog/pipes-guide').exists())
 
     def test_a_failure_on_the_second_rename_leaves_nothing_behind(self):
-        """Found in phase 2B, fixed in phase 4: the first rename is undone, so no page is left without its card."""
+        """Regression: the first rename is undone, so no page is left without its card."""
         with self.fail_rename(2):
             code, _, _ = kit.run(self.root, kit.numbered(0, '2026-11-10'))
         self.assertEqual(code, 1)
