@@ -22,8 +22,10 @@ Compared with the last development milestone (0.2.0), the project was restructur
 - `check_site.py --prelaunch`: lists every example value left (exit 1 while there is any) and honours `SITE_URL` / `--site-url`.
 - Build report with branch, commit and commit subject (`unknown` when Git metadata is unavailable).
 - Design tokens: `--header-h`, radius scale `--r-sm` / `--r-md` / `--r-lg`, z-index tokens, `--logo-ratio`; four documented breakpoints (640 / 768 / 960 / 1100); card component; 44 px touch targets; `forced-colors` support for the menu button.
-- Test suite of 448 tests that runs in process in about 10 seconds: engine, site, validator rule table (R01–R95) with a golden output and a mutation check, CSS contrast and token checks, and the page generator.
-- `CONTRIBUTING.md` (Git workflow, commit messages, release process) and a `VERSION` file.
+- Test suite of 450 tests that runs in process in about 10 seconds: engine, site, validator rule table (R01–R95) with a golden output and a mutation check, CSS contrast and token checks, and the page generator.
+- `CONTRIBUTING.md`: Git workflow, commit messages, what the version number protects and the release process.
+- The version of `legible` lives in `__version__` in `legible/common.py` and appears in the build report (`Legible Version`); a test keeps it equal to the latest release of this changelog.
+- The layout publishes `<meta name="generator" content="legible">` (with no version). A site that prefers not to say it removes that line from `src/layout.html`.
 
 ### Changed
 
