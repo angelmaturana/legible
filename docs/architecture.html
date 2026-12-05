@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How legible works</title>
+<style>
+/* legible architecture overview: one self-contained page, no JavaScript, no external resources.
+   Picture: the flow src/ -> engine -> dist/ -> validator -> publish, the AI on top, the tests underneath.
+   Colour: white, black, concrete planes; safety yellow only on the validator. Light and dark themes.
+   Type: system fonts. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#0e0e0d,#eeeeea);--mute:light-dark(#4d4d49,#b4b4ae);--plane:light-dark(#d8d8d4,#2b2b29);--plane2:light-dark(#ececea,#232321);--line:light-dark(#c4c4bf,#3d3d3a);--yel:#ffe600;--onyel:#111110}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-weight:800;letter-spacing:-.02em;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px);max-width:16ch}
+h2{font-size:clamp(26px,3.2vw,34px);margin-bottom:14px;max-width:26ch}
+h3{font-size:19px;letter-spacing:-.01em;margin-bottom:6px}
+p{margin:0 0 12px;max-width:68ch}
+code{font:500 .92em ui-monospace,"SF Mono",Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.top{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px 48px;align-items:end}
+.lead{font-size:19px;color:var(--ink);margin-top:16px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));border-top:2px solid var(--ink)}
+.figs div{padding:12px 14px 4px 0;border-bottom:1px solid var(--line)}
+.figs b{display:block;font-size:clamp(28px,3.4vw,40px);font-weight:800;letter-spacing:-.02em;line-height:1.1;white-space:nowrap}
+.figs span{font-size:14px;color:var(--mute)}
+.plan{background:var(--plane2);border-block:1px solid var(--line)}
+.scroll{overflow-x:auto}
+figure{margin:0}
+.dg{display:block;width:100%;min-width:900px;height:auto;color:var(--ink)}
+.dg text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;fill:currentColor}
+.dg .t{font-size:15px;font-weight:700}
+.dg .s{font-size:13px;fill:var(--mute)}
+.dg .z{font-size:17px;font-weight:800}
+.dg .lb{font-size:13px;font-weight:600;paint-order:stroke;stroke:var(--plane2);stroke-width:5px}
+.dg .box{fill:var(--bg);stroke:currentColor;stroke-width:1.4}
+.dg .zone{fill:var(--plane)}
+.dg .ar{stroke:currentColor;stroke-width:2;fill:none}
+figcaption{font-size:15px;color:var(--mute);margin-top:14px;max-width:90ch}
+.hint{display:none;font-size:13px;color:var(--mute);margin:0 0 8px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-top:2px solid var(--ink)}
+.layer{padding:18px 22px 20px 0;border-bottom:1px solid var(--line)}
+.layer+.layer{padding-left:22px;border-left:1px solid var(--line)}
+.layer:nth-child(3n+1){padding-left:0;border-left:0}
+.who{display:inline-block;font-size:13px;font-weight:700;padding:2px 9px;margin-bottom:10px;background:var(--plane);border-radius:2px}
+.who.fixed{background:var(--ink);color:var(--bg)}
+.who.gate{background:var(--yel);color:var(--onyel)}
+.layer p{font-size:15.5px;margin-bottom:8px}
+.layer ul{margin:0;padding-left:18px;font-size:15px}
+.layer li{margin-bottom:4px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:28px 56px;align-items:start}
+ol.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 14px;padding:14px 0;border-bottom:1px solid var(--line)}
+ol.steps li::before{content:counter(s);grid-row:span 2;width:36px;height:36px;border:2px solid var(--ink);border-radius:50%;display:grid;place-items:center;font-weight:800}
+ol.steps li.g::before{background:var(--yel);color:var(--onyel);border-color:var(--onyel)}
+ol.steps b{font-size:17px}
+ol.steps span{font-size:15px;color:var(--mute)}
+.why{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px;border-top:2px solid var(--ink)}
+.why div{padding:16px 0;border-bottom:1px solid var(--line)}
+.why p{font-size:15.5px;margin:0}
+.note{font-size:14.5px;color:var(--mute);margin-top:16px;max-width:80ch}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mute);font-weight:700;border-bottom:2px solid var(--ink);padding:8px 10px 8px 0}
+td{border-bottom:1px solid var(--line);padding:10px 10px 10px 0;vertical-align:top}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--mute)}
+th.n{text-align:right}
+tr.grp td{padding-top:22px;font-weight:800;font-size:16px;border-bottom:1px solid var(--ink)}
+pre{background:var(--plane2);border:1px solid var(--line);padding:16px;margin:0;font:500 14px/1.6 ui-monospace,"SF Mono",Menlo,Consolas,monospace;overflow-x:auto}
+.cmd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 56px}
+.lim li{margin-bottom:6px;font-size:15.5px}
+footer{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
+@media(max-width:900px){.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}.layer:nth-child(3n+1){padding-left:22px;border-left:1px solid var(--line)}.layer:nth-child(2n+1){padding-left:0;border-left:0}}
+@media(max-width:760px){.top,.two,.cmd{grid-template-columns:minmax(0,1fr)}.hint{display:block}}
+@media(max-width:600px){.grid3,.why{grid-template-columns:minmax(0,1fr)}.layer,.layer+.layer{padding-left:0;border-left:0}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0}.stack td.n{text-align:left}.stack tr.grp td{border-bottom:1px solid var(--ink)}}
+</style>
+</head>
+<body>
+
+<header class="band">
+<div class="wrap top">
+<div>
+<h1>How legible works on the inside</h1>
+<p class="lead">legible turns a few data files and pages into a static website for one business, project or person. It uses nothing but Python's standard library, and a strict validator stops anything broken or invented from being published.</p>
+</div>
+<div class="figs">
+<div><b>0</b><span>dependencies to install</span></div>
+<div><b>0</b><span>lines of JavaScript in the browser</span></div>
+<div><b>450</b><span>tests, green in about 6 s</span></div>
+<div><b>11</b><span>per-page rules in the validator</span></div>
+</div>
+</div>
+</header>
+
+<section class="band plan" aria-labelledby="map">
+<div class="wrap">
+<h2 id="map">The map: data comes in on the left, and only what passes the check goes out</h2>
+<p class="hint">Scroll the drawing sideways to see all of it.</p>
+<figure>
+<div class="scroll">
+<svg class="dg" viewBox="0 0 1240 700" role="img" aria-label="legible's flow: a person or an AI agent edits src/, build.py turns it into dist/, check_site.py validates it and only a build with no errors is published; 450 tests guard the engine.">
+<defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+</defs>
+
+<!-- top row: who writes -->
+<rect class="box" x="16" y="14" width="300" height="70" rx="3"/>
+<text class="t" x="32" y="42">A person or an AI agent</text>
+<text class="s" x="32" y="64">follows AGENTS.md: never invents facts</text>
+<rect class="box" x="372" y="14" width="328" height="70" rx="3"/>
+<text class="t" x="388" y="42">new_page.py</text>
+<text class="s" x="388" y="64">turns a JSON file into a page or article</text>
+<rect class="box" x="756" y="14" width="468" height="70" rx="3" stroke-dasharray="5 4"/>
+<text class="t" x="772" y="42">dev.py · run_all.py · build.sh</text>
+<text class="s" x="772" y="64">shortcuts: a local server on :3001 that rebuilds on save</text>
+<path class="ar" d="M166 84V116" marker-end="url(#ah)"/>
+<text class="lb" x="176" y="106">edits</text>
+<path class="ar" d="M372 60H340Q328 60 328 72V262H306" marker-end="url(#ah)"/>
+<text class="lb" x="336" y="150" transform="rotate(-90 336 150)" text-anchor="middle">writes</text>
+
+<!-- src zone -->
+<rect class="zone" x="16" y="120" width="300" height="468" rx="3"/>
+<text class="z" x="32" y="148">src/ · what you edit</text>
+<g>
+<rect class="box" x="32" y="164" width="268" height="72" rx="3"/><text class="t" x="46" y="192">data/site.json · entity.json</text><text class="s" x="46" y="214">the facts: name, contact, menus</text>
+<rect class="box" x="32" y="246" width="268" height="72" rx="3"/><text class="t" x="46" y="274">pages/</text><text class="s" x="46" y="296">one folder = one URL, with {{markers}}</text>
+<rect class="box" x="32" y="328" width="268" height="72" rx="3"/><text class="t" x="46" y="356">layout.html · partials/</text><text class="s" x="46" y="378">the shared shell: header and footer</text>
+<rect class="box" x="32" y="410" width="268" height="72" rx="3"/><text class="t" x="46" y="438">css/site.css</text><text class="s" x="46" y="460">one stylesheet; every colour a token</text>
+<rect class="box" x="32" y="492" width="268" height="72" rx="3"/><text class="t" x="46" y="520">static/</text><text class="s" x="46" y="542">robots.txt, llms.txt, images</text>
+</g>
+
+<path class="ar" d="M316 354H368" marker-end="url(#ah)"/>
+<text class="lb" x="342" y="344" text-anchor="middle">reads</text>
+
+<!-- engine zone -->
+<rect x="372" y="120" width="328" height="468" rx="3" fill="none" stroke="currentColor" stroke-width="2.5"/>
+<text class="z" x="388" y="148">legible/ · the fixed engine</text>
+<text class="s" x="388" y="168">build.py, in this order:</text>
+<g>
+<rect class="box" x="388" y="180" width="296" height="58" rx="3"/><text class="t" x="402" y="204">load_site()</text><text class="s" x="402" y="225">checks site.json, language, entity.json</text>
+<rect class="box" x="388" y="254" width="296" height="58" rx="3"/><text class="t" x="402" y="278">Markers {{…}}</text><text class="s" x="402" y="299">fills in data, menus and contact</text>
+<rect class="box" x="388" y="328" width="296" height="58" rx="3"/><text class="t" x="402" y="352">compose_page()</text><text class="s" x="402" y="373">front matter, JSON-LD, canonical</text>
+<rect class="box" x="388" y="402" width="296" height="58" rx="3"/><text class="t" x="402" y="426">Writing</text><text class="s" x="402" y="447">pages, CSS, sitemap.xml, llms.txt</text>
+<rect class="box" x="388" y="476" width="296" height="58" rx="3"/><text class="t" x="402" y="500">minify.py</text><text class="s" x="402" y="521">compresses HTML and CSS</text>
+<path class="ar" d="M536 238V250M536 312V324M536 386V398M536 460V472" marker-end="url(#ah)"/>
+</g>
+<text class="s" x="388" y="568">common.py: BuildError, reading and writing</text>
+
+<path class="ar" d="M700 354H752" marker-end="url(#ah)"/>
+<text class="lb" x="726" y="344" text-anchor="middle">builds</text>
+
+<!-- dist zone -->
+<rect class="zone" x="756" y="120" width="190" height="468" rx="3"/>
+<text class="z" x="770" y="148">dist/ · the site</text>
+<g>
+<rect class="box" x="770" y="164" width="162" height="72" rx="3"/><text class="t" x="782" y="192">HTML pages</text><text class="s" x="782" y="214">semantic + JSON-LD</text>
+<rect class="box" x="770" y="246" width="162" height="72" rx="3"/><text class="t" x="782" y="274">site.css</text><text class="s" x="782" y="296">no external fonts</text>
+<rect class="box" x="770" y="328" width="162" height="72" rx="3"/><text class="t" x="782" y="356">sitemap.xml</text><text class="s" x="782" y="378">indexable pages only</text>
+<rect class="box" x="770" y="410" width="162" height="72" rx="3"/><text class="t" x="782" y="438">robots.txt</text><text class="s" x="782" y="460">declares the sitemap</text>
+<rect class="box" x="770" y="492" width="162" height="72" rx="3"/><text class="t" x="782" y="520">llms.txt</text><text class="s" x="782" y="542">summary for AIs</text>
+</g>
+
+<path class="ar" d="M946 354H974" marker-end="url(#ah)"/>
+
+<!-- validator -->
+<rect x="978" y="120" width="72" height="468" rx="3" fill="#ffe600" stroke="#111110" stroke-width="1.5"/>
+<text x="1014" y="354" transform="rotate(-90 1014 354)" text-anchor="middle" style="font-size:17px;font-weight:800;fill:#111110">check_site.py · the validator</text>
+<text x="1036" y="354" transform="rotate(-90 1036 354)" text-anchor="middle" style="font-size:13px;fill:#111110">11 per-page rules + links, sitemap, robots, duplicates</text>
+
+<!-- outcome -->
+<path class="ar" d="M1050 230H1080" marker-end="url(#ah)"/>
+<rect x="1084" y="150" width="140" height="160" rx="3" fill="currentColor"/>
+<text x="1098" y="184" style="font-size:15px;font-weight:800;fill:var(--bg)">exit 0</text>
+<text x="1098" y="212" style="font-size:13px;fill:var(--bg)">no errors:</text>
+<text x="1098" y="232" style="font-size:13px;fill:var(--bg)">dist/ is published</text>
+<text x="1098" y="252" style="font-size:13px;fill:var(--bg)">on any static</text>
+<text x="1098" y="272" style="font-size:13px;fill:var(--bg)">host</text>
+<path class="ar" d="M1050 470H1080" marker-end="url(#ah)"/>
+<rect class="box" x="1084" y="390" width="140" height="160" rx="3" stroke-dasharray="5 4"/>
+<text class="t" x="1098" y="424">exit 1</text>
+<text class="s" x="1098" y="452">build blocked;</text>
+<text class="s" x="1098" y="472">the message names</text>
+<text class="s" x="1098" y="492">the file and the fix</text>
+<text class="s" x="1098" y="512">(warnings too, in</text>
+<text class="s" x="1098" y="532">strict mode)</text>
+
+<!-- prelaunch -->
+<path class="ar" d="M1014 588V626H166V594" stroke-dasharray="6 5" marker-end="url(#ah)"/>
+<text class="lb" x="590" y="618" text-anchor="middle">--prelaunch: lists whatever is still sample data before publishing</text>
+
+<!-- tests -->
+<rect x="16" y="644" width="1208" height="44" rx="3" fill="none" stroke="currentColor" stroke-width="1.4"/>
+<text class="t" x="32" y="672">tests/ · 450 unittest tests</text>
+<text class="s" x="330" y="672">guard the engine, every validator rule, the src/ template and new_page.py; none is ever weakened to pass</text>
+</svg>
+</div>
+<figcaption>The three zones split the responsibilities: <code>src/</code> holds the data and the design, <code>legible/</code> is a fixed engine that changes only in confirmed “engine mode”, and <code>dist/</code> is the output, never edited by hand. The yellow validator decides whether the build ships.</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band" aria-labelledby="layers">
+<div class="wrap">
+<h2 id="layers">Six responsibilities, each with its owner</h2>
+<p>The project's golden rule is to separate what changes from site to site (the data, the pages, the style) from what guarantees quality (the engine, the validator and the tests). That way an AI can adapt the site without being able to break the machinery.</p>
+<div class="grid3">
+<div class="layer"><span class="who">Editable</span><h3>Data: one source of truth</h3><p>Every fact about the business lives in <code>src/data/</code>. Pages never write it by hand: they use <code>{{phone_e164}}</code>, <code>{{city}}</code> and the like.</p><ul><li><code>site.json</code>: identity, contact, place, legal data, menus and interface wording</li><li><code>entity.json</code>: the main Schema.org node (<code>/#business</code>) and <code>WebSite</code></li></ul></div>
+<div class="layer"><span class="who">Editable</span><h3>Presentation: pages, shell and style</h3><p>Each folder in <code>src/pages/</code> is a URL with its front matter (title, description, date). <code>layout.html</code> and <code>partials/</code> provide the shared structure.</p><ul><li><code>site.css</code>: one stylesheet, colours only as tokens in <code>:root</code></li><li>No motion, visible focus, 44 px touch targets</li></ul></div>
+<div class="layer"><span class="who fixed">Fixed engine</span><h3>Building</h3><p><code>build.py</code> runs everything: it loads and validates the settings, resolves markers, composes every page, writes the sitemap and llms.txt, and minifies.</p><ul><li><code>common.py</code>: <code>BuildError</code>, reading and writing</li><li><code>minify.py</code>: HTML and CSS compression</li></ul></div>
+<div class="layer"><span class="who gate">Gate</span><h3>Validation</h3><p><code>check_site.py</code> reads the built site, as a search engine would, and checks metadata, headings, images, links, JSON-LD, sitemap and robots.</p><ul><li><code>--strict</code>: warnings fail the build too</li><li><code>--prelaunch</code>: lists the sample data still left</li></ul></div>
+<div class="layer"><span class="who fixed">Tools</span><h3>Creating and day-to-day work</h3><p><code>new_page.py</code> creates a page or article from a JSON file: it checks everything before writing, never overwrites, and undoes a half-finished write.</p><ul><li><code>dev.py</code>: a local server that rebuilds on save</li><li><code>run_all.py</code> and <code>build.sh</code>: tests, build and server in one command</li></ul></div>
+<div class="layer"><span class="who fixed">Safety net</span><h3>Tests and AI instructions</h3><p><code>tests/</code> protects every contract with 450 tests, including a “golden” file holding the validator's exact output.</p><ul><li><code>AGENTS.md</code>: the procedure an AI follows</li><li><code>SKILLS.md</code> and <code>DOCUMENTATION.md</code>: the expected standard and the technical reference</li></ul></div>
+</div>
+</div>
+</section>
+
+<section class="band plan" aria-labelledby="build">
+<div class="wrap two">
+<div>
+<h2 id="build">One build from start to finish, in seven steps</h2>
+<p>One command is enough: <code>python3 legible/build.py --all</code>. It builds, validates in strict mode and reports what is still sample data. If something is wrong, it exits with code 1 and a message naming the file to fix.</p>
+<p>Because the host checks that exit code, a broken build never gets published.</p>
+</div>
+<ol class="steps">
+<li><b>Load and validate the settings</b><span><code>load_site()</code> reads <code>site.json</code>, the language and <code>entity.json</code>. An unknown key or a malformed menu is a named error.</span></li>
+<li><b>Prepare the markers</b><span>Every text in <code>site.json</code>, plus derived values (page URL, year, menus, contact), becomes a <code>{{marker}}</code>. One with no value stops the build.</span></li>
+<li><b>Compose every page</b><span><code>compose_page()</code> joins front matter, layout and partials, merges the page's JSON-LD with <code>entity.json</code>, and works out the canonical URL and the active menu link.</span></li>
+<li><b>Write the site</b><span>Pages, CSS and static files; <code>sitemap.xml</code> with the home page first and only indexable pages; <code>llms.txt</code> with the pages in menu order.</span></li>
+<li><b>Minify</b><span><code>minify.py</code> compresses HTML and CSS. On the sample template, the total drops from 115 KB to 93 KB.</span></li>
+<li class="g"><b>Validate</b><span><code>run_checks()</code> runs the 11 rules in <code>PAGE_RULES</code> on every page, then the site-wide ones: broken links, duplicates, sitemap, robots and required files.</span></li>
+<li><b>Report</b><span>A final box with the status, pages generated, sizes and warnings, plus the count of sample values still pending.</span></li>
+</ol>
+</div>
+</section>
+
+<section class="band" aria-labelledby="why">
+<div class="wrap">
+<h2 id="why">Why this design is good</h2>
+<div class="why">
+<div><h3>It does not rot over time</h3><p>With no dependencies or frameworks, there are no packages to update, no version clashes and no supply-chain risk. It runs on any Python 3.10 or newer.</p></div>
+<div><h3>Fast, accessible and easy to crawl</h3><p>With no client-side JavaScript and no external resources, a page is HTML and one stylesheet. It loads quickly, reads well with a screen reader, and search engines see all of the content.</p></div>
+<div><h3>It does not lie</h3><p>If a phone number is missing, no empty link is published. Sample values stay visible through <code>--prelaunch</code>, and generic copy is marked with <code>&lt;!-- SAMPLE COPY --&gt;</code>.</p></div>
+<div><h3>Consistent structured data</h3><p>Every page publishes a single Schema.org <code>@graph</code> with the business, the site, the page and its breadcrumb. The validator checks that every <code>@id</code> exists and none repeats.</p></div>
+<div><h3>Built to work with AI</h3><p>The engine and the tests are fixed, so an agent can only touch <code>src/</code>. AGENTS.md forbids it to invent facts and requires it to pass the strict validator, never to weaken it.</p></div>
+<div><h3>Errors that teach</h3><p>Every failure names the file and the fix. The build fails early, before writing anything broken, instead of publishing something half-done.</p></div>
+</div>
+<p class="note">What it does not promise: legible guarantees predictable, inspectable output, not search rankings, indexing, rich results or AI citations. The legal pages are templates, not legal advice.</p>
+</div>
+</section>
+
+<section class="band plan" aria-labelledby="files">
+<div class="wrap">
+<h2 id="files">The files that matter</h2>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>File</th><th>What it does</th><th class="n">Lines</th></tr></thead>
+<tbody>
+<tr class="grp"><td colspan="3">Engine (legible/)</td></tr>
+<tr><td data-l="File"><code>build.py</code></td><td data-l="What it does">The heart: from <code>src/</code> to <code>dist/</code>. Holds the language table, the interface wording and the reserved marker names.</td><td class="n" data-l="Lines">1,074</td></tr>
+<tr><td data-l="File"><code>check_site.py</code></td><td data-l="What it does">The validator and the pre-launch sweep. Parses HTML with the standard library's parser.</td><td class="n" data-l="Lines">1,350</td></tr>
+<tr><td data-l="File"><code>new_page.py</code></td><td data-l="What it does">Generates pages and articles from JSON, with atomic writes and an entry in the section index.</td><td class="n" data-l="Lines">592</td></tr>
+<tr><td data-l="File"><code>minify.py</code></td><td data-l="What it does">CSS and HTML minifiers.</td><td class="n" data-l="Lines">180</td></tr>
+<tr><td data-l="File"><code>common.py</code></td><td data-l="What it does">Version, minimum Python, <code>BuildError</code>, <code>site.json</code> loading, reading and writing with LF line endings.</td><td class="n" data-l="Lines">150</td></tr>
+<tr><td data-l="File"><code>dev.py</code> · <code>run_all.py</code> · <code>build.sh</code></td><td data-l="What it does">A local server that rebuilds, the tests → build → server sequence, and a shell wrapper.</td><td class="n" data-l="Lines">129 · 52 · 6</td></tr>
+<tr class="grp"><td colspan="3">Content (src/)</td></tr>
+<tr><td data-l="File"><code>data/site.json</code></td><td data-l="What it does">The single source of the site's facts and settings.</td><td class="n" data-l="Lines">46</td></tr>
+<tr><td data-l="File"><code>data/entity.json</code></td><td data-l="What it does">The JSON-LD node for the business and the website, present on every page.</td><td class="n" data-l="Lines">29</td></tr>
+<tr><td data-l="File"><code>layout.html</code></td><td data-l="What it does">The shared HTML shell: <code>&lt;head&gt;</code>, social metadata and slots for header, content and footer.</td><td class="n" data-l="Lines">45</td></tr>
+<tr><td data-l="File"><code>pages/example/index.html</code></td><td data-l="What it does">The model page you copy to create others.</td><td class="n" data-l="Lines">–</td></tr>
+<tr class="grp"><td colspan="3">Guides and guarantees</td></tr>
+<tr><td data-l="File"><code>AGENTS.md</code></td><td data-l="What it does">The first thing an AI reads: the <code>legible start</code>, <code>continue</code> and <code>help</code> commands, the interview and the rules. A test keeps it under 150 lines.</td><td class="n" data-l="Lines">106</td></tr>
+<tr><td data-l="File"><code>DOCUMENTATION.md</code> · <code>SKILLS.md</code></td><td data-l="What it does">The full technical reference, and the expected standard for audits, design and engine changes.</td><td class="n" data-l="Lines">–</td></tr>
+<tr><td data-l="File"><code>tests/test_engine.py</code></td><td data-l="What it does">The largest test file: covers the build engine.</td><td class="n" data-l="Lines">1,797</td></tr>
+<tr><td data-l="File"><code>tests/golden/</code></td><td data-l="What it does">The validator's exact expected output; any change to an existing message is a regression.</td><td class="n" data-l="Lines">–</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+
+<section class="band" aria-labelledby="use">
+<div class="wrap cmd">
+<div>
+<h2 id="use">Day-to-day use</h2>
+<pre>python3 -B -m unittest discover tests   # the suite
+python3 legible/build.py --all          # build + strict validation
+python3 legible/dev.py                  # http://localhost:3001/
+python3 legible/check_site.py --prelaunch</pre>
+<p class="note">With an AI, attach the repository and type <code>legible start</code>: a short interview of at most eight questions, or a quick start if the facts are already given.</p>
+</div>
+<div>
+<h2>What it deliberately is not</h2>
+<ul class="lim">
+<li>Not a CMS or a framework: a generator for small sites with one main entity.</li>
+<li>No database, forms with a backend, search, cart or bookings; those would need JavaScript or a server.</li>
+<li>It does not deploy: it produces the <code>dist/</code> folder, which you publish wherever you like (Cloudflare, GitHub Pages, Netlify…).</li>
+<li>Interface languages included: English and Spanish. Adding another is an engine change.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<footer class="band">
+<div class="wrap">Based on legible 1.0.0 (the project's code and documentation). Figures checked by running the suite (450 tests passing) and <code>build.py --all</code> on the sample template: 7 pages, 93 KB after minifying.</div>
+</footer>
+</body>
+</html>

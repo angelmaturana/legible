@@ -4,6 +4,10 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Added
+
+- `docs/architecture.html`: a self-contained architecture overview (no JavaScript, no external resources) with a diagram of the flow from `src/` to `dist/`, the responsibilities of each part, the build steps and the key files. Open it in a browser.
+
 ## [1.0.0] - 2026-12-04
 
 First stable release. `legible` is a small static-site generator for a site with one main entity (a business, a project or a person): Python standard library only, no client-side JavaScript, Schema.org JSON-LD, `sitemap.xml`, `robots.txt` and `llms.txt`, and a strict validator that fails the build on anything it would publish broken. From this version on, the contract described in `CONTRIBUTING.md` follows Semantic Versioning.

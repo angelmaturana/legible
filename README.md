@@ -19,7 +19,7 @@
 
 The aim is predictable, inspectable output — not guaranteed rankings, indexing, rich results, traffic or AI citations. The included site is generic sample content; replace it with your real facts before publishing (see [Before launch](#before-launch)).
 
-The technical reference — architecture, data model, marker catalogue, validator rules — lives in [`DOCUMENTATION.md`](DOCUMENTATION.md). The procedure an AI assistant follows to adapt the base is [`AGENTS.md`](AGENTS.md). For audits, distinctive design and engine changes, [`SKILLS.md`](SKILLS.md) sets the level of rigour expected (in Spanish).
+The technical reference — architecture, data model, marker catalogue, validator rules — lives in [`DOCUMENTATION.md`](DOCUMENTATION.md). For a visual overview of how the parts fit together, open [`docs/architecture.html`](docs/architecture.html) in a browser. The procedure an AI assistant follows to adapt the base is [`AGENTS.md`](AGENTS.md). For audits, distinctive design and engine changes, [`SKILLS.md`](SKILLS.md) sets the level of rigour expected (in Spanish).
 
 ## Requirements
 
