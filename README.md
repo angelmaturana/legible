@@ -13,6 +13,8 @@
 
 </div>
 
+https://github.com/user-attachments/assets/4c84735e-574e-425b-b4a7-dbc89330c266
+
 ## Overview
 
 `legible` turns the files in `src/` into a static website for one main entity: a business, a project or a person. It generates page metadata, Schema.org JSON-LD, a sitemap, `robots.txt` and `llms.txt`, then validates the compiled output against a built-in checklist.
