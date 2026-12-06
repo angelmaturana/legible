@@ -11,6 +11,7 @@ import contextlib
 import io
 import os
 import re
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -248,6 +249,51 @@ class TestParseArgs(unittest.TestCase):
         for option in ('--all', '--out FOLDER', '--minify true|false', '--no-validate', '--strict'):
             self.assertIn(option, USAGE)
         self.assertTrue(USAGE.startswith('usage: build.py'))
+
+
+class TestHelp(unittest.TestCase):
+    """-h / --help print the help on stdout and exit 0 without building; an unknown argument still fails."""
+
+    def run_cli(self, *argv):
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(build, 'build') as build_fn, \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = build.run(Path('/nonexistent'), list(argv))
+        return code, out.getvalue(), err.getvalue(), build_fn
+
+    def test_help_and_h_print_every_option_and_exit_0(self):
+        for args in (('--help',), ('-h',), ('--all', '--help'), ('-h', '--bogus')):
+            with self.subTest(args=args):
+                code, out, err, build_fn = self.run_cli(*args)
+                self.assertEqual(code, 0)
+                self.assertEqual(err, '')
+                self.assertTrue(out.startswith(USAGE))
+                for option in ('-h, --help', '--all', '--out FOLDER', '--minify true|false', '--no-validate',
+                               '--strict', 'SITE_URL', 'CSS_MINIFY', 'CHECK_STRICT'):
+                    self.assertIn(option, out)
+                build_fn.assert_not_called()
+
+    def test_parse_args_raises_help_requested(self):
+        for flag in ('-h', '--help'):
+            with self.subTest(flag=flag), self.assertRaises(build.HelpRequested):
+                run_args(flag)
+
+    def test_an_unknown_argument_fails_with_a_clear_message(self):
+        code, out, err, build_fn = self.run_cli('--bogus')
+        self.assertEqual(code, 1)
+        self.assertEqual(out, '')
+        self.assertEqual(err, f'✗ unknown argument: --bogus\n{USAGE}\n')
+        build_fn.assert_not_called()
+
+    def test_the_real_command_line(self):
+        script = HERE.parent / 'legible' / 'build.py'
+        for args, code, stream in ((['--help'], 0, 'stdout'), (['-h'], 0, 'stdout'), (['--bogus'], 1, 'stderr')):
+            with self.subTest(args=args):
+                result = subprocess.run([sys.executable, '-B', str(script), *args], capture_output=True,
+                                        encoding='utf-8', timeout=60,
+                                        env={**os.environ, 'PYTHONIOENCODING': 'utf-8'})
+                self.assertEqual(result.returncode, code)
+                self.assertIn(USAGE, getattr(result, stream))
 
 
 class TestPrintReport(unittest.TestCase):

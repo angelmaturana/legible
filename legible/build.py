@@ -982,6 +982,20 @@ def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site
 
 
 USAGE = 'usage: build.py [--all] [--out FOLDER] [--minify true|false] [--no-validate] [--strict]'
+HELP = f'''{USAGE}
+
+Build src/ into dist/ and validate the result.
+
+options:
+  -h, --help            show this help and exit
+  --all                 the whole pipeline: build, strict validation and pre-launch notice
+                        (minifies and is strict unless CSS_MINIFY=FALSE / CHECK_STRICT=FALSE)
+  --out FOLDER          write the site to FOLDER instead of dist/
+  --minify true|false   minify the CSS (default: false; with --all: true)
+  --no-validate         skip the validator (not allowed with --all)
+  --strict              warnings also fail the build
+
+environment: SITE_URL, CSS_MINIFY, CHECK_STRICT'''
 
 
 def _env_enabled(environ, name):
@@ -991,6 +1005,11 @@ def _env_enabled(environ, name):
 
 _FLAG_OPTIONS = {'--all': 'all', '--no-validate': 'no_validate', '--strict': 'strict'}
 _VALUE_OPTIONS = ('--out', '--minify')
+_HELP_OPTIONS = ('-h', '--help')
+
+
+class HelpRequested(Exception):
+    """-h or --help on the command line: `run` prints HELP and exits 0 without building."""
 
 
 def _parse_minify(value):
@@ -1006,6 +1025,8 @@ def _read_options(args):
     i = 0
     while i < len(args):
         arg = args[i]
+        if arg in _HELP_OPTIONS:
+            raise HelpRequested()
         if arg in _FLAG_OPTIONS:
             options[_FLAG_OPTIONS[arg]] = True
         elif arg in _VALUE_OPTIONS:
@@ -1035,8 +1056,9 @@ def _apply_all(options, environ):
 
 def parse_args(args, environ=None):
     """Command line -> keyword arguments of build() plus `all`. Raises BuildError (with the usage line) on a
-    bad option. `--all` is the whole pipeline: it minifies unless CSS_MINIFY=FALSE and is strict unless
-    CHECK_STRICT=FALSE (an explicit --minify or --strict wins over the variable) and always validates."""
+    bad option and HelpRequested on -h / --help. `--all` is the whole pipeline: it minifies unless CSS_MINIFY=FALSE
+    and is strict unless CHECK_STRICT=FALSE (an explicit --minify or --strict wins over the variable) and always
+    validates."""
     options = _read_options(args)
     if options['all']:
         _apply_all(options, environ)
@@ -1055,7 +1077,8 @@ def _prelaunch_notice(root, out):
 
 def run(root, argv, environ=None):
     """The command line of build.py for the project in `root`. Returns the exit code: 0 ok, 1 on a build error,
-    a failed validation or (with --strict) a warning. `environ` defaults to os.environ."""
+    a failed validation or (with --strict) a warning; -h / --help prints the help and returns 0. `environ` defaults
+    to os.environ."""
     try:
         options = parse_args(argv, environ)
         run_all = options.pop('all')
@@ -1063,6 +1086,9 @@ def run(root, argv, environ=None):
         if ok and run_all:
             _prelaunch_notice(root, Path(options['out_dir'] or Path(root) / 'dist'))
         return 0 if ok else 1
+    except HelpRequested:
+        print(HELP)
+        return 0
     except BuildError as exc:
         return fail(exc)
 
