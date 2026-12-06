@@ -4,6 +4,10 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Fixed
+
+- `build.py --help` and `-h` print the usage with every option and exit 0; before, they failed as an unknown argument. An unknown argument still fails with a clear message and exit 1.
+
 ## [1.0.1] - 2026-12-06
 
 ### Fixed
