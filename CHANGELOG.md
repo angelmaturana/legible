@@ -4,6 +4,10 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Fixed
+
+- The JSON-LD block escapes `<` as `\u003c`, so a value in `site.json` or `entity.json` that contains `</script>` can no longer close the block and inject HTML.
+
 ## [1.0.0] - 2026-12-04
 
 First stable release. `legible` is a small static-site generator for a site with one main entity (a business, a project or a person): Python standard library only, no client-side JavaScript, Schema.org JSON-LD, `sitemap.xml`, `robots.txt` and `llms.txt`, and a strict validator that fails the build on anything it would publish broken. From this version on, the contract described in `CONTRIBUTING.md` follows Semantic Versioning.
