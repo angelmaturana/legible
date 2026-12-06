@@ -4,6 +4,8 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-06
+
 ### Fixed
 
 - The JSON-LD block escapes `<` as `\u003c`, so a value in `site.json` or `entity.json` that contains `</script>` can no longer close the block and inject HTML.
@@ -83,5 +85,6 @@ First development milestone, never tagged (labelled `1.0.0` in earlier copies of
 2. Prefix a breaking change with `**Breaking:**` and say what a site must change.
 3. To release, follow "Releasing a version" in [`CONTRIBUTING.md`](CONTRIBUTING.md#releasing-a-version).
 
-[Unreleased]: https://github.com/angelmaturana/legible/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/angelmaturana/legible/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/angelmaturana/legible/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/angelmaturana/legible/releases/tag/v1.0.0
