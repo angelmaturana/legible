@@ -557,7 +557,9 @@ def render_jsonld(page_json, entity_nodes, page_rel):
                              f'src/data/entity.json. Rename the @id of this page node.')
         graph.append(node)
     out = {'@context': 'https://schema.org', '@graph': graph}
-    return '<script type="application/ld+json">\n' + json.dumps(out, ensure_ascii=False, indent=4) + '\n</script>'
+    # `<` is escaped as \u003c (the same JSON value): a value holding "</script>" must not close the block.
+    data = json.dumps(out, ensure_ascii=False, indent=4).replace('<', '\\u003c')
+    return '<script type="application/ld+json">\n' + data + '\n</script>'
 
 def check_unrendered(html_text, path):
     m = re.search(r'\{\{([^}]+)\}\}', html_text)

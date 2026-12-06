@@ -1710,6 +1710,15 @@ class TestSpecialCharactersAndReports(Project):
         block = re.search(r'<script type="application/ld\+json">(.*?)</script>', home, re.S).group(1)
         self.assertIn(self.NAME, {n.get('name') for n in json.loads(block)['@graph']})
 
+    def test_a_closing_script_tag_in_a_value_cannot_break_out_of_the_json_ld(self):
+        name = 'Acme </script><script>alert(1)</script>'
+        self.build_ok(site_name=name)
+        home = self.dist()
+        self.assertNotIn('<script>alert(1)', home)
+        blocks = re.findall(r'<script type="application/ld\+json">(.*?)</script>', home, re.S)
+        self.assertEqual(len(blocks), 1)
+        self.assertIn(name, {n.get('name') for n in json.loads(blocks[0])['@graph']})
+
     def test_a_name_with_special_characters_adds_no_validator_error(self):
         self.build_ok()
         plain = self.errors()
