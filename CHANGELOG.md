@@ -7,6 +7,7 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 ### Fixed
 
 - The JSON-LD block escapes `<` as `\u003c`, so a value in `site.json` or `entity.json` that contains `</script>` can no longer close the block and inject HTML.
+- The test suite runs on Python 3.10, the declared minimum: it used `TestCase.enterContext`, which exists only from Python 3.11, so 130 tests failed with `AttributeError` there.
 
 ## [1.0.0] - 2026-12-04
 

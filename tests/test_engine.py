@@ -62,7 +62,10 @@ class Project(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         fixtures.make_project(self.root)
-        self.enterContext(env_without_site_url())
+        # TestCase.enterContext is Python 3.11+; MIN_PYTHON is 3.10.
+        patcher = env_without_site_url()
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def run_build(self, **kwargs):
         out, err = io.StringIO(), io.StringIO()
