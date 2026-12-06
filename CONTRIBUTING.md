@@ -82,7 +82,7 @@ The version number lives in one place, `__version__` in `legible/common.py`; the
 
 1. From an up-to-date `main`, create `release/X.Y.Z`.
 2. In `CHANGELOG.md`, rename `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD`, add an empty `## [Unreleased]` above it, and update the link references at the bottom of the file.
-3. Write `X.Y.Z` in `__version__` in `legible/common.py`.
+3. Write `X.Y.Z` in `__version__` in `legible/common.py` and in the version badge at the top of `README.md`.
 4. Run the two checks above on the release branch; both must pass.
 5. Commit with `chore(release): X.Y.Z`, open a pull request to `main` and merge it.
 6. Tag the merge commit on `main` with an annotated tag and push the tag:

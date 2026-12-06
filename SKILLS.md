@@ -196,7 +196,7 @@ Con `--all` los warnings **también fallan**, así que un warning nuevo es, en l
 
 - **Python 3.10 como mínimo, solo librería estándar.** `MIN_PYTHON` vive en `common.py`; subirlo es un cambio de proyecto, no de una función.
 - **`common.py` mantiene sintaxis antigua a propósito**: un Python viejo debe llegar al mensaje claro, no a un `SyntaxError`. No añadas sintaxis nueva ahí.
-- **Nada posterior a 3.10:** comillas anidadas del mismo tipo en un f-string (3.12), `tomllib`, `datetime.UTC`, `StrEnum`, `typing.Self`, `except*`, `asyncio.TaskGroup` (3.11), `Path.walk()`, `itertools.batched` (3.12).
+- **Nada posterior a 3.10:** comillas anidadas del mismo tipo en un f-string (3.12), `tomllib`, `datetime.UTC`, `StrEnum`, `typing.Self`, `except*`, `asyncio.TaskGroup`, `unittest.TestCase.enterContext` (3.11), `Path.walk()`, `itertools.batched` (3.12).
 - **Importaciones planas.** `legible/` no es un paquete (sin `__init__.py`): los módulos se importan por nombre (`from common import …`) y los tests añaden `legible/` y `tests/` a `sys.path`.
 - **Sin basura:** los módulos fijan `sys.dont_write_bytecode = True`.
 - **Nada se ejecuta al importar.** Solo `main()` conoce la raíz del proyecto.
@@ -707,7 +707,6 @@ Hallazgos de la última revisión que conviene tener presentes (verificados leye
 5. **El front matter es de una línea por clave.**
 6. **No se comprueba** el vocabulario de schema.org, los enlaces externos, el peso de imágenes ni los Core Web Vitals (11.6).
 7. **`minify_css` es regex:** la sintaxis CSS moderna nueva debe probarse con minificación activa *(inferencia, no probado)*.
-8. **Python 3.10 y 3.11 no se han probado:** la suite se ha ejecutado en 3.12 y 3.13 *(NOT RUN en 3.10 y 3.11)*.
 
 Cuando uno de estos puntos se resuelva, bórralo de aquí en el mismo cambio.
 
