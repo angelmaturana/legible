@@ -4,6 +4,8 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-07
+
 ### Fixed
 
 - `build.py --help` and `-h` print the usage with every option and exit 0; before, they failed as an unknown argument. An unknown argument still fails with a clear message and exit 1.
@@ -89,6 +91,7 @@ First development milestone, never tagged (labelled `1.0.0` in earlier copies of
 2. Prefix a breaking change with `**Breaking:**` and say what a site must change.
 3. To release, follow "Releasing a version" in [`CONTRIBUTING.md`](CONTRIBUTING.md#releasing-a-version).
 
-[Unreleased]: https://github.com/angelmaturana/legible/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/angelmaturana/legible/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/angelmaturana/legible/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/angelmaturana/legible/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/angelmaturana/legible/releases/tag/v1.0.0
