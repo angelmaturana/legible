@@ -10,8 +10,9 @@ Standard library only. Run it from the project root:
 
 What it does, and only that:
   - theme: writes the theme's token values into the :root of src/css/site.css, puts its rules in section 11
-    of the stylesheet, and sets theme_color in site.json and the color-scheme meta in layout.html. Applying
-    `terminal` again gives back the base byte for byte.
+    of the stylesheet, and sets theme_color in site.json and the color-scheme meta in layout.html. While the
+    logo is still legible's sample, it switches to the sample drawn for a light or a dark background (a
+    business's own logo is never touched). Applying `terminal` again gives back the base byte for byte.
   - add: puts the composition's CSS in section 12 of the stylesheet (once) and, with --page, its HTML right
     before </main> of that page; without --page it prints the HTML to paste.
   - remove: takes the composition's CSS out of the stylesheet. The HTML is yours to remove.
@@ -36,6 +37,7 @@ THEME_OPEN = '/* ---- 11. Theme: '
 THEME_CLOSE = '/* ---- end of theme ---- */'
 COMP_OPEN = '/* ---- 12. Composition: {} ---- */'
 COMP_CLOSE = '/* ---- end of composition: {} ---- */'
+SAMPLE_LOGOS = {'dark': 'logo-on-dark.svg', 'light': 'logo-on-light.svg'}   # in design/assets/
 HEADER_RE = re.compile(r'^\s*(?:/\*|<!--)(.*?)(?:\*/|-->)', re.S)
 
 
@@ -148,7 +150,23 @@ def apply_theme(root, slug, catalogue=CATALOGUE):
     changed = [k for k in paths if new[k] != texts[k]]
     for k in changed:
         paths[k].write_text(new[k], encoding='utf-8')
-    return [paths[k] for k in changed]
+    logo = sample_logo(root, values['color-scheme'], catalogue)
+    return [paths[k] for k in changed] + logo
+
+
+def sample_logo(root, scheme, catalogue=CATALOGUE):
+    """Swap legible's own sample logo for its variant drawn for `scheme`. A logo that is not one of the two
+    samples (the business's own) is never touched. Returns the files it changed."""
+    path = root / 'src' / 'static' / 'images' / 'logo.svg'
+    want = SAMPLE_LOGOS.get(scheme)
+    if want is None or not path.is_file():
+        return []
+    samples = {name: (catalogue / 'assets' / name).read_bytes() for name in SAMPLE_LOGOS.values()}
+    current = path.read_bytes()
+    if current not in samples.values() or current == samples[want]:
+        return []
+    path.write_bytes(samples[want])
+    return [path]
 
 
 def read_composition(slug, catalogue=CATALOGUE):
@@ -236,7 +254,7 @@ def run(args):
         changed = apply_theme(root, args.name)
         for path in changed:
             print(f'  wrote {path.relative_to(root).as_posix()}')
-        print(f'✓ Theme {args.name} applied. Check the logo and og-image.png against the new background, '
+        print(f'✓ Theme {args.name} applied. Check the business logo and og-image.png against the new background, '
               'then run: python3 legible/build.py --all')
         return 0
     if args.command == 'add':

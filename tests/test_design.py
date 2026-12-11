@@ -26,7 +26,8 @@ import design  # noqa: E402
 THEMES = design.names('themes')
 COMPOSITIONS = design.names('compositions')
 HOME = Path('src') / 'pages' / 'index.html'
-SITE_FILES = ('src/css/site.css', 'src/data/site.json', 'src/layout.html', 'src/pages/index.html')
+SITE_FILES = ('src/css/site.css', 'src/data/site.json', 'src/layout.html', 'src/pages/index.html',
+              'src/static/images/logo.svg')
 
 
 def classes(text):
@@ -148,6 +149,25 @@ class TestThemeTool(test_site.TemplateCopy):
         self.assertIn(f'"theme_color": "{bg}"', (self.root / 'src/data/site.json').read_text(encoding='utf-8'))
         self.assertIn('<meta name="color-scheme" content="light">',
                       (self.root / 'src/layout.html').read_text(encoding='utf-8'))
+
+    def test_the_sample_logo_follows_the_background(self):
+        logo = self.root / 'src/static/images/logo.svg'
+        assets = design.CATALOGUE / 'assets'
+        self.assertEqual(logo.read_bytes(), (assets / 'logo-on-dark.svg').read_bytes(),
+                         'design/assets/logo-on-dark.svg must be a copy of the sample logo of the base')
+        design.apply_theme(self.root, 'orchard')
+        self.assertEqual(logo.read_bytes(), (assets / 'logo-on-light.svg').read_bytes())
+        self.assertNotIn(b'#ffffff', logo.read_bytes().lower(), 'white letters vanish on a light background')
+        design.apply_theme(self.root, design.DEFAULT_THEME)
+        self.assertEqual(logo.read_bytes(), (assets / 'logo-on-dark.svg').read_bytes())
+
+    def test_a_business_logo_is_never_touched(self):
+        logo = self.root / 'src/static/images/logo.svg'
+        own = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>'
+        logo.write_bytes(own)
+        for slug in THEMES:
+            design.apply_theme(self.root, slug)
+            self.assertEqual(logo.read_bytes(), own)
 
     def test_the_theme_block_stays_before_the_compositions(self):
         design.add_composition(self.root, 'facts', HOME)

@@ -274,7 +274,7 @@ A failed validation exits non-zero, so the host will not publish a broken build.
 
 | Command | Writes |
 |---|---|
-| `theme NAME` | The theme's values over the same tokens in the first `:root` of `site.css` (tokens the base lacks go between `/* theme tokens */` and `/* end of theme tokens */`); its rules as section 11 (`/* ---- 11. Theme: NAME ---- */` … `/* ---- end of theme ---- */`); `theme_color` in `site.json` (= `--bg`) and the `color-scheme` meta in `layout.html` |
+| `theme NAME` | The theme's values over the same tokens in the first `:root` of `site.css` (tokens the base lacks go between `/* theme tokens */` and `/* end of theme tokens */`); its rules as section 11 (`/* ---- 11. Theme: NAME ---- */` … `/* ---- end of theme ---- */`); `theme_color` in `site.json` (= `--bg`) and the `color-scheme` meta in `layout.html`; while `logo.svg` is still legible's sample, the sample drawn for that background (`design/assets/`), never a business's own logo |
 | `add NAME [--page PAGE]` | The composition's CSS as a section 12 block (`/* ---- 12. Composition: NAME ---- */` … `/* ---- end of composition: NAME ---- */`), once; with `--page`, its `<section>` right before `</main>` (refused if that page already has it); without it, the HTML is printed |
 | `remove NAME` | Takes that CSS block out and names the pages whose HTML still uses its classes |
 | `list` | Writes nothing: the themes and compositions with their summaries |

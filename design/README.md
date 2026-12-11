@@ -25,7 +25,7 @@ Then replace every sample text with facts the user gave, and run `python3 legibl
 | `desk` | Warm grey paper, cotton cards lit from the left, coral-red signal, dark board | Professional services, consultants, agencies, clinics |
 | `sticker` | Off-white sheet, heavy capitals, hot pink and lime, tilted die-cut cards | Shops, merch, events, children's activities |
 
-Applying a theme changes the token values in the `:root` of `site.css`, puts the theme's rules in section 11 of the stylesheet and sets `theme_color` in `site.json` and the `color-scheme` meta in `layout.html`. Switching is reversible: `theme terminal` gives back the base byte for byte. A theme does not touch the logo or `og-image.png`: after a change of background, check that both still read well.
+Applying a theme changes the token values in the `:root` of `site.css`, puts the theme's rules in section 11 of the stylesheet and sets `theme_color` in `site.json` and the `color-scheme` meta in `layout.html`. Switching is reversible: `theme terminal` gives back the base byte for byte. While `src/static/images/logo.svg` is still legible's sample logo, it switches to the version drawn for a light or a dark background (`assets/logo-on-light.svg`, `assets/logo-on-dark.svg`); a business's own logo is never touched. `og-image.png` stays as it is: after a change of background, check that the business logo and the social image still read well.
 
 **Fonts.** Themes use only fonts already installed on the visitor's device. When a theme is inspired by a web font, its header names the closest system faces per platform and the CSS closes the gap with weight, tracking, case, line height and figure style (`oldstyle-nums`, `tabular-nums`).
 
