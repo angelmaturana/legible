@@ -1,0 +1,6 @@
+.split { display: grid; gap: clamp(24px, 4vw, 48px); align-items: center; }
+@media (min-width: 960px) { .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.split-text p { margin-bottom: 1em; color: var(--text-soft); }
+.split-media { margin: 0; min-width: 0; }
+.split-media img { width: 100%; border: 1px solid var(--line); border-radius: var(--r-lg); }
+.split-media figcaption { margin-top: 8px; color: var(--text-muted); font-size: .875rem; }

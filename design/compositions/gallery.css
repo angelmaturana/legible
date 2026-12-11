@@ -1,0 +1,4 @@
+.gallery-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--gap); margin-top: 24px; }
+.gallery-item { min-width: 0; margin: 0; }
+.gallery-item img { width: 100%; border: 1px solid var(--line); border-radius: var(--r-md); }
+.gallery-item figcaption { margin-top: 8px; color: var(--text-muted); font-size: .875rem; }

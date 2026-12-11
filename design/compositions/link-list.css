@@ -1,0 +1,6 @@
+.link-list-items { margin: 24px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.link-list-link { display: grid; gap: 4px; min-height: 44px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+@media (min-width: 768px) { .link-list-link { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 24px; align-items: baseline; } }
+.link-list-name { color: var(--text); font: 600 clamp(1.125rem, 1rem + .5vw, 1.5rem)/1.25 var(--font-display); }
+.link-list-note { color: var(--text-muted); }
+.link-list-link:hover .link-list-name, .link-list-link:focus-visible .link-list-name { color: var(--accent); }
