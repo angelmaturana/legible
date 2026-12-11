@@ -56,12 +56,36 @@ The repository (or a zip of it) is a generic base. Attach it to an AI assistant 
 
 The assistant follows [`AGENTS.md`](AGENTS.md): it edits `site.json`, `entity.json`, the pages, the menu and the design tokens, never invents a fact (a phone, an address, a price, a legal detail) it was not given, and marks any short placeholder copy it writes with `<!-- SAMPLE COPY -->`. For a new page, article or guide it writes a JSON file and runs `legible/new_page.py` instead of editing HTML by hand. It does not edit `legible/` or `tests/`, and it does not handle deployment. A request to change the engine itself only proceeds as an explicit, confirmed **engine mode**, recorded in `CHANGELOG.md`.
 
+## Themes and compositions
+
+Sites built with `legible` share the engine and its guarantees, not their look. A **theme** sets the material of the whole site (palette, type, corners, rules, surfaces); a **composition** sets the shape of one section (a signed letter, a price list, a ruled index, questions that open in place). The catalogue lives in [`design/`](design/README.md): four themes (`terminal`, the default, `orchard`, `desk` and `sticker`) and ten compositions.
+
+```bash
+python3 -B -I legible/design.py list
+python3 -B -I legible/design.py theme orchard
+python3 -B -I legible/design.py add price-list --page src/pages/index.html
+```
+
+The idea comes from [Hallmark](https://www.usehallmark.com/) (`/hallmark`), a design skill for AI coding agents that deals each project a theme so that generated sites stop converging on one look. `legible`'s themes and compositions are **our own implementation** of that idea, built to `legible`'s rules:
+
+| | Hallmark | `legible` |
+|---|---|---|
+| Runtime | Node.js scripts and a headless browser for its checks | Python standard library only, like the rest of `legible` |
+| Fonts | Web fonts per theme | System fonts only: each theme names the closest face on every platform and recreates the rest with CSS (weight, tracking, case, figures) |
+| Client-side JavaScript | A small script for image slots | None |
+| Motion | One reveal animation allowed | None |
+| Images | Stand-in photographs from Wikimedia Commons | Only the site's own images, from the same domain |
+| Checks | Its own linter, outside the build | The same test suite and strict validator as the base: every theme, with every composition, passes them |
+| Result | Each run of an agent may differ | Deterministic: the same theme and sections on the same data build the same files |
+
+Nothing to install, nothing fetched when the site is built or viewed, no third-party request from the visitor's browser, and no theme can weaken accessibility or the rule against invented facts.
+
 ## Configure a site
 
 - `src/data/site.json` — the single source of facts and settings: identity, contact, place, legal data, menus (`nav`, `legal_nav`), interface wording (`ui`).
 - `src/data/entity.json` — the Schema.org node of the main entity and the `WebSite` node, in JSON-LD.
 - `src/pages/` — one folder per page (`index.html` inside); copy `src/pages/example/` for a new one, or create an article or guide from a JSON file with `python3 -B -I legible/new_page.py page.json` (`--template` prints an example, `--dry-run` only checks; see [`DOCUMENTATION.md`](DOCUMENTATION.md)).
-- `src/css/site.css` — one stylesheet; every colour is a token in `:root`.
+- `src/css/site.css` — one stylesheet; every colour is a token in `:root`. Its look comes from a theme and section compositions of the catalogue (see [Themes and compositions](#themes-and-compositions)).
 
 Write `{{key}}` in a page, a partial, `robots.txt` or `llms.txt` to use a value from `site.json`, or one of the markers the build derives (page URL, date, generated menus…). The build fails on an unresolved or unknown marker, with a message that names it. The full data model is in [`DOCUMENTATION.md`](DOCUMENTATION.md).
 
@@ -110,7 +134,7 @@ A failed validation exits non-zero, so a host that checks the exit code will not
 
 ## License
 
-Released under the [MIT License](LICENSE).
+Released under the [MIT License](LICENSE). Some themes adapt ideas and colour values from Hallmark, also MIT: see [`NOTICE`](NOTICE).
 
 ## Author
 

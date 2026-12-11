@@ -23,6 +23,7 @@ legible/
   build.py       src/ -> dist/ ; --all = build + validation + pre-launch notice
   check_site.py  validates dist/ (--strict, --prelaunch)
   minify.py      CSS and HTML minifiers      dev.py  local server that rebuilds      run_all.py  tests, build, server
+  new_page.py    a page from a JSON file     design.py  themes and section compositions from design/
 ```
 
 `build.py` does the following, in this order. Nothing is read when a module is imported.
@@ -42,6 +43,7 @@ Commands (run from the project root):
 | `python3 legible/check_site.py [--dir DIR] [--site-url URL] [--strict]` | Validate a built folder; `--strict` makes warnings fail |
 | `python3 legible/check_site.py --prelaunch` | List every example value still left; exit 1 while there is any |
 | `python3 legible/dev.py` | Build into `.dev-dist/` and serve it on `http://localhost:3001/`, rebuilding on changes |
+| `python3 -B -I legible/design.py list \| theme NAME \| add NAME [--page PAGE] \| remove NAME` | Themes and section compositions (see "Themes and compositions") |
 | `python3 -B -m unittest discover tests` | The test suite |
 
 Environment: `SITE_URL` overrides `site_url`. Under `--all`, minifying and strict validation are on unless `CSS_MINIFY=FALSE` or `CHECK_STRICT=FALSE` say otherwise.
@@ -57,7 +59,8 @@ src/
   static/           copied as they are: favicon.ico, robots.txt, llms.txt, images/
 tests/              fixtures.py, report_cases.py, test_engine.py, test_build_directed.py, test_site.py,
                     test_validator*.py (rules, branches, console, infra, golden), golden/ (validator output),
-                    new_page_kit.py and test_new_page*.py (the page generator)
+                    new_page_kit.py and test_new_page*.py (the page generator), test_design.py (themes and compositions)
+design/             the catalogue: themes/<name>.css, compositions/<name>.html + .css, README.md
 ```
 
 A page's URL is its folder: `src/pages/contact/index.html` is `/contact/`, `src/pages/index.html` is `/`, `404.html` is `/404.html`. A new page is a new folder (copy `example/`, or run `legible/new_page.py`, see "Creating pages with `new_page.py`"); a new slug is a renamed folder plus its `nav`/`legal_nav` entry and links.
@@ -265,11 +268,29 @@ A failed validation exits non-zero, so the host will not publish a broken build.
 
 `wrangler.toml` at the root serves `dist/` as static assets on Cloudflare Workers: build, then run `npx wrangler deploy`. Change its `name` to your own project, or delete the file if you deploy elsewhere; the engine does not read it.
 
+## Themes and compositions
+
+`legible/design.py` applies pieces of the catalogue in `design/` to a site. Like `new_page.py`, it is a stand-alone script (standard library only), it writes only inside `src/`, it never changes the build, the validator or the tests, and it states no fact of its own. The catalogue and its rules for new pieces are in [`design/README.md`](design/README.md).
+
+| Command | Writes |
+|---|---|
+| `theme NAME` | The theme's values over the same tokens in the first `:root` of `site.css` (tokens the base lacks go between `/* theme tokens */` and `/* end of theme tokens */`); its rules as section 11 (`/* ---- 11. Theme: NAME ---- */` … `/* ---- end of theme ---- */`); `theme_color` in `site.json` (= `--bg`) and the `color-scheme` meta in `layout.html` |
+| `add NAME [--page PAGE]` | The composition's CSS as a section 12 block (`/* ---- 12. Composition: NAME ---- */` … `/* ---- end of composition: NAME ---- */`), once; with `--page`, its `<section>` right before `</main>` (refused if that page already has it); without it, the HTML is printed |
+| `remove NAME` | Takes that CSS block out and names the pages whose HTML still uses its classes |
+| `list` | Writes nothing: the themes and compositions with their summaries |
+
+- **Reversible.** `theme terminal` gives back the base byte for byte; `add` then `remove` gives back the stylesheet. Applying the same theme twice changes nothing the second time.
+- **Every theme sets every token that `terminal` sets**, so a value from the previous theme never stays behind. Colours are `#RRGGBB`; the rules after `/* ---- Character ---- */` use only `var(--…)`, no font name, no colour.
+- **Composition classes carry the composition's name** (`.facts`, `.facts-item`), so two never collide, and each is used by its own HTML. A composition section has one `h2` with the id `NAME-title`; to use one twice on a page, change the ids of the copy by hand.
+- **Fonts.** The system-fonts rule stands. A theme inspired by a web font names the nearest system faces per platform in its `fonts:` header and gets close with `font-weight`, `letter-spacing`, `text-transform`, `line-height` and `font-variant-numeric`.
+- **Tests.** `tests/test_design.py` runs the stylesheet, accessibility and smoke tests of `test_site.py` again on a copy with each theme and every composition on the home page, builds every composition alone with the strict validator, and checks the headers, the token sets, the class names and the reversibility.
+- **Credits.** The idea comes from Hallmark (`/hallmark`); `orchard`, `desk` and `sticker` adapt its Garden, Coral and Sticker themes, under the MIT License (see `NOTICE`). The implementation is `legible`'s own.
+
 ## Brand and design notes
 
 - **Logo:** an SVG with its text converted to paths, so it renders without the font installed. `--logo-ratio` in `:root` is the logo's own width/height (its `viewBox`); `.brand-logo` and `.footer-logo img` read it, so a new logo of a different proportion only needs that one token changed.
 - **`og-image.png`** is 1200×630 (the 1.91:1 ratio social networks crop to); **`apple-touch-icon.png`** is 180×180; **`favicon.ico`** carries 16, 32 and 48 px. `read_png_size` in `build.py` reads a PNG's own header with the standard library; if a PNG is missing or unreadable, the build warns and leaves `{{og_image_width}}`/`{{og_image_height}}` empty instead of guessing a size. Where no image editor or renderer is available, generate the PNGs and the ICO from the SVGs with any script that writes valid headers; the suite does not care how they were made, only what they measure.
-- **Light theme:** not shipped, but reachable by overriding only the tokens in `:root` (no selector elsewhere sets a colour). The CSS suite checks the WCAG contrast of six pairs (`text`/`bg`, `text-muted`/`bg`, `text-muted`/`surface-2`, `accent`/`bg`, `accent-text`/`accent`, `edge`/`bg`) against whatever those tokens hold, so a new palette that keeps those ratios keeps the tests green.
+- **Light theme:** three ship in the catalogue (`orchard`, `desk`, `sticker`; see "Themes and compositions"), and any other is reachable by overriding only the tokens in `:root` (no selector elsewhere sets a colour). The CSS suite checks the WCAG contrast of six pairs (`text`/`bg`, `text-muted`/`bg`, `text-muted`/`surface-2`, `accent`/`bg`, `accent-text`/`accent`, `edge`/`bg`) against whatever those tokens hold, so a new palette that keeps those ratios keeps the tests green.
 
 ## Recipes
 
@@ -277,6 +298,7 @@ A failed validation exits non-zero, so the host will not publish a broken build.
 - **A directory with no prices:** use `Organization` for the publisher and add an `ItemList` node in `entity.json` or on the listing page's own JSON-LD; one page per entry, each a plain page copied from `example/`.
 - **Changing the `@type`:** edit the main node's `@type` in `entity.json` (text or list); nothing else in the engine reads it.
 - **Adding hours or social profiles:** add `openingHoursSpecification` or `sameAs` directly to the main node in `entity.json`; they are plain JSON-LD, not markers, so no engine change is needed.
+- **A different look:** `python3 -B -I legible/design.py theme NAME`, then compositions for the home page (`add NAME --page src/pages/index.html`).
 - **Changing the palette:** edit the colour tokens in `:root` only; re-run the test suite, which fails if a contrast pair in the table above drops below its minimum.
 - **Blocking a specific bot in `robots.txt`:** add its own block before the general one, for example:
   ```text

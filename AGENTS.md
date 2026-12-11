@@ -48,9 +48,9 @@ Open with one line: you will ask at most eight short questions in two rounds. On
 5. City, region, country, and whether customers visit a street address. Skip it if the kind of site has no place.
 6. Email, phone and whether it is on WhatsApp. Each one is optional: a channel the user does not have is left empty and nothing is published for it.
 7. Legal data as a level: **full** (legal name, registration or tax ID, registered address, governing law), **minimal** (who is responsible and a contact email) or **pending**. For a project or a person with no company, ask only who is responsible and the email; the other fields that do not exist are removed from the legal pages.
-8. Brand and style: logo and brand files they will supply, colours, a reference site, or "keep the base look".
+8. Brand and style: logo and brand files they will supply, colours, a reference site, or one of the themes of `legible/design.py list` (propose the one whose "for" fits the business).
 
-Then show in a few lines what you understood and propose: the page list with URLs (lowercase ASCII, hyphens, localized for a non-English site, one page per real topic), and the design direction. Build once the user confirms.
+Then show in a few lines what you understood and propose: the page list with URLs (lowercase ASCII, hyphens, localized for a non-English site, one page per real topic), and the design direction: a theme and, for the home page, the compositions that fit the material the user has (see `design/README.md`). Build once the user confirms.
 
 ## Quick start
 
@@ -71,6 +71,7 @@ The minimum is the business name and the theme (from `activity`, the style refer
 - `src/data/entity.json`: the real Schema.org `@type` of the main node (`#business`).
 - `src/pages/`: one folder per page. Copy `example/` for a new page. Remove the pages the site does not need.
 - `src/css/site.css`: design tokens in `:root` only (no colour outside it). Check the contrast of text and controls.
+- The look: `python3 -B -I legible/design.py theme <name>` and `add <composition> --page <page>`, from the catalogue in `design/`. The script is **run, never edited**; a composition is sample copy until its texts are replaced with facts the user gave, and one whose "avoid" applies (no real quote, no prices) is left out.
 - `src/static/images/`: logo, favicon, `og-image.png`, `apple-touch-icon.png`.
 
 ## Rules

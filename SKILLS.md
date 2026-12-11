@@ -345,7 +345,7 @@ Orden de foco = orden visual; foco visible; no depender solo del color; `lang` c
 
 ### 9.1 Arquitectura de `site.css`
 
-Una hoja, *mobile-first*, 10 secciones numeradas: 1 Tokens · 2 Base · 3 Tipografía · 4 Cabecera y navegación (solo CSS) · 5 Botones · 6 Hero · 7 Secciones y bandas · 8 Tarjetas · 9 Pie · 10 Rendimiento (`content-visibility: auto` en el pie). Mantén orden y numeración.
+Una hoja, *mobile-first*, 10 secciones numeradas: 1 Tokens · 2 Base · 3 Tipografía · 4 Cabecera y navegación (solo CSS) · 5 Botones · 6 Hero · 7 Secciones y bandas · 8 Tarjetas · 9 Pie · 10 Rendimiento (`content-visibility: auto` en el pie). Mantén orden y numeración. `legible/design.py` añade, entre marcadores, la sección 11 (reglas del tema) y bloques de la sección 12 (una composición cada uno); no se editan a mano: se cambia el tema o se quita la composición con la herramienta.
 
 ### 9.2 Tokens (`:root`)
 
@@ -393,6 +393,8 @@ Cada cliente sale con una identidad que nadie confunda con otra, y cada decisió
 | Texto de interfaz y de páginas (sin inventar hechos) | Las garantías de accesibilidad que vigila la suite |
 
 Si una buena práctica de diseño choca con un principio del proyecto (p. ej. “una entrada animada orquestada”), **gana el proyecto**. Si el cliente fija una dirección visual, se sigue tal cual, aunque coincida con un tópico de 10.6.
+
+**Punto de partida: el catálogo.** `design/` trae temas (`terminal`, por defecto, `orchard`, `desk`, `sticker`) y composiciones de sección (`statement`, `split`, `facts`, `steps`, `price-list`, `gallery`, `letter`, `quote`, `faq`, `link-list`) que pasan la suite y el validador estricto; se aplican con `legible/design.py` (ver [`design/README.md`](design/README.md)). Son materia prima, no una plantilla: el plan de la pasada 1 elige tema y composiciones según el sujeto y el material real, y la revisión contra el brief (y contra 10.6) sigue valiendo. La idea viene de Hallmark (`/hallmark`); la implementación es propia (solo fuentes del sistema, sin JavaScript ni movimiento).
 
 ### 10.2 Proceso en dos pasadas
 
