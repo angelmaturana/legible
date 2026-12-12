@@ -1,0 +1,5 @@
+.specifications-list { margin: 24px 0 0; border-top: 1px solid var(--line); }
+.specifications-row { display: grid; grid-template-columns: minmax(9rem, .7fr) minmax(0, 1.3fr); gap: 16px; padding: 15px 0; border-bottom: 1px solid var(--line); }
+.specifications-row dt { color: var(--text-muted); font-weight: 650; }
+.specifications-row dd { margin: 0; color: var(--text); }
+@media (max-width: 640px) { .specifications-row { grid-template-columns: 1fr; gap: 4px; } }

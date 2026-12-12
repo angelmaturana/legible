@@ -1,0 +1,153 @@
+{
+  "version": 1,
+  "name": "product-showcase",
+  "summary": "A product or maker website that presents a small catalogue and generates product enquiries without pretending to be a full online shop.",
+  "for": [
+    "maker",
+    "artisan",
+    "small product brand",
+    "furniture maker",
+    "local producer",
+    "boutique catalogue",
+    "product studio",
+    "shop without checkout"
+  ],
+  "primary_goal": "Help visitors understand the products, compare the offer and enquire about availability or purchase.",
+  "primary_action": {
+    "kind": "purchase-inquiry",
+    "label": "Ask about a product",
+    "placement": "hero-and-end",
+    "description": "Use a real contact route. Do not create a checkout, cart, stock status or delivery promise."
+  },
+  "theme_suggestions": [
+    "orchard",
+    "atelier",
+    "mediterranean",
+    "play",
+    "swiss",
+    "cobalt"
+  ],
+  "sections": [
+    {
+      "id": "hero",
+      "kind": "hero",
+      "required": true,
+      "purpose": "Introduce the product range or maker and the route to ask about a product."
+    },
+    {
+      "id": "featured-product",
+      "kind": "composition",
+      "composition": "split",
+      "required": false,
+      "purpose": "Tell the story of one representative product beside a genuine photograph.",
+      "include_if": [
+        "A specific product and an authentic image have been supplied."
+      ],
+      "omit_if": [
+        "There is no real product image or the product details are unclear."
+      ]
+    },
+    {
+      "id": "catalogue",
+      "kind": "composition",
+      "composition": "price-list",
+      "required": false,
+      "purpose": "Show a small selection of confirmed products or services and their supplied prices.",
+      "include_if": [
+        "Product names, descriptions and prices or price-on-request status are confirmed."
+      ],
+      "omit_if": [
+        "Prices or product availability are unknown."
+      ]
+    },
+    {
+      "id": "gallery",
+      "kind": "composition",
+      "composition": "gallery",
+      "required": false,
+      "purpose": "Show genuine product details, variations, materials or the workshop.",
+      "include_if": [
+        "There are genuine photographs of products, materials or process."
+      ],
+      "omit_if": [
+        "Only stock or unrelated images are available."
+      ]
+    },
+    {
+      "id": "maker-note",
+      "kind": "composition",
+      "composition": "letter",
+      "required": false,
+      "purpose": "Add a signed first-person note explaining the maker or brand.",
+      "include_if": [
+        "The named person has supplied or approved the words and attribution."
+      ],
+      "omit_if": [
+        "The note would be written in someone else’s voice without approval."
+      ]
+    },
+    {
+      "id": "questions",
+      "kind": "composition",
+      "composition": "faq",
+      "required": false,
+      "purpose": "Answer confirmed questions about materials, sizing, care or fulfilment.",
+      "include_if": [
+        "The owner can confirm the answers."
+      ],
+      "omit_if": [
+        "Shipping, stock, warranty or care information is uncertain."
+      ]
+    },
+    {
+      "id": "product-features",
+      "kind": "composition",
+      "composition": "features",
+      "required": false,
+      "purpose": "Explain the real materials, functions or benefits of the product.",
+      "include_if": [
+        "The product owner has confirmed the claims."
+      ],
+      "omit_if": [
+        "Claims are speculative or unsupported."
+      ]
+    },
+    {
+      "id": "product-details",
+      "kind": "composition",
+      "composition": "specifications",
+      "required": false,
+      "purpose": "List the confirmed product dimensions, materials or technical details.",
+      "include_if": [
+        "The specifications are supplied and checked."
+      ],
+      "omit_if": [
+        "Values or certifications are unknown."
+      ]
+    },
+    {
+      "id": "option-comparison",
+      "kind": "composition",
+      "composition": "comparison",
+      "required": false,
+      "purpose": "Compare genuine variants using consistent attributes.",
+      "include_if": [
+        "There are distinct options with confirmed differences."
+      ],
+      "omit_if": [
+        "Options or differences are not confirmed."
+      ]
+    },
+    {
+      "id": "conversion",
+      "kind": "conversion",
+      "required": true,
+      "purpose": "Offer a real enquiry route for the products shown."
+    }
+  ],
+  "avoid": [
+    "Invented prices, stock counts, product specifications, materials or warranties.",
+    "Claims of secure checkout, online payment or delivery where no such system exists.",
+    "Generic product photography presented as the actual product."
+  ]
+}

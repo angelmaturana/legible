@@ -68,7 +68,7 @@ La estructura de carpetas está en [`DOCUMENTATION.md` › Structure](DOCUMENTAT
 | Zona | Se edita | Notas |
 |---|---|---|
 | `src/` (`data/`, `pages/`, `partials/`, `layout.html`, `css/`, `static/`) | Sí (modos A y B) | Lo que adapta la IA |
-| `legible/` (`common.py`, `build.py`, `check_site.py`, `minify.py`, `new_page.py`, `dev.py`, `run_all.py`, `build.sh`) | Solo modo C | Motor fijo |
+| `legible/` (`common.py`, `build.py`, `check_site.py`, `minify.py`, `new_page.py`, `design.py`, `dev.py`, `run_all.py`, `build.sh`) | Solo modo C | Motor y herramientas de autoría; cambios requieren justificación y pruebas |
 | `tests/` (`fixtures.py`, `report_cases.py`, `test_engine.py`, `test_build_directed.py`, `test_site.py`, `test_validator*.py`, `golden/`, `new_page_kit.py`, `test_new_page*.py`) | Solo modo C | `test_site.py` es el único que lee la plantilla de `src/` |
 
 El flujo de `build()` (carga y validación de `site.json` → marcadores → composición → escritura → minificado → validación → informe, código de salida 0/1) está en [`DOCUMENTATION.md` › Architecture and flow](DOCUMENTATION.md).
@@ -81,7 +81,7 @@ El flujo de `build()` (carga y validación de `site.json` → marcadores → com
 | Front matter | `title`, `description` (obligatorios), `updated`, `robots`, `canonical` (`auto`/`none`), `active`. Una línea `clave: valor`; **sin valores multilínea ni YAML** |
 | Nodo principal | En `entity.json`, `@id` terminado en `/#business`, `@type` libre (texto o lista) |
 | Rutas | `pages/x/index.html` → `/x/`; `index.html` → `/`; `404.html` → `/404.html` |
-| CLI y entorno | Flags de `build.py`, `check_site.py`, `new_page.py`, `dev.py`, `run_all.py`; variables `SITE_URL`, `CSS_MINIFY`, `CHECK_STRICT`; códigos de salida 0 (ok) y 1 (error, validación fallida o warning con `--strict`) |
+| CLI y entorno | Contratos de `build.py`, `check_site.py`, `new_page.py`, `design.py`, `dev.py` y `run_all.py`; variables `SITE_URL`, `CSS_MINIFY`, `CHECK_STRICT`; códigos de salida 0 (ok) y 1 (error, validación fallida o warning con `--strict`) |
 | Formato de errores | `✗ <LABEL>: <mensaje>` con **fichero y arreglo nombrados** |
 | Idiomas | `en` y `es` (`LANGUAGES` + tabla `UI` con las mismas claves) |
 
@@ -91,7 +91,7 @@ El flujo de `build()` (carga y validación de `site.json` → marcadores → com
 |---|---|
 | Ningún color fuera de `:root` (incluye `rgb()`, `hsl()`, `color-mix()`, `oklch()`…) | `test_no_colour_is_written_outside_root` |
 | Sin movimiento (`transition*`, `animation*`, `@keyframes`, `scroll-behavior`, `will-change`) | `test_there_is_no_motion` |
-| Seis pares de contraste WCAG (valores `#RRGGBB`) | `test_text_and_borders_have_enough_contrast` |
+| Pares de contraste WCAG definidos en `TestStylesheetAccessibility.CONTRAST` (valores `#RRGGBB`) | `test_text_and_borders_have_enough_contrast` |
 | `theme_color` = `--bg` y `color-scheme` coherente con el fondo | `test_theme_color_is_the_background_token`, `test_color_scheme_matches_the_palette` |
 | Foco visible, nunca `outline: none/0` | `test_keyboard_focus_is_visible_and_never_removed` |
 | Objetivos táctiles ≥ 44 px (menú, pie, migas, botones) | `test_touch_targets_are_at_least_44_px` |
@@ -388,26 +388,25 @@ Cada cliente sale con una identidad que nadie confunda con otra, y cada decisió
 
 | Puede variar | No puede variar |
 |---|---|
-| Paleta (con los 6 pares de contraste), pilas tipográficas del sistema, radios, espaciados, proporción del logo | JavaScript, movimiento, fuentes o imágenes externas, colores fuera de `:root` |
+| Paleta (con todos los pares de contraste que exige la suite), pilas tipográficas del sistema, radios, espaciados, proporción del logo | JavaScript, movimiento, fuentes o imágenes externas, colores fuera de `:root` |
 | Composición, orden de secciones, jerarquía, énfasis, bordes y superficies | Estructura de `<head>`, honestidad factual, validador estricto |
 | Texto de interfaz y de páginas (sin inventar hechos) | Las garantías de accesibilidad que vigila la suite |
 
 Si una buena práctica de diseño choca con un principio del proyecto (p. ej. “una entrada animada orquestada”), **gana el proyecto**. Si el cliente fija una dirección visual, se sigue tal cual, aunque coincida con un tópico de 10.6.
 
-**Punto de partida: el catálogo.** `design/` trae temas (`terminal`, por defecto, `orchard`, `desk`, `sticker`) y composiciones de sección (`statement`, `split`, `facts`, `steps`, `price-list`, `gallery`, `letter`, `quote`, `faq`, `link-list`) que pasan la suite y el validador estricto; se aplican con `legible/design.py` (ver [`design/README.md`](design/README.md)). Son materia prima, no una plantilla: el plan de la pasada 1 elige tema y composiciones según el sujeto y el material real, y la revisión contra el brief (y contra 10.6) sigue valiendo. La idea viene de Hallmark (`/hallmark`); la implementación es propia (solo fuentes del sistema, sin JavaScript ni movimiento).
+**Punto de partida: el catálogo y su plan unificado.** `design/` trae diez blueprints (`local-service`, `hospitality`, `professional`, `product-showcase`, `portfolio`, `real-estate`, `clinic`, `education`, `events`, `saas`), doce temas (`terminal`, por defecto, `orchard`, `desk`, `sticker`, `atelier`, `cobalt`, `coast`, `noir`, `swiss`, `mediterranean`, `estate`, `play`) y veinte composiciones (`statement`, `split`, `facts`, `steps`, `price-list`, `gallery`, `letter`, `quote`, `faq`, `link-list`, `team`, `comparison`, `metrics`, `features`, `cta-band`, `specifications`, `timeline`, `testimonials`, `location`, `before-after`). Valida el catálogo (`blueprint validate`) y resuelve el conjunto con `python3 -B -I legible/design.py plan <blueprint> [--theme <theme>] [--format text|json]`. Ese comando combina el objetivo, el tema y el orden de secciones en una salida de solo lectura. El blueprint es un contrato de planificación, no una plantilla HTML: la IA decide qué secciones condicionales tienen evidencia, crea el hero y el cierre de conversión, y coloca solo las composiciones justificadas. La marca y las preferencias expresas del propietario prevalecen sobre las sugerencias; sin dirección de marca, el primer tema sugerido es el valor inicial. Después de construir, la revisión contra el brief (y contra 10.6) sigue valiendo. La idea inicial del catálogo visual viene de Hallmark (`/hallmark`); `atelier`, `cobalt`, `coast`, `noir`, `swiss`, `mediterranean`, `estate` y `play` son temas originales de Legible. Las demostraciones de `design/previews/` son estáticas y manuales, no forman parte del build. Legible usa fuentes del sistema, sin JavaScript ni movimiento.
 
 ### 10.2 Proceso en dos pasadas
 
-**Pasada 1 · plan de diseño** (antes de escribir CSS), entregado al usuario:
+**Pasada 1 · decisión de diseño** (antes de editar páginas o CSS):
 
-```text
-SUJETO / AUDIENCIA / TRABAJO DE LA PÁGINA: <una línea cada uno>
-COLOR:      4–6 valores #RRGGBB con nombre y rol (fondo, superficie, texto, acento, estado) + los 6 pares de contraste calculados
-TIPOGRAFÍA: pilas del sistema elegidas y rol de cada una (titulares / cuerpo / etiquetas)
-LAYOUT:     concepto en una frase + boceto ASCII de la home y de una página interior + decisión de alineación
-PRINCIPIOS: qué lo hace único y cuál es el ÚNICO elemento memorable
-DESCARTADO: rasgos genéricos que se evitaron y por qué
-```
+1. Identifica sujeto, audiencia, objetivo principal y acción de conversión real.
+2. Elige el blueprint por audiencia + objetivo; no por parecido superficial del sector.
+3. Ejecuta `python3 -B -I legible/design.py plan <blueprint> [--theme <theme>] [--format json]`. La salida combina el plan validado, el tema y la guía de cada composición.
+4. Resuelve el tema con esta precedencia: dirección explícita del propietario / identidad y activos de marca / referencia visual aportada / sugerencias del blueprint. Si nada condiciona la elección, usa la primera sugerencia del blueprint. Una sugerencia no es una obligación.
+5. Recorre las secciones en orden. Hero y conversión se redactan para el negocio; las secciones intermedias solo se construyen si sus condiciones tienen evidencia real. Si no hay evidencia, se omiten, no se sustituyen por relleno.
+
+Entrega una síntesis con: sujeto/audiencia/objetivo, blueprint y motivo, tema y motivo, orden final de secciones (indicando las omitidas y por qué), acción principal y un rasgo específico que evite el diseño genérico. El comando `plan` es de solo lectura: no crea páginas ni decide por sí solo si un contenido existe.
 
 **Revisión contra el brief:** ¿algún apartado sería idéntico para cualquier cliente similar? Entonces se rehace y se dice qué cambió. Solo después se escribe código.
 
@@ -455,8 +454,7 @@ El diseño generado por IA se agrupa en unos rasgos. Son legítimos *si el encar
 ### 10.8 Autocrítica antes de entregar
 
 - **Quitar un accesorio:** si un elemento decorativo no sirve al encargo, se elimina.
-- **Pruebas:** entrecerrar los ojos; escala de grises; solo teclado; **360, 768 y 1280 px**; zoom al 200 %.
-- **Capturas** con `python3 legible/dev.py` (`http://localhost:3001/`, nunca `file://`); sin navegador, el check visual es **`NOT RUN`**.
+- **Revisión manual:** entrecerrar los ojos; escala de grises; solo teclado; **360, 768 y 1280 px**; zoom al 200 %. Inspeccionar además el resultado en el navegador cuando esté disponible (`python3 legible/dev.py`, `http://localhost:3001/`, nunca `file://`). Esta revisión es criterio de diseño y no es una comprobación automatizada del build.
 - **Entregable de diseño:** el plan de la pasada 1, los cambios tras la revisión y **lo descartado**.
 
 ---

@@ -54,22 +54,28 @@ The repository (or a zip of it) is a generic base. Attach it to an AI assistant 
 | `legible continue` | Keeps working on a site already adapted |
 | `legible help` | Explains `legible` and this command list |
 
-The assistant follows [`AGENTS.md`](AGENTS.md): it edits `site.json`, `entity.json`, the pages, the menu and the design tokens, never invents a fact (a phone, an address, a price, a legal detail) it was not given, and marks any short placeholder copy it writes with `<!-- SAMPLE COPY -->`. For a new page, article or guide it writes a JSON file and runs `legible/new_page.py` instead of editing HTML by hand. It does not edit `legible/` or `tests/`, and it does not handle deployment. A request to change the engine itself only proceeds as an explicit, confirmed **engine mode**, recorded in `CHANGELOG.md`.
+The assistant follows [`AGENTS.md`](AGENTS.md): before writing pages it resolves a blueprint + theme + ordered composition plan with `design.py plan`, then adapts it to the owner's goal, brand and confirmed material. It edits `site.json`, `entity.json`, the pages, the menu and design tokens, never invents a fact (a phone, an address, a price, a legal detail) it was not given, and marks placeholder copy with `<!-- SAMPLE COPY -->`. For a new page, article or guide it writes a JSON file and runs `legible/new_page.py` instead of editing HTML by hand. It does not edit `legible/` or `tests/`, and it does not handle deployment. A request to change the engine itself only proceeds as an explicit, confirmed **engine mode**, recorded in `CHANGELOG.md`.
 
-## Themes and compositions
+## Themes, blueprints and compositions
 
-Sites built with `legible` share the engine and its guarantees, not their look. A **theme** sets the material of the whole site (palette, type, corners, rules, surfaces); a **composition** sets the shape of one section (a signed letter, a price list, a ruled index, questions that open in place). The catalogue lives in [`design/`](design/README.md): four themes (`terminal`, the default, `orchard`, `desk` and `sticker`) and ten compositions.
+Sites built with `legible` share the engine and its guarantees, not their look or information architecture. A **theme** sets the material of the whole site (palette, type, corners, rules, surfaces); a **blueprint** describes the page's purpose, audience, section order and conversion action; a **composition** sets the shape of one section (a signed letter, a price list, a ruled index, questions that open in place). The catalogue lives in [`design/`](design/README.md): twelve themes (`terminal`, the default, `orchard`, `desk`, `sticker`, `atelier`, `cobalt`, `coast`, `noir`, `swiss`, `mediterranean`, `estate` and `play`), ten page blueprints and twenty compositions. Static previews for every theme live in [`design/previews/`](design/previews/). Blueprints are planning contracts, not fixed HTML templates: their middle sections are included only when the required facts or genuine assets exist. The read-only `design.py plan` command combines a blueprint, a chosen/default theme and ordered composition notes into one text or JSON design hand-off for the AI author. Compositions can be inserted at the end of `<main>` or before/after an existing section by its unique HTML id; inserted sample content is marked for the prelaunch check.
 
 ```bash
 python3 -B -I legible/design.py list
+python3 -B -I legible/design.py blueprint list
+python3 -B -I legible/design.py blueprint show hospitality
+python3 -B -I legible/design.py plan hospitality --format json
+python3 -B -I legible/design.py blueprint validate
 python3 -B -I legible/design.py theme orchard
-python3 -B -I legible/design.py add price-list --page src/pages/index.html
+python3 -m http.server 8000  # then open http://localhost:8000/design/previews/
+python3 -B -I legible/design.py add price-list --page src/pages/index.html --after what-title
 ```
 
 The idea comes from [Hallmark](https://www.usehallmark.com/) (`/hallmark`), a design skill for AI coding agents that deals each project a theme so that generated sites stop converging on one look. `legible`'s themes and compositions are **our own implementation** of that idea, built to `legible`'s rules:
 
 | | Hallmark | `legible` |
 |---|---|---|
+| Page structure | Agent draws the page anatomy for the job | Agent starts from a validated, editable blueprint and adapts it to confirmed content |
 | Runtime | Node.js scripts and a headless browser for its checks | Python standard library only, like the rest of `legible` |
 | Fonts | Web fonts per theme | System fonts only: each theme names the closest face on every platform and recreates the rest with CSS (weight, tracking, case, figures) |
 | Client-side JavaScript | A small script for image slots | None |
@@ -80,12 +86,16 @@ The idea comes from [Hallmark](https://www.usehallmark.com/) (`/hallmark`), a de
 
 Nothing to install, nothing fetched when the site is built or viewed, no third-party request from the visitor's browser, and no theme can weaken accessibility or the rule against invented facts.
 
+## Design catalogue
+
+The current catalogue contains 12 themes, 10 page blueprints and 20 reusable compositions. See [`design/README.md`](design/README.md) for all names, the theme preview gallery, design workflow and the rules for adding new items. Run `python3 -B -I legible/design.py list` to inspect it and `python3 -B -I legible/design.py plan BLUEPRINT --format json` to give an AI author a validated design hand-off.
+
 ## Configure a site
 
 - `src/data/site.json` — the single source of facts and settings: identity, contact, place, legal data, menus (`nav`, `legal_nav`), interface wording (`ui`).
 - `src/data/entity.json` — the Schema.org node of the main entity and the `WebSite` node, in JSON-LD.
 - `src/pages/` — one folder per page (`index.html` inside); copy `src/pages/example/` for a new one, or create an article or guide from a JSON file with `python3 -B -I legible/new_page.py page.json` (`--template` prints an example, `--dry-run` only checks; see [`DOCUMENTATION.md`](DOCUMENTATION.md)).
-- `src/css/site.css` — one stylesheet; every colour is a token in `:root`. Its look comes from a theme and section compositions of the catalogue (see [Themes and compositions](#themes-and-compositions)).
+- `src/css/site.css` — one stylesheet; every colour is a token in `:root`. Its look comes from a theme and section compositions of the catalogue (see [Themes, blueprints and compositions](#themes-blueprints-and-compositions)).
 
 Write `{{key}}` in a page, a partial, `robots.txt` or `llms.txt` to use a value from `site.json`, or one of the markers the build derives (page URL, date, generated menus…). The build fails on an unresolved or unknown marker, with a message that names it. The full data model is in [`DOCUMENTATION.md`](DOCUMENTATION.md).
 

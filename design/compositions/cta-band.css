@@ -1,0 +1,6 @@
+.cta-band { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px; padding: clamp(24px, 4vw, 48px); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: var(--r-lg); background: var(--surface-2); }
+.cta-band-copy { flex: 1 1 18rem; }
+.cta-band-copy h2 { margin-bottom: 12px; }
+.cta-band-copy p:last-child { max-width: 44rem; color: var(--text-soft); }
+.cta-band-actions { flex: 0 1 auto; }
+.cta-band-actions a { width: fit-content; }

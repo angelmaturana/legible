@@ -1,0 +1,54 @@
+/* theme: noir
+   summary: Dramatic and premium. Ink-black surfaces, restrained champagne-gold accents and editorial display type.
+   for: boutique hotels, fine dining, premium services, luxury property, private practices
+   origin: Legible original design; palette, typography and component character created for this catalogue.
+   fonts: "Iowan Old Style", "Palatino Linotype", Georgia, serif; body "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif; labels "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif.
+*/
+:root {
+  color-scheme: dark;
+  --bg: #111014;
+  --bg-header: #0B090D;
+  --surface-2: #1C1820;
+  --line: #38303A;
+  --edge: #8F7D91;
+  --text: #FCF8FF;
+  --text-soft: #E6DDE9;
+  --text-muted: #C9BDCE;
+  --accent: #E8C27B;
+  --accent-hi: #F5DDA8;
+  --accent-text: #1B1408;
+  --info-soft: #C8B8E0;
+  --success: #9AD9B1;
+  --warn: #F1C17C;
+  --glow-1: #28202B;
+  --glow-2: #302515;
+  --bg-alt: #19151D;
+  --nav-line: #443847;
+  --overlay-1: #FCF8FF0A;
+  --overlay-2: #FCF8FF14;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --font-text: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --font-label: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --r-sm: 2px;
+  --r-md: 3px;
+  --r-lg: 3px;
+}
+
+/* ---- Character ---- */
+body { background: var(--bg); }
+h1, h2 { font-family: var(--font-display); font-weight: 500; letter-spacing: -.025em; }
+h1 { line-height: 1.04; }
+h3 { font-family: var(--font-text); font-weight: 600; letter-spacing: .01em; }
+.eyebrow { gap: 0; color: var(--accent); font: 600 .6875rem/1.3 var(--font-label); letter-spacing: .2em; text-transform: uppercase; }
+.eyebrow::before { content: none; }
+.hero .lead { color: var(--text-soft); font-family: var(--font-text); max-width: 46rem; }
+.section > h2 + .lead { padding-left: 0; border-left: 0; }
+.card { background: var(--surface-2); border: 1px solid var(--line); border-top: 2px solid var(--accent); border-radius: var(--r-md); }
+.card-number { color: var(--accent); font: 500 2rem/1 var(--font-display); }
+.dark-band { color: var(--text); background: var(--surface-2); border: 1px solid var(--edge); border-top: 2px solid var(--accent); border-radius: var(--r-md); }
+.dark-band .lead { color: var(--text-soft); }
+.button { border-radius: var(--r-sm); letter-spacing: .04em; text-transform: uppercase; }
+.button.secondary { border-color: var(--edge); background: var(--overlay-1); }
+.gallery-item img, .split-media img { border: 1px solid var(--edge); border-radius: var(--r-md); }
+.footer-nav-title { color: var(--accent); font: 600 .6875rem/1.2 var(--font-label); letter-spacing: .16em; text-transform: uppercase; }
+.footer-contact-item { color: var(--accent); }

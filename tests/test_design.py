@@ -7,6 +7,7 @@ The catalogue is held to the same rules as the base: every theme, with every com
 pass the stylesheet, accessibility and smoke tests of `test_site.py` (they run again here on a themed copy) and
 the strict validator. Applying `terminal` gives back the base byte for byte.
 """
+import json
 import re
 import shutil
 import subprocess
@@ -14,6 +15,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -25,6 +27,7 @@ import design  # noqa: E402
 
 THEMES = design.names('themes')
 COMPOSITIONS = design.names('compositions')
+BLUEPRINTS = design.blueprint_names()
 HOME = Path('src') / 'pages' / 'index.html'
 SITE_FILES = ('src/css/site.css', 'src/data/site.json', 'src/layout.html', 'src/pages/index.html',
               'src/static/images/logo.svg')
@@ -67,8 +70,8 @@ class TestCatalogue(unittest.TestCase):
 
     def test_the_default_theme_exists(self):
         self.assertIn(design.DEFAULT_THEME, THEMES)
-        self.assertGreaterEqual(len(THEMES), 4)
-        self.assertGreaterEqual(len(COMPOSITIONS), 10)
+        self.assertEqual(len(THEMES), 12)
+        self.assertEqual(len(COMPOSITIONS), 20)
 
     def test_every_theme_has_its_header(self):
         for slug in THEMES:
@@ -77,6 +80,21 @@ class TestCatalogue(unittest.TestCase):
                 for key in ('theme', 'summary', 'for', 'origin', 'fonts'):
                     self.assertTrue(fields.get(key), f'themes/{slug}.css: "{key}:" missing in the header')
                 self.assertEqual(fields['theme'], slug)
+
+    def test_every_theme_has_a_static_preview_using_the_real_stylesheets(self):
+        previews = design.CATALOGUE / 'previews'
+        index = (previews / 'index.html').read_text(encoding='utf-8')
+        for slug in THEMES:
+            with self.subTest(theme=slug):
+                preview = previews / f'{slug}.html'
+                self.assertTrue(preview.is_file(), f'missing design/previews/{slug}.html')
+                html = preview.read_text(encoding='utf-8')
+                self.assertIn(f'../themes/{slug}.css', html)
+                self.assertIn('../../src/css/site.css', html)
+                self.assertIn('<meta name="viewport"', html)
+                self.assertIn('aria-labelledby=', html)
+                self.assertIn(f'href="{slug}.html"', index)
+        self.assertIn('design catalogue previews', index)
 
     def test_every_theme_sets_every_token_of_the_default_one(self):
         """Otherwise a value of the previous theme would stay behind when the theme changes."""
@@ -125,6 +143,160 @@ class TestCatalogue(unittest.TestCase):
                 self.assertTrue(own)
                 self.assertEqual(sorted(c for c in own if c != slug and not c.startswith(slug + '-')), [])
                 self.assertEqual(sorted(own - classes(html)), [], 'classes in the CSS that the HTML does not use')
+
+
+class TestBlueprintCatalogue(unittest.TestCase):
+    def test_all_page_blueprints_are_valid_and_reference_existing_catalogue_items(self):
+        self.assertEqual(BLUEPRINTS, ['clinic', 'education', 'events', 'hospitality', 'local-service', 'portfolio', 'product-showcase', 'professional', 'real-estate', 'saas'])
+        self.assertEqual(design.validate_blueprints(), BLUEPRINTS)
+        referenced = {section['composition'] for slug in BLUEPRINTS
+                      for section in design.read_blueprint(slug)['sections'] if section['kind'] == 'composition'}
+        self.assertEqual(referenced, set(COMPOSITIONS), 'every catalogue composition should have a blueprint use case')
+        for slug in BLUEPRINTS:
+            with self.subTest(blueprint=slug):
+                data = design.read_blueprint(slug)
+                self.assertEqual(data['name'], slug)
+                self.assertEqual(data['sections'][0]['kind'], 'hero')
+                self.assertEqual(data['sections'][-1]['kind'], 'conversion')
+                self.assertTrue(data['sections'][0]['required'])
+                self.assertTrue(data['sections'][-1]['required'])
+                self.assertTrue(data['theme_suggestions'])
+                for section in data['sections']:
+                    if section['kind'] == 'composition':
+                        self.assertIn(section['composition'], COMPOSITIONS)
+
+    def test_blueprint_text_and_json_views_preserve_the_plan(self):
+        text = design.show_blueprint('hospitality')
+        data = json.loads(design.show_blueprint('hospitality', 'json'))
+        self.assertIn('Blueprint: hospitality', text)
+        self.assertIn('Primary action:', text)
+        self.assertIn('Page structure:', text)
+        self.assertIn('price-list', text)
+        self.assertEqual(data['name'], 'hospitality')
+        self.assertEqual(data['sections'][0]['kind'], 'hero')
+
+    def test_unknown_blueprint_fails_without_writing(self):
+        with self.assertRaises(design.Problem) as caught:
+            design.read_blueprint('../src')
+        self.assertIn('valid blueprint name', str(caught.exception))
+        with self.assertRaises(design.Problem) as caught:
+            design.read_blueprint('unknown')
+        self.assertIn('Available:', str(caught.exception))
+
+    def test_invalid_blueprint_json_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / 'design'
+            shutil.copytree(design.CATALOGUE, bad)
+            target = bad / 'blueprints' / 'hospitality.json'
+            target.write_text('{ invalid json }', encoding='utf-8')
+            with self.assertRaises(design.Problem) as caught:
+                design.read_blueprint('hospitality', bad)
+            self.assertIn('valid UTF-8 JSON', str(caught.exception))
+
+    def test_blueprint_version_must_be_an_integer_not_a_boolean(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / 'design'
+            shutil.copytree(design.CATALOGUE, bad)
+            target = bad / 'blueprints' / 'hospitality.json'
+            data = json.loads(target.read_text(encoding='utf-8'))
+            data['version'] = True
+            target.write_text(json.dumps(data), encoding='utf-8')
+            with self.assertRaises(design.Problem) as caught:
+                design.read_blueprint('hospitality', bad)
+            self.assertIn('unsupported version', str(caught.exception))
+
+    def test_blueprint_must_reference_existing_compositions_and_themes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / 'design'
+            shutil.copytree(design.CATALOGUE, bad)
+            target = bad / 'blueprints' / 'hospitality.json'
+            data = json.loads(target.read_text(encoding='utf-8'))
+            data['sections'][1]['composition'] = 'not-a-composition'
+            target.write_text(json.dumps(data), encoding='utf-8')
+            with self.assertRaises(design.Problem):
+                design.read_blueprint('hospitality', bad)
+
+            data['sections'][1]['composition'] = 'statement'
+            data['theme_suggestions'] = ['not-a-theme']
+            target.write_text(json.dumps(data), encoding='utf-8')
+            with self.assertRaises(design.Problem) as caught:
+                design.read_blueprint('hospitality', bad)
+            self.assertIn('unknown themes', str(caught.exception))
+
+    def test_blueprint_rejects_duplicate_compositions_to_prevent_duplicate_html_ids(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / 'design'
+            shutil.copytree(design.CATALOGUE, bad)
+            target = bad / 'blueprints' / 'hospitality.json'
+            data = json.loads(target.read_text(encoding='utf-8'))
+            data['sections'][2]['composition'] = data['sections'][1]['composition']
+            target.write_text(json.dumps(data), encoding='utf-8')
+            with self.assertRaises(design.Problem) as caught:
+                design.read_blueprint('hospitality', bad)
+            self.assertIn('is repeated', str(caught.exception))
+
+    def test_blueprint_validate_cli_and_json_show_are_read_only(self):
+        before = snapshot(Path(REPO))
+        validate = subprocess.run([sys.executable, '-B', '-I', str(REPO / 'legible' / 'design.py'),
+                                   'blueprint', 'validate'], capture_output=True, text=True, cwd=REPO)
+        self.assertEqual(validate.returncode, 0, validate.stderr)
+        self.assertIn('10 page blueprints valid', validate.stdout)
+        shown = subprocess.run([sys.executable, '-B', '-I', str(REPO / 'legible' / 'design.py'),
+                                'blueprint', 'show', 'professional', '--format', 'json'],
+                               capture_output=True, text=True, cwd=REPO)
+        self.assertEqual(shown.returncode, 0, shown.stderr)
+        self.assertEqual(json.loads(shown.stdout)['name'], 'professional')
+        self.assertEqual(snapshot(Path(REPO)), before)
+
+
+class TestUnifiedDesignPlan(unittest.TestCase):
+    def test_default_plan_resolves_first_theme_suggestion_and_preserves_section_order(self):
+        plan = design.build_design_plan('hospitality')
+        blueprint = design.read_blueprint('hospitality')
+        self.assertEqual(plan['plan_version'], 1)
+        self.assertEqual(plan['theme']['name'], blueprint['theme_suggestions'][0])
+        self.assertEqual(plan['theme']['selection'], 'first-blueprint-suggestion')
+        self.assertTrue(plan['theme']['recommended_by_blueprint'])
+        self.assertEqual([item['id'] for item in plan['sections']],
+                         [item['id'] for item in blueprint['sections']])
+        self.assertEqual([item['order'] for item in plan['sections']],
+                         list(range(1, len(blueprint['sections']) + 1)))
+        price = next(item for item in plan['sections'] if item.get('composition') == 'price-list')
+        self.assertIn('invented prices', price['catalogue_avoid'])
+        self.assertTrue(plan['authoring_rules'])
+        self.assertTrue(plan['avoid'])
+
+    def test_explicit_theme_override_is_recorded_and_can_be_outside_suggestions(self):
+        plan = design.build_design_plan('hospitality', 'terminal')
+        self.assertEqual(plan['theme']['name'], 'terminal')
+        self.assertEqual(plan['theme']['selection'], 'explicit-override')
+        self.assertFalse(plan['theme']['recommended_by_blueprint'])
+
+    def test_plan_rejects_unknown_blueprint_or_theme(self):
+        with self.assertRaises(design.Problem):
+            design.build_design_plan('not-a-blueprint')
+        with self.assertRaises(design.Problem):
+            design.build_design_plan('hospitality', '../src')
+        with self.assertRaises(design.Problem):
+            design.build_design_plan('hospitality', '')
+
+    def test_plan_text_and_json_cli_are_read_only(self):
+        before = snapshot(Path(REPO))
+        command = [sys.executable, '-B', '-I', str(REPO / 'legible' / 'design.py')]
+        text_result = subprocess.run(command + ['plan', 'hospitality'], capture_output=True, text=True, cwd=REPO)
+        self.assertEqual(text_result.returncode, 0, text_result.stderr)
+        self.assertIn('Design plan: hospitality', text_result.stdout)
+        self.assertIn('Audience: restaurant, cafe, bar', text_result.stdout)
+        self.assertIn('Use a real booking link', text_result.stdout)
+        self.assertIn('Ordered page structure:', text_result.stdout)
+        self.assertIn('Avoid:', text_result.stdout)
+        json_result = subprocess.run(command + ['plan', 'hospitality', '--theme', 'atelier', '--format', 'json'],
+                                     capture_output=True, text=True, cwd=REPO)
+        self.assertEqual(json_result.returncode, 0, json_result.stderr)
+        parsed = json.loads(json_result.stdout)
+        self.assertEqual(parsed['theme']['name'], 'atelier')
+        self.assertEqual(parsed['theme']['selection'], 'explicit-override')
+        self.assertEqual(snapshot(Path(REPO)), before)
 
 
 class TestThemeTool(test_site.TemplateCopy):
@@ -184,6 +356,50 @@ class TestThemeTool(test_site.TemplateCopy):
             design.apply_theme(self.root, '../src')
         self.assertEqual(snapshot(self.root), before)
 
+    def test_invalid_theme_metadata_is_rejected_before_writing(self):
+        before = snapshot(self.root)
+        bad = self.root / 'bad-catalogue'
+        shutil.copytree(design.CATALOGUE, bad)
+        theme = bad / 'themes' / 'orchard.css'
+        theme.write_text(theme.read_text(encoding='utf-8').replace('--bg: #F7F1DF;', '--bg: red;'),
+                         encoding='utf-8')
+        with self.assertRaises(design.Problem):
+            design.apply_theme(self.root, 'orchard', bad)
+        self.assertEqual(snapshot(self.root), before)
+
+    def test_invalid_site_metadata_is_rejected_before_writing(self):
+        before = snapshot(self.root)
+        path = self.root / 'src/data/site.json'
+        path.write_text('{ invalid json }', encoding='utf-8')
+        changed = snapshot(self.root)
+        with self.assertRaises(design.Problem):
+            design.apply_theme(self.root, 'orchard')
+        self.assertEqual(snapshot(self.root), changed)
+        self.assertNotEqual(changed, before)
+
+    def test_multi_file_write_rolls_back_when_a_later_replacement_fails(self):
+        first = self.root / 'src' / 'first.txt'
+        second = self.root / 'src' / 'second.txt'
+        first.write_text('old first', encoding='utf-8')
+        second.write_text('old second', encoding='utf-8')
+        real_replace = design.os.replace
+        failed = False
+
+        def fail_second_once(source, destination):
+            nonlocal failed
+            if Path(destination) == second and not failed:
+                failed = True
+                raise OSError('simulated replacement failure')
+            return real_replace(source, destination)
+
+        with mock.patch.object(design.os, 'replace', side_effect=fail_second_once):
+            with self.assertRaises(design.Problem) as caught:
+                design._write_transaction([(first, 'new first'), (second, 'new second')])
+        self.assertIn('rolled back', str(caught.exception))
+        self.assertEqual(first.read_text(encoding='utf-8'), 'old first')
+        self.assertEqual(second.read_text(encoding='utf-8'), 'old second')
+        self.assertEqual(list(self.root.joinpath('src').glob('*.tmp')), [])
+
 
 class TestCompositionTool(test_site.TemplateCopy):
     def test_add_then_remove_gives_back_the_stylesheet(self):
@@ -213,6 +429,52 @@ class TestCompositionTool(test_site.TemplateCopy):
         with self.assertRaises(design.Problem):
             design.add_composition(self.root, 'quote', HOME)
         self.assertEqual((self.root / HOME).read_text(encoding='utf-8'), page)
+
+    def test_inserted_composition_marks_sample_copy_for_prelaunch(self):
+        design.add_composition(self.root, 'gallery', HOME)
+        page = (self.root / HOME).read_text(encoding='utf-8')
+        self.assertIn('<!-- SAMPLE COPY: composition gallery;', page)
+        findings = test_site.check_site._prelaunch_pages(self.root)
+        self.assertTrue(any('SAMPLE COPY' in finding[1] for finding in findings))
+
+    def test_composition_can_be_inserted_after_a_section_containing_a_heading_id(self):
+        design.add_composition(self.root, 'gallery', HOME, after='what-title')
+        page = (self.root / HOME).read_text(encoding='utf-8')
+        self.assertLess(page.index('aria-labelledby="what-title"'), page.index('id="gallery-title"'))
+        self.assertLess(page.index('id="gallery-title"'), page.index('aria-labelledby="who-title"'))
+
+    def test_composition_can_be_inserted_before_a_section_containing_a_heading_id(self):
+        design.add_composition(self.root, 'statement', HOME, before='who-title')
+        page = (self.root / HOME).read_text(encoding='utf-8')
+        self.assertLess(page.index('id="statement-title"'), page.index('aria-labelledby="who-title"'))
+
+    def test_duplicate_or_missing_position_anchor_is_refused_without_writing(self):
+        before = snapshot(self.root)
+        with self.assertRaises(design.Problem):
+            design.add_composition(self.root, 'gallery', HOME, after='missing-anchor')
+        self.assertEqual(snapshot(self.root), before)
+        page = (self.root / HOME).read_text(encoding='utf-8')
+        page = page.replace('id="what-title"', 'id="who-title"', 1)
+        (self.root / HOME).write_text(page, encoding='utf-8')
+        after_edit = snapshot(self.root)
+        with self.assertRaises(design.Problem):
+            design.add_composition(self.root, 'gallery', HOME, before='who-title')
+        self.assertEqual(snapshot(self.root), after_edit)
+
+    def test_composition_target_must_be_inside_src_pages(self):
+        outside = self.root / 'src' / 'outside.html'
+        outside.write_text('<main>\n</main>\n', encoding='utf-8')
+        before = (self.root / 'src/css/site.css').read_bytes()
+        with self.assertRaises(design.Problem):
+            design.add_composition(self.root, 'gallery', outside)
+        self.assertEqual((self.root / 'src/css/site.css').read_bytes(), before)
+        self.assertEqual(outside.read_text(encoding='utf-8'), '<main>\n</main>\n')
+
+    def test_position_options_require_a_page_and_are_mutually_exclusive(self):
+        with self.assertRaises(design.Problem):
+            design.add_composition(self.root, 'gallery', after='what-title')
+        with self.assertRaises(design.Problem):
+            design.add_composition(self.root, 'gallery', HOME, before='what-title', after='who-title')
 
     def test_remove_names_the_pages_that_still_use_it(self):
         design.add_composition(self.root, 'letter', HOME)
@@ -244,6 +506,8 @@ class TestCommandLine(unittest.TestCase):
         for slug in THEMES + COMPOSITIONS:
             self.assertIn(f'  {slug}', result.stdout)
         self.assertIn('terminal (default)', result.stdout)
+        for slug in BLUEPRINTS:
+            self.assertIn(f'  {slug}:', result.stdout)
 
     def test_theme_and_add_on_a_copy(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -255,6 +519,12 @@ class TestCommandLine(unittest.TestCase):
             result = self.run_cli('add', 'steps', root=root)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn('<section class="section page-width steps"', result.stdout)
+            page = root / 'src/pages/index.html'
+            result = self.run_cli('add', 'gallery', '--page', 'src/pages/index.html', '--after', 'what-title', root=root)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            html = page.read_text(encoding='utf-8')
+            self.assertLess(html.index('id="what-title"'), html.index('id="gallery-title"'))
+            self.assertLess(html.index('id="gallery-title"'), html.index('id="who-title"'))
 
     def test_an_unknown_name_fails_with_a_clear_message(self):
         with tempfile.TemporaryDirectory() as tmp:

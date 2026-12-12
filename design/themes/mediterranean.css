@@ -1,0 +1,54 @@
+/* theme: mediterranean
+   summary: Sunlit and welcoming. Chalk surfaces, deep sea-blue accents, terracotta warmth and generous editorial spacing.
+   for: restaurants, holiday stays, coastal businesses, food makers, travel and local culture
+   origin: Legible original design; palette, typography and component character created for this catalogue.
+   fonts: "Iowan Old Style", "Palatino Linotype", Georgia, serif; body "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif; labels "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif.
+*/
+:root {
+  color-scheme: light;
+  --bg: #F7F1E6;
+  --bg-header: #FBF8F1;
+  --surface-2: #EDE4D5;
+  --line: #D8CBB8;
+  --edge: #76614D;
+  --text: #1D2D30;
+  --text-soft: #34474A;
+  --text-muted: #536568;
+  --accent: #15566A;
+  --accent-hi: #104657;
+  --accent-text: #FFFFFF;
+  --info-soft: #315C70;
+  --success: #386044;
+  --warn: #85501D;
+  --glow-1: #E8DCC8;
+  --glow-2: #F7F1E6;
+  --bg-alt: #EEE5D7;
+  --nav-line: #D8CBB8;
+  --overlay-1: #1D2D3008;
+  --overlay-2: #1D2D3010;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --font-text: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --font-label: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --r-sm: 999px;
+  --r-md: 14px;
+  --r-lg: 22px;
+}
+
+/* ---- Character ---- */
+body { background: var(--bg); }
+h1, h2 { font-family: var(--font-display); font-weight: 600; letter-spacing: -.025em; }
+h1 { line-height: 1.05; }
+h3 { font-family: var(--font-text); font-weight: 650; letter-spacing: -.015em; }
+.eyebrow { gap: 0; color: var(--accent); font: 650 .75rem/1.3 var(--font-label); letter-spacing: .12em; text-transform: uppercase; }
+.eyebrow::before { content: none; }
+.hero .lead { color: var(--text-soft); font-family: var(--font-text); max-width: 48rem; }
+.section > h2 + .lead { padding-left: 14px; border-left: 2px solid var(--accent); }
+.card { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.card-number { color: var(--accent); font: 600 2.25rem/1 var(--font-display); }
+.dark-band { color: var(--accent-text); background: var(--accent); border: 0; border-radius: var(--r-lg); }
+.dark-band .lead { color: var(--accent-text); }
+.button { border-radius: var(--r-sm); }
+.button.secondary { border-color: var(--edge); background: transparent; }
+.gallery-item img, .split-media img { border: 1px solid var(--line); border-radius: var(--r-lg); }
+.footer-nav-title { color: var(--accent); font: 650 .75rem/1.2 var(--font-label); letter-spacing: .08em; text-transform: uppercase; }
+.footer-contact-item { color: var(--accent); }

@@ -65,7 +65,7 @@ Add a line to `[Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) for any change a 
 `legible` follows [Semantic Versioning](https://semver.org/). The public contract is:
 
 - the files and keys a site writes: `src/data/site.json`, `src/data/entity.json`, the front matter of a page, the markers (`{{…}}`), the layout and partial slots, and the generated menu classes;
-- the command-line interface of `build.py`, `check_site.py`, `new_page.py`, `dev.py` and `run_all.py`, and the environment variables `SITE_URL`, `CSS_MINIFY` and `CHECK_STRICT`;
+- the command-line interface of `build.py`, `check_site.py`, `new_page.py`, `design.py`, `dev.py` and `run_all.py`, and the environment variables `SITE_URL`, `CSS_MINIFY` and `CHECK_STRICT`;
 - the shape of the output in `dist/` (URLs, `sitemap.xml`, `robots.txt`, `llms.txt`, JSON-LD) and the rules of the validator.
 
 | Change | Version |

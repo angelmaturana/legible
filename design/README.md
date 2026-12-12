@@ -1,68 +1,107 @@
-# The design catalogue
+# Legible design catalogue
 
-Two kinds of pieces give each site its own look, so that two businesses built with `legible` do not look alike:
+Legible separates three complementary decisions:
 
-- a **theme** is the material of the whole site: palette, type, corners, rules, surfaces and how labels and figures are set;
-- a **composition** is the shape of one section: a signed letter, a price list, a ruled index, questions that open in place.
+- **Theme:** the visual identity of the whole site (palette, typography, shapes, surfaces and component character).
+- **Blueprint:** the purpose, audience, section order and primary conversion action for a kind of website.
+- **Composition:** a reusable, semantic section pattern with its own HTML and CSS.
 
-They are applied with one tool, which writes only inside `src/`:
+The catalogue contains **12 themes, 10 page blueprints and 20 compositions**. It is intentionally finite: select and combine existing pieces before proposing another catalogue item.
+
+## Commands
+
+Run from the repository root:
 
 ```bash
-python3 -B -I legible/design.py list                                   # what the catalogue holds
-python3 -B -I legible/design.py theme orchard                          # the default look is: theme terminal
-python3 -B -I legible/design.py add facts --page src/pages/index.html  # the section goes right before </main>
-python3 -B -I legible/design.py remove facts                           # its CSS leaves site.css; remove the HTML too
+python3 -B -I legible/design.py list
+python3 -B -I legible/design.py blueprint validate
+python3 -B -I legible/design.py blueprint show real-estate
+python3 -B -I legible/design.py plan real-estate --format json
+python3 -B -I legible/design.py theme estate
+python3 -B -I legible/design.py add specifications --page src/pages/index.html --after property-title
+python3 -B -I legible/design.py remove specifications
 ```
 
-Then replace every sample text with facts the user gave, and run `python3 legible/build.py --all`.
+`blueprint show`, `blueprint validate` and `plan` are read-only. `theme`, `add` and `remove` write only within `src/`; related multi-file writes are staged and rolled back on ordinary I/O failure. Inserted section HTML is marked `SAMPLE COPY` until all sample text, links and image placeholders have been replaced.
 
-## Themes
+## Themes (12)
 
-| Theme | Look | For |
+| Theme | Character | Suitable directions |
 |---|---|---|
-| `terminal` (default) | Dark slate, static glows, cyan actions, monospace labels | Software projects, developer tools, technical services |
-| `orchard` | Oat paper, deep green ink, old-style serif heads, ruled steps | Shops, makers, farms, bakeries, tea rooms, florists |
-| `desk` | Warm grey paper, cotton cards lit from the left, coral-red signal, dark board | Professional services, consultants, agencies, clinics |
-| `sticker` | Off-white sheet, heavy capitals, hot pink and lime, tilted die-cut cards | Shops, merch, events, children's activities |
+| `terminal` (default) | Dark slate, cyan actions, monospace labels | Software projects, developer tools, technical services |
+| `orchard` | Oat paper, deep green ink, old-style serif headings | Shops, makers, farms, bakeries, florists |
+| `desk` | Warm grey, coral signal, restrained cards | Professional services, agencies, consultants |
+| `sticker` | Off-white, vivid pink and lime, expressive shapes | Merch, events, creative and family businesses |
+| `atelier` | Mineral paper, bronze accent, quiet editorial serif | Boutique hospitality, architecture, craft |
+| `cobalt` | Midnight blue, electric blue, compact labels | Software, engineering, modern B2B |
+| `coast` | Sea-glass surfaces, deep teal, rounded components | Wellness, coastal hospitality, travel |
+| `noir` | Ink-black, champagne gold, dramatic serif | Premium hospitality, luxury property, premium services |
+| `swiss` | Warm white, strict grid, signal red, hard edges | Architecture, engineering, design, consulting |
+| `mediterranean` | Chalk, sea blue, warm earth, generous spacing | Restaurants, stays, food, travel and culture |
+| `estate` | Limestone, botanical green, understated luxury | Real estate, architecture and premium home services |
+| `play` | Soft lilac, violet, expressive rounded forms | Education, workshops, family activities and events |
 
-Applying a theme changes the token values in the `:root` of `site.css`, puts the theme's rules in section 11 of the stylesheet and sets `theme_color` in `site.json` and the `color-scheme` meta in `layout.html`. Switching is reversible: `theme terminal` gives back the base byte for byte. While `src/static/images/logo.svg` is still legible's sample logo, it switches to the version drawn for a light or a dark background (`assets/logo-on-light.svg`, `assets/logo-on-dark.svg`); a business's own logo is never touched. `og-image.png` stays as it is: after a change of background, check that the business logo and the social image still read well.
+**Preview all themes.** Run `python3 -m http.server 8000` and open `http://localhost:8000/design/previews/`. Each preview loads `src/css/site.css` and its actual theme overlay. The pages are static design examples, not part of the production build.
 
-**Fonts.** Themes use only fonts already installed on the visitor's device. When a theme is inspired by a web font, its header names the closest system faces per platform and the CSS closes the gap with weight, tracking, case, line height and figure style (`oldstyle-nums`, `tabular-nums`).
+Every theme declares the complete token contract of `terminal.css`. Theme-specific rules use existing tokens only; system fonts are used, with no downloaded fonts, JavaScript or motion. Text, controls and focus remain subject to the same stylesheet/accessibility tests.
 
-## Compositions
+## Page blueprints (10)
+
+| Blueprint | Suitable for | Primary action |
+|---|---|---|
+| `local-service` | Trades and local services | Call or request a quote |
+| `hospitality` | Restaurants, cafés, bars and food venues | Reserve or plan a visit |
+| `professional` | Practices, agencies and consultancies | Make a qualified enquiry |
+| `product-showcase` | Makers and product catalogues without checkout | Ask about a product |
+| `portfolio` | People and studios showing selected work | Discuss a project |
+| `real-estate` | Estate agencies and property listings | Arrange a viewing |
+| `clinic` | Medical, dental, veterinary and therapy practices | Request an appointment |
+| `education` | Schools, academies and course providers | Ask about or join a programme |
+| `events` | Conferences, festivals and workshops | Register or reserve a place |
+| `saas` | Software products and B2B platforms | Request a demonstration |
+
+A blueprint is a planning contract, not an HTML template. It begins with one required hero and ends with one required conversion section. The middle sections are conditional: include one only when its `include_if` evidence exists and no `omit_if` condition applies. The owner’s actual brand and explicit visual direction take precedence over suggested themes. The first suggestion is only the default when no stronger direction exists.
+
+## Compositions (20)
 
 | Composition | Shape | Use it for |
 |---|---|---|
-| `statement` | One sentence set very large, a short line under it | The one thing a visitor should remember |
-| `split` | Text beside one photograph | A place, a workshop, a product, a person |
-| `facts` | Definition list in a ruled grid | Hours, where, languages, how to pay, how to book |
-| `steps` | Ordered list numbered by CSS | How to book, how a service runs |
-| `price-list` | Items, a dotted leader and a price | A menu, services, treatments |
-| `gallery` | Photographs with captions, as many columns as fit | The place, the work, the products |
-| `letter` | A signed note at a reading measure | Family businesses, practices, studios |
-| `quote` | One real quotation with its author | A customer's or the press's own words |
-| `faq` | Questions that open in place (`<details>`) | What visitors ask before they write |
-| `link-list` | A ruled index of pages | Services, areas or guides with their own page |
+| `statement` | One sentence and supporting line | A specific, verifiable differentiator |
+| `split` | Text beside one photograph | A place, product, person or project |
+| `facts` | Definition list in a ruled grid | Practical details |
+| `steps` | Ordered process | Booking, service or onboarding steps |
+| `price-list` | Item list with prices | Confirmed menus, services or treatments |
+| `gallery` | Responsive photograph grid | Real work, products, venue or team |
+| `letter` | Signed first-person note | Approved business-owner introduction |
+| `quote` | One real attributed quotation | Approved customer or press statement |
+| `faq` | Native expandable questions | Genuine visitor questions |
+| `link-list` | Ruled index of pages | Services, areas or guides |
+| `team` | Profiles with portraits and roles | Real staff or collaborators |
+| `comparison` | Scrollable comparison table | Confirmed plans, products or options |
+| `metrics` | Three labelled figures | Current, sourced statistics |
+| `features` | Grid of concrete capabilities | Services, product features or deliverables |
+| `cta-band` | Distinct action panel | One working conversion route |
+| `specifications` | Structured definition list | Product, property or technical facts |
+| `timeline` | Ordered milestones | Dated programmes or real sequences |
+| `testimonials` | Multiple attributed quotations | Approved real feedback |
+| `location` | Address/service area and visit details | Confirmed location and access information |
+| `before-after` | Two comparable photographs | Genuine, documented transformations |
 
-Each composition is a pair of files: `compositions/<name>.html` (one `<section>` labelled by its `h2`, semantic elements, sample copy) and `compositions/<name>.css` (classes named after the composition, tokens only). Every text in them is sample copy, and the header of each file says when **not** to use it: a `quote` is only for a real quotation, a `price-list` only with prices the user gave.
+Every composition is a pair: `compositions/<name>.html` and `.css`. HTML contains one labelled `<section>` and semantic markup; CSS uses only classes prefixed by that composition’s slug and shared tokens. No JavaScript, inline styles, external resources or motion are permitted. Image samples use a same-site placeholder and must be replaced with actual approved images before launch.
 
-### Starting points for a home page
+## Recommended design workflow
 
-Pick the sections from what the visitor comes to do, then keep only those the user has real material for. These are starting points, not templates.
+1. Identify the visitor, the website’s job and its primary action.
+2. Select the closest blueprint by purpose and conversion goal, not merely by industry label.
+3. Run `python3 -B -I legible/design.py plan BLUEPRINT [--theme THEME] [--format text|json]`.
+4. Respect the owner’s logo, brand assets, explicit colour direction and reference style before theme suggestions.
+5. Author the hero and final conversion section for the real business. Include only conditional compositions backed by confirmed facts or genuine assets.
+6. Apply the chosen theme and insert selected compositions in blueprint order using `--before ID` or `--after ID`.
+7. Replace all `SAMPLE COPY`, links and image placeholders; remove the sample-copy marker only after the section is complete.
+8. Run the full tests, `python3 legible/build.py --all` and `python3 legible/check_site.py --prelaunch`.
 
-| Kind of site | Home page, after the hero |
-|---|---|
-| Restaurant, café, bakery | `statement` · `price-list` · `gallery` · `facts` · contact band |
-| Shop or maker | `split` · `gallery` · `letter` · `faq` |
-| Professional service, clinic | `link-list` · `steps` · `facts` · `faq` · contact band |
-| Person, portfolio | `letter` · `gallery` · `quote` (only a real one) · `link-list` |
+`plan` is a read-only hand-off for an AI author. It resolves theme choice and section guidance, but it does not decide whether optional evidence exists, generate the page, or write project files.
 
-## Adding to the catalogue
+## Adding catalogue items
 
-- **A theme** is one file, `themes/<name>.css`: a header comment with `theme:`, `summary:`, `for:`, `origin:` and `fonts:`; a `:root` block that sets every token `terminal.css` sets (tokens of its own are allowed); and a `/* ---- Character ---- */` line followed by rules that use only `var(--…)`. Colours are `#RRGGBB` and must keep the contrast pairs of the base.
-- **A composition** is `compositions/<name>.html` with a header comment (`composition:`, `summary:`, `use:`, `avoid:`) and one `<section class="section page-width <name>" aria-labelledby="<name>-title">`, plus `compositions/<name>.css` whose classes are `<name>` or start with `<name>-` and are all used by the HTML. Only the four breakpoints of the base (640, 768, 960, 1100 px), no motion, no JavaScript, no inline styles.
-- `tests/test_design.py` runs the base's stylesheet, accessibility and smoke tests again on every theme with every composition on the home page, and builds each composition alone with the strict validator. A new file is covered as soon as it exists.
-
-## Where the idea comes from
-
-The idea of a catalogue of themes, so that generated sites stop converging on one look, comes from [Hallmark](https://www.usehallmark.com/) (`/hallmark`), a design skill for AI coding agents ([MIT](https://github.com/Nutlope/hallmark)). `orchard`, `desk` and `sticker` adapt the palettes and the spirit of its Garden, Coral and Sticker themes. The implementation is legible's own: Python standard library, system fonts, no JavaScript, no motion, and the same tests and validator as the rest of the project. See [`NOTICE`](../NOTICE).
+Before adding a new item, demonstrate that no existing theme, blueprint or composition can meet the need. New themes must carry every shared token and pass the same contrast/accessibility suite. New blueprints must use existing, unique compositions and valid theme suggestions. New compositions must have a unique section ID, accurate `use` and `avoid` notes, semantic accessible HTML, token-only CSS, and must build under the strict validator with every theme.

@@ -1,0 +1,6 @@
+.team-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--gap); margin-top: 24px; }
+.team-member { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); }
+.team-member img { width: 100%; object-fit: cover; border-bottom: 1px solid var(--line); }
+.team-copy { padding: 18px; }
+.team-role { margin: 0 0 8px; color: var(--accent); font-size: .875rem; font-weight: 650; }
+.team-copy p:last-child { color: var(--text-soft); }
