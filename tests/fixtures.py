@@ -7,6 +7,33 @@ import json
 import struct
 from pathlib import Path
 
+# Small but complete, accessible palette for engine fixtures. Engine tests intentionally use a
+# minimal site rather than the production template; it must still satisfy the engine's mandatory design contract.
+FIXTURE_CSS = """:root {
+  color-scheme: dark;
+  --bg: #080D17;
+  --bg-header: #060A11;
+  --bg-alt: #0E1624;
+  --surface-2: #111C2C;
+  --text: #F8FAFC;
+  --text-soft: #DBE4EF;
+  --text-muted: #B6C4D6;
+  --accent: #5BD6FF;
+  --accent-hi: #A0EDFF;
+  --accent-text: #00243A;
+  --info-soft: #7CB5FF;
+  --success: #5CE096;
+  --warn: #FFBF69;
+  --edge: #8C9DB1;
+  --overlay-1: #FFFFFF08;
+  --overlay-2: #FFFFFF0F;
+  --whatsapp: #087A3B;
+  --whatsapp-hover: #066B34;
+  --whatsapp-icon: #FFFFFF;
+}
+body { margin: 0; color: var(--text); background: var(--bg); }
+"""
+
 SITE = {
     'site_url': 'https://fixture.test',
     'site_name': 'Fixture Site',
@@ -105,7 +132,7 @@ def make_project(root, site=None, entity=None):
     write(root, 'src/layout.html', LAYOUT)
     write(root, 'src/partials/header.html', HEADER)
     write(root, 'src/partials/footer.html', FOOTER)
-    write(root, 'src/css/site.css', ':root { --bg: #080d17; }\nbody { margin: 0; }\n')
+    write(root, 'src/css/site.css', FIXTURE_CSS)
     write(root, 'src/pages/index.html', HOME)
     write(root, 'src/pages/404.html', NOT_FOUND)
     write(root, 'src/static/robots.txt', 'User-agent: *\nAllow: /\nSitemap: {{site_url}}/sitemap.xml\n')
@@ -194,7 +221,7 @@ def make_clean_project(root):
     write(root, 'src/layout.html', CLEAN_LAYOUT)
     write(root, 'src/partials/header.html', HEADER)
     write(root, 'src/partials/footer.html', FOOTER)
-    write(root, 'src/css/site.css', ':root { --bg: #080d17; }\nbody { margin: 0; }\n')
+    write(root, 'src/css/site.css', FIXTURE_CSS)
     links = {'index': [('/about/', 'About us'), ('/legal/', 'Legal notice')],
              'about': [('/', 'Back to the home page')], 'legal': [('/', 'Back to the home page')]}
     for name, (title, desc) in CLEAN_PAGES.items():

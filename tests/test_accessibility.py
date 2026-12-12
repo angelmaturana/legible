@@ -1,0 +1,77 @@
+"""Focused tests for Legible's single source of truth for colour accessibility."""
+import sys
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(REPO / 'legible'))
+import accessibility  # noqa: E402
+
+
+class TestColourMath(unittest.TestCase):
+    def test_black_and_white_have_wcag_ratio_21(self):
+        self.assertAlmostEqual(accessibility.contrast_ratio('#000000', '#FFFFFF'), 21.0, places=8)
+
+    def test_alpha_hex_is_composited_over_the_real_surface(self):
+        ratio = accessibility.contrast_ratio('#00000080', '#FFFFFF', '#FFFFFF')
+        self.assertGreater(ratio, 3.9)
+        self.assertLess(ratio, 4.1)
+
+    def test_translucent_background_requires_a_backdrop(self):
+        with self.assertRaisesRegex(ValueError, 'backdrop is required'):
+            accessibility.contrast_ratio('#000000', '#FFFFFF0F')
+
+    def test_rgb_and_rgba_syntax_are_supported(self):
+        self.assertAlmostEqual(accessibility.contrast_ratio('rgb(0 0 0)', 'rgba(255,255,255,1)'), 21.0)
+
+    def test_threshold_uses_unrounded_value(self):
+        self.assertFalse(accessibility.meets_contrast(2.999, 3.0))
+        self.assertTrue(accessibility.meets_contrast(3.0, 3.0))
+        self.assertFalse(accessibility.meets_contrast(4.499, 4.5))
+        self.assertTrue(accessibility.meets_contrast(4.5, 4.5))
+
+
+class TestStylesheetAudit(unittest.TestCase):
+    def setUp(self):
+        self.css = (REPO / 'src' / 'css' / 'site.css').read_text(encoding='utf-8')
+
+    def test_base_stylesheet_passes_all_known_relationships(self):
+        report = accessibility.audit_stylesheet(self.css, source='src/css/site.css')
+        self.assertTrue(report.passed, accessibility.format_failures(report, 'src/css/site.css'))
+        self.assertGreaterEqual(report.checked_pairs, 30)
+
+    def test_whatsapp_pair_is_blocking_when_regressed_to_the_old_green(self):
+        broken = self.css.replace('--whatsapp: #087A3B;', '--whatsapp: #25D366;')
+        broken = broken.replace('--whatsapp-hover: #066B34;', '--whatsapp-hover: #1EBE5A;')
+        report = accessibility.audit_stylesheet(broken)
+        details = '\n'.join(item.render() if hasattr(item, 'render') else str(item) for item in report.errors)
+        self.assertIn('WhatsApp floating button icon', details)
+        self.assertIn('1.4.11', details)
+        self.assertIn('1.98', details)
+
+    def test_missing_semantic_token_is_not_treated_as_a_pass(self):
+        broken = self.css.replace('--whatsapp-icon: #FFFFFF;', '--whatsapp-glyph: #FFFFFF;')
+        report = accessibility.audit_stylesheet(broken)
+        self.assertTrue(any('--whatsapp-icon' in str(item) for item in report.errors))
+
+    def test_translucent_overlay_relationships_are_counted(self):
+        report = accessibility.audit_stylesheet(self.css)
+        self.assertTrue(report.passed, accessibility.format_failures(report))
+        self.assertTrue(any(rule.foreground == 'edge' and rule.background == 'overlay-1'
+                            and rule.backdrop == 'bg' for rule in accessibility.CONTRAST_RULES))
+        self.assertTrue(any(rule.foreground == 'accent' and rule.background == 'overlay-2'
+                            and rule.backdrop == 'bg-header' for rule in accessibility.CONTRAST_RULES))
+
+    def test_gradient_is_explicitly_a_manual_review_case(self):
+        report = accessibility.audit_stylesheet(self.css)
+        self.assertTrue(any('gradient' in note for note in report.review_notes))
+
+    def test_duplicate_root_tokens_are_rejected(self):
+        broken = self.css.replace('--bg: #0E131A;', '--bg: #0E131A;\n  --bg: #FFFFFF;')
+        report = accessibility.audit_stylesheet(broken)
+        self.assertTrue(any('declared more than once' in str(item) for item in report.errors))
+
+
+if __name__ == '__main__':
+    unittest.main()

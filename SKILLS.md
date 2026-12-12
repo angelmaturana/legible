@@ -68,8 +68,8 @@ La estructura de carpetas está en [`DOCUMENTATION.md` › Structure](DOCUMENTAT
 | Zona | Se edita | Notas |
 |---|---|---|
 | `src/` (`data/`, `pages/`, `partials/`, `layout.html`, `css/`, `static/`) | Sí (modos A y B) | Lo que adapta la IA |
-| `legible/` (`common.py`, `build.py`, `check_site.py`, `minify.py`, `new_page.py`, `design.py`, `dev.py`, `run_all.py`, `build.sh`) | Solo modo C | Motor y herramientas de autoría; cambios requieren justificación y pruebas |
-| `tests/` (`fixtures.py`, `report_cases.py`, `test_engine.py`, `test_build_directed.py`, `test_site.py`, `test_validator*.py`, `test_design.py`, `golden/`, `new_page_kit.py`, `test_new_page*.py`) | Solo modo C | `test_site.py` define las comprobaciones directas de la plantilla; `test_design.py` las reutiliza sobre copias temporales tematizadas con el catálogo |
+| `legible/` (`common.py`, `accessibility.py`, `build.py`, `check_site.py`, `minify.py`, `new_page.py`, `design.py`, `dev.py`, `run_all.py`, `build.sh`) | Solo modo C | Motor y herramientas de autoría. `accessibility.py` es el único propietario del cálculo y la política cromática; cambios requieren justificación y pruebas |
+| `tests/` (`fixtures.py`, `report_cases.py`, `test_engine.py`, `test_build_directed.py`, `test_accessibility.py`, `test_site.py`, `test_validator*.py`, `test_design.py`, `golden/`, `new_page_kit.py`, `test_new_page*.py`) | Solo modo C | `test_accessibility.py` protege el cálculo y la política central; `test_site.py` comprueba la integración en build y CSS generado; `test_design.py` la reutiliza sobre los 12 temas y 20 composiciones |
 
 El flujo de `build()` (carga y validación de `site.json` → marcadores → composición → escritura → minificado → validación → informe, código de salida 0/1) está en [`DOCUMENTATION.md` › Architecture and flow](DOCUMENTATION.md).
 
@@ -91,7 +91,7 @@ El flujo de `build()` (carga y validación de `site.json` → marcadores → com
 |---|---|
 | Ningún color fuera de `:root` (incluye `rgb()`, `hsl()`, `color-mix()`, `oklch()`…) | `test_no_colour_is_written_outside_root` |
 | Sin movimiento (`transition*`, `animation*`, `@keyframes`, `scroll-behavior`, `will-change`) | `test_there_is_no_motion` |
-| Pares de contraste WCAG definidos en `TestStylesheetAccessibility.CONTRAST` (valores `#RRGGBB`) | `test_text_and_borders_have_enough_contrast` |
+| Relaciones semánticas WCAG y cálculo centralizado (incluidos alpha, umbrales y errores de tokens) | `test_accessibility.py`; integración de plantilla, preflight y CSS generado en `test_site.py`; catálogo completo en `test_design.py` |
 | `theme_color` = `--bg` y `color-scheme` coherente con el fondo | `test_theme_color_is_the_background_token`, `test_color_scheme_matches_the_palette` |
 | Foco visible, nunca `outline: none/0` | `test_keyboard_focus_is_visible_and_never_removed` |
 | Objetivos táctiles ≥ 44 px (menú, pie, migas, botones) | `test_touch_targets_are_at_least_44_px` |
@@ -339,9 +339,24 @@ Front matter primero; JSON-LD con marcadores (nunca URLs ni fechas a mano); cont
 - **Cada página fuera de menú/pie** necesita ≥ 1 enlace **contextual** desde el `<main>` de otra página.
 - **Datos por marcador** (`{{site_name}}`, `{{contact_email}}`, `{{page_url}}`, `{{ui_*}}`…). Si una página usa `{{contact_email}}` y el email está vacío, el build falla nombrando la página: es intencionado.
 
-### 8.4 Accesibilidad mínima (WCAG 2.2 AA)
+### 8.4 Accesibilidad (WCAG 2.2)
 
 Orden de foco = orden visual; foco visible; no depender solo del color; `lang` correcto; texto escalable; zoom al 200 % sin pérdida; nombres accesibles (`aria-label`; iconos con `aria-hidden="true" focusable="false"`); tablas con `th`/`scope` si existen.
+
+**El contraste cromático es una protección obligatoria del motor, no una recomendación del agente.** La única implementación vive en `legible/accessibility.py`; `design.py`, `build.py`, `check_site.py` y los tests la consumen. No copies cálculos ni matrices de pares en otro módulo.
+
+- **Texto (1.4.3 AA):** Legible adopta 4,5:1 para todos los usos de texto, incluso títulos que podrían acogerse al umbral WCAG de texto grande. No redondees antes de comparar.
+- **Información gráfica funcional (1.4.11 AA):** mínimo 3:1 para iconos, límites y estados visuales necesarios para reconocer controles. El foco debe contrastar con sus colores adyacentes; 2.4.11 trata de que el foco no quede oculto, no es un umbral de contraste.
+- **Uso del color (1.4.1 A):** no transmitas información, estados o acciones solo mediante color. Esta comprobación requiere revisión semántica/visual y no se puede certificar calculando tokens.
+- `CONTRAST_RULES` contiene 32 pares de tokens semánticos; `_audit_dark_bands()` añade los pares de texto que encuentre en las reglas reales de `.dark-band`. No se comparan todos los colores contra todos los fondos.
+- La API compartida es `parse_color()`, `composite()`, `relative_luminance()`, `contrast_ratio()`, `meets_contrast()`, `audit_stylesheet()`, `format_failures()` y `format_review_notes()`. `audit_stylesheet()` devuelve `AuditReport`: `errors` bloquea, `review_notes` pide inspección, `checked_pairs` cuenta relaciones calculadas y `passed` refleja si hay errores.
+- El parser soporta HEX de 3/4/6/8 dígitos, `rgb()`/`rgba()`, `transparent` y referencias recursivas `var()` con fallback. No es un parser CSS completo: no evalúa `hsl()`, `color-mix()`, `calc()`, cascada, selectores computados, gradientes ni imágenes. Los valores que no puede resolver fallan cerrados si forman parte de una regla obligatoria.
+- Acepta transparencias solo cuando puede componerlas sobre un fondo opaco conocido. Gradientes, imágenes de fondo y efectos no resolubles generan una nota explícita de revisión visual; nunca se presentan como una aprobación automática. La validación normal `check_site.py --dir dist` imprime esas notas; `--prelaunch` solo revisa datos de ejemplo.
+- `design.py theme` audita la hoja candidata antes de escribir ningún archivo. `build.py` audita `src/css/site.css` antes de limpiar o crear `dist/`; `--no-validate` no puede omitir esta barrera. `check_site.py` audita también `dist/css/site.css` en su ruta de validación ordinaria.
+- La suite separa cálculo/política (`test_accessibility.py`), integración en fuente/build y CSS publicado (`test_site.py`) y catálogo (12 temas × 20 composiciones en `test_design.py`). Incluye límites exactos (2,999:1 falla; 3,000:1 pasa) y garantiza que una paleta rechazada no produce escrituras parciales.
+- Para ampliar la política: demuestra primero un componente/estado real, añade el par a `CONTRAST_RULES` con criterio, umbral, componente y justificación; añade pruebas unitarias en `test_accessibility.py`, una regresión de integración si afecta al build/validador y cobertura de catálogo si afecta a temas/composiciones. Actualiza esta sección y "Colour accessibility enforcement" en `DOCUMENTATION.md`; nunca introduzcas una segunda matriz en los tests.
+
+Esta protección garantiza las relaciones cromáticas conocidas por el sistema de diseño; no demuestra por sí sola conformidad completa con WCAG 2.2. Imágenes, gráficos, el significado no cromático, lector de pantalla y revisión visual siguen requiriendo validación específica.
 
 ---
 
@@ -362,7 +377,9 @@ La lista vive en el propio `:root` de `site.css`; no la copies aquí. Familias: 
 | Regla | Consecuencia práctica |
 |---|---|
 | Ningún color fuera de `:root`: ni `#hex` ni `rgb()/hsl()/hwb()/lab()/lch()/oklab()/oklch()/color()/color-mix()` | Los derivados (hover, solapes) se declaran como **tokens**, no se calculan en selectores |
-| Los 6 tokens de los pares de contraste son **`#RRGGBB`**: `--text/--bg`, `--text-muted/--bg`, `--text-muted/--surface-2`, `--accent/--bg`, `--accent-text/--accent` ≥ 4,5 y `--edge/--bg` ≥ 3 | Una paleta nueva debe cumplirlos |
+| `legible/accessibility.py` es la fuente única de verdad de relaciones semánticas WCAG: texto/superficies ≥ 4,5:1; controles, bordes e iconos funcionales ≥ 3:1; transparencias compuestas sobre su fondo real | Toda paleta y componente debe superar `audit_stylesheet()`; no dupliques listas ni cálculos en tests |
+| `design.py` valida una paleta candidata antes de escribir; `build.py` valida el CSS fuente antes de tocar `dist/`; `check_site.py` valida el CSS generado | La protección cromática no se puede desactivar con `--no-validate` |
+| Gradientes, imágenes de fondo y efectos que no puedan resolverse estáticamente | Nota de revisión visual explícita; no se consideran conformes por defecto |
 | `theme_color` (`site.json`) = `--bg`; `color-scheme` de `:root` y del `<meta>` coinciden con la luminosidad de `--bg` | Un tema claro cambia ambos (y la imagen social debería acompañar) |
 | Sin `transition*`, `animation*`, `@keyframes`, `scroll-behavior`, `will-change` | Feedback inmediato con color, forma, subrayado o contorno |
 | `:focus-visible { outline: Npx solid var(--accent) }`; jamás `outline: none/0` | No sustituyas el contorno por sombras |
@@ -684,7 +701,7 @@ Actualiza nav. Ejecuta el build estricto y reporta la salida real.
 ```text
 Modo A. Lee SKILLS.md secciones 9 y 10. Rediseña el sitio de <sujeto> para <audiencia>;
 la web debe lograr <llamar / reservar / contactar>.
-Pasada 1: entrega el plan de 10.2 (paleta #RRGGBB con los 6 pares de contraste calculados, tipografía del sistema,
+Pasada 1: entrega el plan de 10.2 (paleta #RRGGBB con seis combinaciones representativas de contraste calculadas, sin sustituir la política completa de `legible/accessibility.py`; tipografía del sistema,
 bocetos ASCII, el único elemento memorable, lo descartado). Espera mi confirmación.
 Pasada 2: solo tokens en :root, sin JS, sin movimiento, sin recursos externos, theme_color = --bg.
 ```

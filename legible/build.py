@@ -18,6 +18,7 @@ from urllib.parse import quote
 from common import (__version__, BuildError, fail, get_git_commit_message, get_git_info, load_site_config, read_text,
                     report_lines, resolve_site_url, write_text)
 import check_site
+import accessibility
 from minify import minify_css, minify_html
 
 
@@ -937,6 +938,15 @@ def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site
     git_commit_message = get_git_commit_message(root)
     build_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     out = Path(out_dir or root / 'dist')
+
+    # Accessibility is a non-optional preflight. It runs before _prepare_output(), which clears the
+    # destination directory, and cannot be bypassed with --no-validate.
+    source_css = _read_required(root, 'src/css/site.css')
+    accessibility_report = accessibility.audit_stylesheet(source_css, source='src/css/site.css')
+    if not accessibility_report.passed:
+        print(accessibility.format_failures(accessibility_report, source='src/css/site.css'), file=sys.stderr)
+        return False
+
     css_size_before, css_size_after = _prepare_output(root, out, minify)
 
     layout = _read_required(root, 'src/layout.html')

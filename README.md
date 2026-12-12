@@ -120,6 +120,18 @@ Set `"language": "en"` or `"language": "es"` in `site.json`: the interface wordi
 
 `legible/check_site.py` checks the compiled output: metadata, headings, images, links, JSON-LD, sitemap and `robots.txt`. Strict mode (the default under `--all`) makes warnings fail the build too. The full rule table is in [`DOCUMENTATION.md`](DOCUMENTATION.md).
 
+## Accessibility and colour contrast
+
+Colour contrast is an enforced design-system invariant, not an optional post-build report. The shared audit in `legible/accessibility.py` checks the semantic colour relationships used by the interface: all text roles must reach **4.5:1**, while functional icons, control boundaries and graphical states must reach **3:1**. The text threshold is deliberately conservative and also applies to large headings. Translucent overlays are composited over their explicitly known opaque surface before the ratio is calculated.
+
+The same audit protects three points in the workflow:
+
+- `python3 -B -I legible/design.py theme NAME` rejects an inaccessible candidate before changing the stylesheet, site metadata or layout.
+- `python3 legible/build.py` checks `src/css/site.css` before creating or clearing the output directory. This protection also runs with `--no-validate`; that flag skips the regular site validator, not the accessibility preflight.
+- `python3 legible/check_site.py --dir dist` rechecks the generated CSS independently and prints non-blocking visual-review notes for gradients and CSS background images that static token analysis cannot certify.
+
+The audit follows real component relationships rather than comparing every colour with every surface. It does **not** certify full WCAG 2.2 conformance: colour-only meaning, images, charts, rendered focus visibility, keyboard behaviour, semantics and assistive-technology support require additional review. See [`DOCUMENTATION.md`](DOCUMENTATION.md#colour-accessibility-enforcement) for the calculation model, coverage and limitations, and [`design/README.md`](design/README.md#palette-accessibility-contract) for theme-authoring rules. Relevant WCAG criteria: [1.4.3 Contrast Minimum](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html), [1.4.11 Non-text Contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) and [1.4.1 Use of Color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html).
+
 ## Deployment
 
 Publish `dist/` to any static host (Cloudflare Pages, GitHub Pages, Netlify, Render, S3, Nginx):

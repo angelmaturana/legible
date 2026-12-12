@@ -19,9 +19,10 @@
 
 ```text
 legible/
-  common.py      MIN_PYTHON, BuildError, site.json loading, read/write (LF), report
-  build.py       src/ -> dist/ ; --all = build + validation + pre-launch notice
-  check_site.py  validates dist/ (--strict, --prelaunch)
+  common.py       MIN_PYTHON, BuildError, site.json loading, read/write (LF), report
+  accessibility.py WCAG colour math, semantic contrast policy and diagnostics
+  build.py        src/ -> dist/ ; mandatory accessibility preflight, then build
+  check_site.py   validates dist/ and its generated CSS (--strict, --prelaunch)
   minify.py      CSS and HTML minifiers      dev.py  local server that rebuilds      run_all.py  tests, build, server
   new_page.py    a page from a JSON file     design.py  blueprints, themes and compositions from design/
 ```
@@ -29,10 +30,10 @@ legible/
 `build.py` does the following, in this order. Nothing is read when a module is imported.
 
 1. `load_site(root)` reads and validates `site.json`, the language and `entity.json` into a `Site` object.
-2. Builds the table of markers (below) and the generated HTML (`nav`, contact, `llms_pages`).
-3. Composes every page: front matter with defaults, JSON-LD merged with `entity.json`, canonical URL, active menu entry.
-4. Writes the pages, the CSS, the static files, `sitemap.xml` (home page first, then by URL; only indexable pages) and `llms.txt`.
-5. Minifies if asked, then validates `dist/`.
+2. `accessibility.audit_stylesheet()` checks the source token contract and all known semantic foreground/background relationships. This mandatory preflight runs before `_prepare_output()` can clear or create the destination; `--no-validate` cannot bypass it.
+3. Builds the table of markers (below) and the generated HTML (`nav`, contact, `llms_pages`).
+4. Composes every page: front matter with defaults, JSON-LD merged with `entity.json`, canonical URL, active menu entry.
+5. Writes the pages, CSS, static files, `sitemap.xml` (home page first, then by URL; only indexable pages) and `llms.txt`; minifies if asked, then validates the generated site and CSS.
 
 Commands (run from the project root):
 
@@ -40,7 +41,7 @@ Commands (run from the project root):
 |---|---|
 | `python3 legible/build.py --all` | Build, validate and print a notice while example data is left (never a failure for that) |
 | `python3 legible/build.py [--out FOLDER] [--minify true\|false] [--no-validate] [--strict]` | Build with those options |
-| `python3 legible/check_site.py [--dir DIR] [--site-url URL] [--strict]` | Validate a built folder; `--strict` makes warnings fail |
+| `python3 legible/check_site.py [--dir DIR] [--site-url URL] [--strict]` | Validate a built folder, including its generated `css/site.css`; prints non-blocking visual-review notes for unresolved background effects; `--strict` makes warnings fail |
 | `python3 legible/check_site.py --prelaunch` | List every example value still left; exit 1 while there is any |
 | `python3 legible/dev.py` | Build into `.dev-dist/` and serve it on `http://localhost:3001/`, rebuilding on changes |
 | `python3 -B -I legible/design.py list \| theme NAME \| add NAME [--page PAGE] [--before ID \| --after ID] \| remove NAME \| blueprint list/show/validate \| plan BLUEPRINT [--theme NAME] [--format text\|json]` | Page blueprints, themes, section compositions and the unified read-only design plan (see "Themes, blueprints and compositions") |
@@ -57,8 +58,8 @@ src/
   pages/            one folder per page (index.html inside), plus 404.html
   css/site.css      one stylesheet; every colour is a token in :root
   static/           copied as they are: favicon.ico, robots.txt, llms.txt, images/
-tests/              fixtures.py, report_cases.py, test_engine.py, test_build_directed.py, test_site.py,
-                    test_validator*.py (rules, branches, console, infra, golden), golden/ (validator output),
+tests/              fixtures.py, report_cases.py, test_engine.py, test_build_directed.py, test_accessibility.py,
+                    test_site.py, test_validator*.py (rules, branches, console, infra, golden), golden/ (validator output),
                     new_page_kit.py and test_new_page*.py (the page generator), test_design.py (blueprints, themes and compositions)
 design/             the catalogue: blueprints/<name>.json, themes/<name>.css, compositions/<name>.html + .css, previews/<theme>.html
 ```
@@ -292,11 +293,51 @@ A failed validation exits non-zero, so the host will not publish a broken build.
 - **Tests.** `tests/test_design.py` runs the stylesheet, accessibility and smoke tests of `test_site.py` again on a copy with each theme and every composition on the home page, builds every composition alone with the strict validator, and checks blueprint schemas and cross-references as well as positioning, sample-copy guards, path safety, rollback, token sets, class names and reversibility.
 - **Credits.** The idea comes from Hallmark (`/hallmark`); `orchard`, `desk` and `sticker` adapt its Garden, Coral and Sticker themes, under the MIT License (see `NOTICE`). The implementation is `legible`'s own.
 
+### Colour accessibility enforcement
+
+`legible/accessibility.py` is the single source of truth for WCAG contrast calculations, semantic foreground/background relationships, thresholds and diagnostics. It uses only Python's standard library. The system policy requires **4.5:1 for every text role** (deliberately conservative, including large headings) and **3:1 for functional graphical information, control boundaries and icons**. Alpha colours are composited over an explicitly known opaque backdrop before luminance is calculated; the threshold comparison uses the unrounded ratio.
+
+#### Policy coverage
+
+`CONTRAST_RULES` contains 32 explicit semantic token pairs. They cover four text roles (`--text`, `--text-soft`, `--text-muted`, `--accent`) across four shared surfaces (`--bg`, `--bg-header`, `--bg-alt`, `--surface-2`); informational, warning and success labels; filled actions in normal and hover states; functional control edges on the shared surfaces; the WhatsApp icon in normal and hover states; and text, boundaries and focus on the translucent secondary-action and menu-toggle overlays. Theme-specific `.dark-band` text and lead text are checked from the actual declarations found in the candidate stylesheet, so these checks add to the 32 fixed pairs when the theme defines that component.
+
+This is a semantic matrix, not a Cartesian product of every colour against every background. Every pair must correspond to an actual component or state. Missing required tokens, duplicate `:root` declarations, unresolved token references, unsupported colour values, cyclic references and translucent backgrounds without a known opaque backdrop fail closed. The supported colour parser handles `#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA`, `rgb()`/`rgba()` values and `transparent`; token references through `var()` (including a fallback) are resolved recursively. It is intentionally not a complete CSS parser and does not evaluate arbitrary CSS expressions, selectors, browser cascade, images or computed styles.
+
+The module's reusable calculations are `parse_color()`, `composite()`, `relative_luminance()`, `contrast_ratio()` and `meets_contrast()`. `audit_stylesheet(css, source=...)` returns an `AuditReport` with build-blocking `errors`, non-blocking `review_notes`, `checked_pairs` and a `passed` property. `format_failures()` renders blocking diagnostics; `format_review_notes()` renders visual-review notes. Do not duplicate these functions, the thresholds or the matrix elsewhere.
+
+Gradients and CSS background images that cannot be proven statically are surfaced as non-blocking review notes. A note is **not** a pass: it means the rendered result needs inspection. Running the ordinary validator directly prints these notes:
+
+```bash
+python3 legible/check_site.py --dir dist
+```
+
+`check_site.py --prelaunch` is a separate sample-data sweep; it does not run the generated-CSS audit. The regular `check_site.py` validation path does.
+
+#### Mandatory enforcement points
+
+The same `audit_stylesheet()` is called at three boundaries:
+
+1. **Theme application — `design.py theme NAME`.** It audits the complete candidate stylesheet before staging any source-file change. An inaccessible theme is rejected transactionally; `site.json`, `layout.html` and `site.css` remain untouched.
+2. **Build preflight — `build.py`.** It audits `src/css/site.css` before `_prepare_output()` can clear or create the destination directory. This is mandatory even with `--no-validate`; that flag skips the ordinary site validator only. A failed audit leaves an existing output directory untouched.
+3. **Generated-site validation — `check_site.py`.** The normal validation path independently audits `dist/css/site.css`, so a manually copied or modified build is covered too. A missing generated stylesheet is an error because accessibility cannot be checked.
+
+#### Tests and limits
+
+`tests/test_accessibility.py` protects the calculation and central policy: black/white contrast, alpha composition, required backdrops, RGB syntax, exact thresholds, missing/duplicate tokens, WhatsApp regression and unresolved-gradient review notes. `tests/test_site.py` protects the build preflight (including `--no-validate` and preservation of existing output) and the generated-CSS audit. `tests/test_design.py` applies the same checks to all 12 themes with all 20 compositions and verifies that an inaccessible theme is rejected without partial writes. Run the focused groups with:
+
+```bash
+python3 -B -m unittest discover -s tests -p test_accessibility.py
+python3 -B -m unittest discover -s tests -p test_site.py
+python3 -B -m unittest discover -s tests -p test_design.py
+```
+
+This audit guarantees only the known colour relationships represented in the design system; it is **not a certification of full WCAG 2.2 conformance**. Criterion 1.4.1 (meaning must not depend on colour alone), images, charts, backgrounds that need visual inspection, rendered focus visibility and geometry, keyboard operation, semantic markup and assistive-technology support need separate review. Criterion 2.4.11 concerns focus not being entirely obscured; it is not a contrast threshold. The WhatsApp float uses an explicitly declared white icon and darker green normal/hover tokens that meet the 3:1 non-text threshold.
+
 ## Brand and design notes
 
 - **Logo:** an SVG with its text converted to paths, so it renders without the font installed. `--logo-ratio` in `:root` is the logo's own width/height (its `viewBox`); `.brand-logo` and `.footer-logo img` read it, so a new logo of a different proportion only needs that one token changed.
 - **`og-image.png`** is 1200×630 (the 1.91:1 ratio social networks crop to); **`apple-touch-icon.png`** is 180×180; **`favicon.ico`** carries 16, 32 and 48 px. `read_png_size` in `build.py` reads a PNG's own header with the standard library; if a PNG is missing or unreadable, the build warns and leaves `{{og_image_width}}`/`{{og_image_height}}` empty instead of guessing a size. Where no image editor or renderer is available, generate the PNGs and the ICO from the SVGs with any script that writes valid headers; the suite does not care how they were made, only what they measure.
-- **Light themes:** nine ship in the catalogue (`orchard`, `desk`, `sticker`, `atelier`, `coast`, `swiss`, `mediterranean`, `estate`, `play`); `terminal`, `cobalt` and `noir` are dark. A new palette is expressed by overriding tokens in `:root` (no selector elsewhere sets a colour). The CSS suite checks every contrast pair declared in `TestStylesheetAccessibility.CONTRAST` in `tests/test_site.py`, including text, muted text, accents, status colours, surfaces and control edges. New themes must pass that same shared suite; do not maintain a separate, shorter contrast checklist in theme documentation.
+- **Light themes:** nine ship in the catalogue (`orchard`, `desk`, `sticker`, `atelier`, `coast`, `swiss`, `mediterranean`, `estate`, `play`); `terminal`, `cobalt` and `noir` are dark. A new palette is expressed by overriding tokens in `:root` (no selector elsewhere sets a colour). `legible/accessibility.py` owns the shared contrast policy and audits every semantic role, including text, states, surfaces, functional controls and translucent overlays. The catalogue tests run that same engine for every theme/composition combination; do not maintain a separate contrast checklist in tests or documentation.
 
 ## Recipes
 
@@ -305,7 +346,7 @@ A failed validation exits non-zero, so the host will not publish a broken build.
 - **Changing the `@type`:** edit the main node's `@type` in `entity.json` (text or list); nothing else in the engine reads it.
 - **Adding hours or social profiles:** add `openingHoursSpecification` or `sameAs` directly to the main node in `entity.json`; they are plain JSON-LD, not markers, so no engine change is needed.
 - **A different look:** `python3 -B -I legible/design.py theme NAME`, then compositions for the home page (`add NAME --page src/pages/index.html`).
-- **Changing the palette:** edit the colour tokens in `:root` only; re-run the test suite, which checks every contrast pair defined in `TestStylesheetAccessibility.CONTRAST` in `tests/test_site.py`.
+- **Changing the palette:** edit colour tokens in `:root` only; apply the theme and rerun the suite. `legible/accessibility.py` is the authoritative policy; tests must consume it rather than maintaining their own matrix.
 - **Blocking a specific bot in `robots.txt`:** add its own block before the general one, for example:
   ```text
   User-agent: GPTBot

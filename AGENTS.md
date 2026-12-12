@@ -70,7 +70,7 @@ The minimum is the business name and what it does (or the site's main purpose). 
 - `src/data/site.json`: name, domain, language, description, contact, place, legal data, `nav` and `legal_nav`.
 - `src/data/entity.json`: the real Schema.org `@type` of the main node (`#business`).
 - `src/pages/`: one folder per page. Copy `example/` for a new page. Remove the pages the site does not need.
-- `src/css/site.css`: design tokens in `:root` only (no colour outside it). Check the contrast of text and controls.
+- `src/css/site.css`: design tokens in `:root` only (no colour outside it). Never duplicate contrast math or policy: `legible/accessibility.py` is the single source of truth. Text roles must meet 4.5:1; functional graphics, icons, control boundaries and focus indicators must meet 3:1. Respect transparent overlays by composing them over their real opaque backdrop. Do not waive or weaken a failing rule to make a theme pass.
 - The catalogue has 12 themes, 10 blueprints and 20 compositions: visual identities, goal-led page structures and reusable section patterns. Every composition has a blueprint use case. Reuse and combine these first; do not expand the catalogue unless the user asks for a capability the existing pieces cannot represent.
 
 **Design decision (before editing pages):** select the closest blueprint by audience and conversion goal, then run `python3 -B -I legible/design.py plan <blueprint> [--theme <theme>] [--format json]`. The command combines the validated blueprint, selected theme and ordered composition guidance without writing files. Owner-provided brand assets, palette or explicit direction outrank theme suggestions; otherwise the blueprint's first theme suggestion is the default, not a mandatory choice.
@@ -86,6 +86,14 @@ The minimum is the business name and what it does (or the site's main purpose). 
 4. Every page passes the strict validator. Never weaken or skip a test or a validator rule: fix the content.
 5. Add no dependency, framework, JavaScript or external resource.
 6. Run no Git command unless the user asks.
+
+## Accessibility guardrails
+
+- Before changing theme tokens or introducing a colour-bearing component, inspect and use `legible/accessibility.py`'s semantic rules. Add a rule only for a real UI relationship, never a Cartesian product of every colour against every surface.
+- `design.py theme` must reject an inaccessible candidate before writing. `build.py` must reject an inaccessible source stylesheet before touching `dist/`; `--no-validate` never disables this check. `check_site.py` checks generated CSS independently. Run `python3 legible/check_site.py --dir dist` for the normal audit and its non-blocking visual-review notes; `--prelaunch` only checks sample data.
+- The 32 fixed relationships live in `accessibility.CONTRAST_RULES`; theme-specific `.dark-band` checks inspect the actual CSS declarations. Add pairs only for real component/state relationships, not every possible token combination.
+- Never round the ratio before comparison. Missing or unresolvable required tokens fail closed. Gradients/background images require an explicit visual-review note and must not be called statically compliant.
+- WCAG colour checks do not prove full WCAG conformance. Do not claim that they certify semantic colour use, image/chart contrast, keyboard behaviour or assistive-technology support.
 
 ## Verify
 
@@ -106,6 +114,6 @@ If a test fails on the adapted site, first check whether your change caused it. 
 ## Map
 
 - `src/`: what you edit (`data/`, `pages/`, `partials/`, `layout.html`, `css/`, `static/`).
-- `legible/`: build, validator (`check_site.py`), page generator (`new_page.py`), design catalogue tool (`design.py`) and dev server. `tests/`: the suite. Neither is edited. Engine mode only: to add a validator rule follow "How to add a rule to the validator" in `DOCUMENTATION.md`; the order of `PAGE_RULES` is the order of the messages.
+- `legible/`: build, validator (`check_site.py`), page generator (`new_page.py`), design catalogue tool (`design.py`), dev server and the shared colour audit (`accessibility.py`). `accessibility.py` owns the contrast math and semantic policy; never reproduce them in another module. `tests/`: the suite, including `test_accessibility.py` (calculation/policy), `test_site.py` (build and generated CSS gates) and `test_design.py` (all themes and compositions). Neither engine nor tests are edited outside confirmed engine mode. To add a validator rule, follow "How to add a rule to the validator" in `DOCUMENTATION.md`; the order of `PAGE_RULES` is the order of the messages.
 - `CHANGELOG.md`, `CONTRIBUTING.md`: history, Git workflow and release process (engine mode only).
 - `README.md`: what `legible` is and how to use it. `DOCUMENTATION.md`: technical reference. `SKILLS.md`: depth for audits, design, AI-search policy and engine mode; read it only for those. If any of them differs from this file on a procedure, a command or a limit, follow this file.

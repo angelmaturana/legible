@@ -26,6 +26,7 @@ from urllib.parse import urlsplit
 
 sys.dont_write_bytecode = True  # importing this module must not leave legible/__pycache__/
 from common import BuildError, fail, get_git_info, load_site_config, read_text, report_lines, resolve_site_url
+import accessibility
 
 REPO = Path(__file__).resolve().parent.parent
 OUT_DEFAULT = REPO / 'dist'
@@ -1160,9 +1161,28 @@ def run_checks(out_dir, site_url=None):
     if not out.is_dir():
         return [(str(out), 'the output folder does not exist: build first')], []
     files = sorted(out.rglob('*.html'))
+    # Preserve the validator's empty-build contract: without any generated page there is no
+    # site artifact to inspect, so report the primary failure without a cascade of missing files.
     if not files:
-        return [(str(out), 'no .html page found: the build is empty')], []
+        errors.append((str(out), 'no .html page found: the build is empty'))
+        return errors, warnings
+
     _check_required_files(out, errors, warnings)
+
+    # Audit the generated stylesheet, not only the source tokens. This is the same engine used by
+    # theme application and the pre-build gate; no second contrast implementation lives here.
+    css_file = out / 'css' / 'site.css'
+    if not css_file.is_file():
+        errors.append(('css/site.css', 'generated stylesheet is missing; colour accessibility cannot be checked'))
+    else:
+        try:
+            css_text = read_text(css_file)
+            accessibility_report = accessibility.audit_stylesheet(css_text, source='css/site.css')
+            errors.extend(('css/site.css', issue.render() if hasattr(issue, 'render') else str(issue))
+                          for issue in accessibility_report.errors)
+        except (OSError, UnicodeError) as exc:
+            errors.append(('css/site.css', f'could not read generated stylesheet for accessibility audit: {exc}'))
+
     pages = _load_pages(out, files, errors)
     for rel, p in pages.items():
         _check_one_page(rel, p, out, site_url, errors, warnings)
@@ -1337,6 +1357,15 @@ def main(argv=None):
         print_prelaunch_report(findings)
         return 1 if findings else 0
     errors, warnings = run_checks(out, site_url)
+    css_file = out / 'css' / 'site.css'
+    if css_file.is_file():
+        try:
+            visual_review = accessibility.audit_stylesheet(read_text(css_file), source='css/site.css')
+            review_text = accessibility.format_review_notes(visual_review, source='css/site.css')
+            if review_text:
+                print(review_text)
+        except (OSError, UnicodeError):
+            pass  # The blocking error is already included by run_checks().
     n_pages = len(list(out.rglob('*.html'))) if out.is_dir() else 0
     success = len(errors) == 0 and (not args.strict or len(warnings) == 0)
     check_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S')

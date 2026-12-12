@@ -26,6 +26,7 @@ sys.path.insert(0, str(REPO / 'legible'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build  # noqa: E402
 import check_site  # noqa: E402
+import accessibility  # noqa: E402
 import fixtures  # noqa: E402
 
 LEGIBLE = REPO / 'legible'
@@ -82,15 +83,10 @@ def root_block(css):
     return re.search(r':root\s*\{(.*?)\n\}', css, re.S).group(1)
 
 
-def relative_luminance(colour):
-    channels = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
-    r, g, b = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
-
-
-def contrast_ratio(a, b):
-    high, low = sorted((relative_luminance(a), relative_luminance(b)), reverse=True)
-    return (high + 0.05) / (low + 0.05)
+# Compatibility aliases for the few design-token assertions below. The implementation lives only
+# in legible/accessibility.py and is shared by the engine, design tool, validator and tests.
+relative_luminance = accessibility.relative_luminance
+contrast_ratio = accessibility.contrast_ratio
 
 
 def rules(css):
@@ -297,14 +293,8 @@ class TestStylesheetAccessibility(TemplateCopy):
     only changes `:root` keeps passing as long as it stays readable.
     """
 
-    # (text token, background token, minimum ratio): WCAG 2.x AA for text (4.5) and for borders of controls (3).
-    CONTRAST = (('text', 'bg', 4.5), ('text-muted', 'bg', 4.5), ('text-muted', 'surface-2', 4.5),
-                ('accent', 'bg', 4.5), ('accent-text', 'accent', 4.5), ('edge', 'bg', 3.0),
-                # Pairs the stylesheet really uses: eyebrow, footer titles and the ">" prompt, lead text,
-                # menu links (header and submenu panel) and the hover state of the primary button / filled links.
-                ('info-soft', 'bg', 4.5), ('warn', 'bg', 4.5), ('success', 'bg', 4.5),
-                ('text-soft', 'bg', 4.5), ('text-soft', 'bg-header', 4.5), ('text-soft', 'bg-alt', 4.5),
-                ('accent-text', 'accent-hi', 4.5))
+    # The canonical policy is owned by legible/accessibility.py, not duplicated in this test file.
+    CONTRAST = accessibility.CONTRAST_RULES
 
     def setUp(self):
         super().setUp()
@@ -317,14 +307,55 @@ class TestStylesheetAccessibility(TemplateCopy):
         self.assertIsNotNone(value, 'the token --%s is not defined in :root' % name)
         return value.group(1).strip()
 
-    def test_text_and_borders_have_enough_contrast(self):
-        for fg, bg, minimum in self.CONTRAST:
-            for name in (fg, bg):
-                self.assertRegex(self.token(name), r'^#[0-9A-Fa-f]{6}$',
-                                 '--%s is not #RRGGBB, so its contrast cannot be checked: write it as #RRGGBB '
-                                 'or extend this test' % name)
-            ratio = contrast_ratio(self.token(fg), self.token(bg))
-            self.assertGreaterEqual(ratio, minimum, '--%s on --%s is %.2f:1 (needs %.1f)' % (fg, bg, ratio, minimum))
+    def test_text_and_controls_pass_the_central_accessibility_audit(self):
+        report = accessibility.audit_stylesheet(self.css, source='src/css/site.css')
+        self.assertEqual(report.errors, [], accessibility.format_failures(report, 'src/css/site.css'))
+        self.assertGreaterEqual(report.checked_pairs, 30, 'the audit must cover semantic roles and real components')
+
+    def test_contrast_threshold_is_compared_before_display_rounding(self):
+        self.assertFalse(accessibility.meets_contrast(2.999, 3.0))
+        self.assertTrue(accessibility.meets_contrast(3.0, 3.0))
+
+    def test_unresolved_gradient_is_reported_for_visual_review_not_marked_as_a_pass(self):
+        report = accessibility.audit_stylesheet(self.css, source='src/css/site.css')
+        body_rules = re.findall(r'(?<![\w.-])body\s*\{([^{}]*)\}', self.css)
+        last_background = ''
+        if body_rules:
+            declarations = dict((name.strip(), value.strip()) for name, value in
+                                (part.split(':', 1) for part in body_rules[-1].split(';') if ':' in part))
+            last_background = declarations.get('background', '')
+        active_gradient = 'gradient(' in last_background.lower()
+        found_gradient_note = any('gradient' in note for note in report.review_notes)
+        self.assertEqual(found_gradient_note, active_gradient,
+                         'a later theme background override must suppress the base body-gradient review note')
+        self.assertTrue(report.passed, 'a visual-review note is non-blocking and is not an automatic failure')
+
+    def test_build_accessibility_gate_cannot_be_bypassed_or_destroy_existing_output(self):
+        css_path = self.root / 'src' / 'css' / 'site.css'
+        css = css_path.read_text(encoding='utf-8')
+        css = css.replace('--whatsapp: #087A3B;', '--whatsapp: #25D366;')
+        css = css.replace('--whatsapp-hover: #066B34;', '--whatsapp-hover: #1EBE5A;')
+        css_path.write_text(css, encoding='utf-8')
+        out = self.root / 'dist'
+        out.mkdir()
+        sentinel = out / 'keep-me.txt'
+        sentinel.write_text('existing deployment remains untouched', encoding='utf-8')
+        with contextlib.redirect_stderr(io.StringIO()) as message:
+            ok = build.build(self.root, out_dir=out, no_validate=True)
+        self.assertFalse(ok, 'the accessibility preflight must run even with no_validate=True')
+        self.assertEqual(sentinel.read_text(encoding='utf-8'), 'existing deployment remains untouched')
+        self.assertIn('WhatsApp floating button icon', message.getvalue())
+
+    def test_check_site_reaudits_the_generated_stylesheet(self):
+        ok, _ = self.build(validate=False)
+        self.assertTrue(ok)
+        generated = self.root / 'dist' / 'css' / 'site.css'
+        css = generated.read_text(encoding='utf-8')
+        css = css.replace('--whatsapp: #087A3B;', '--whatsapp: #25D366;')
+        css = css.replace('--whatsapp-hover: #066B34;', '--whatsapp-hover: #1EBE5A;')
+        generated.write_text(css, encoding='utf-8')
+        errors, _ = check_site.run_checks(self.root / 'dist', build.load_site(self.root).site_url)
+        self.assertTrue(any('WhatsApp floating button icon' in message for _, message in errors))
 
     def test_theme_color_is_the_background_token(self):
         bg = self.token('bg').lower()

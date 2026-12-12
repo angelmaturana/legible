@@ -34,7 +34,13 @@ import tempfile
 from html.parser import HTMLParser
 from pathlib import Path
 
+# The script is intentionally runnable with Python's isolated mode (-I), which removes the
+# working directory from sys.path. Add only its own trusted module directory for this sibling import.
 LEGIBLE = Path(__file__).resolve().parent
+if str(LEGIBLE) not in sys.path:
+    sys.path.insert(0, str(LEGIBLE))
+import accessibility  # noqa: E402
+
 CATALOGUE = LEGIBLE.parent / 'design'
 DEFAULT_THEME = 'terminal'
 SLUG = re.compile(r'[a-z0-9]+(-[a-z0-9]+)*$')
@@ -282,6 +288,13 @@ def apply_theme(root, slug, catalogue=CATALOGUE):
 
     new_layout = texts['layout'][:meta_tags[0].start()] + set_meta(meta_tags[0]) + texts['layout'][meta_tags[0].end():]
     new_css = themed_css(texts['css'], slug, decls, rules)
+
+    # Validate the complete candidate stylesheet before staging any file. This keeps theme changes
+    # transactional: an inaccessible palette cannot partially modify CSS, metadata or the layout.
+    accessibility_report = accessibility.audit_stylesheet(new_css, source=f'theme {slug}')
+    if not accessibility_report.passed:
+        raise Problem(accessibility.format_failures(accessibility_report, source=f'theme {slug}'))
+
     changes = []
     for key, new_text in (('css', new_css), ('site', new_site), ('layout', new_layout)):
         if new_text != texts[key]:

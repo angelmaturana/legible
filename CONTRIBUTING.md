@@ -60,6 +60,18 @@ python3 legible/build.py --all
 
 Add a line to `[Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) for any change a user of `legible` would notice, and update `README.md`, `DOCUMENTATION.md`, `AGENTS.md` or `SKILLS.md` when the change touches what they describe. For catalogue work, keep [`design/README.md`](design/README.md), the counts and names in the other references, and the theme previews in sync. A new composition needs its HTML/CSS pair, documented `use` and `avoid` guidance, at least one blueprint use case, and coverage under the theme/composition and strict-build tests. Run the focused catalogue suite with `python3 -B -m unittest discover -s tests -p test_design.py` before the full suite and strict build.
 
+**For a colour-accessibility or theme-policy change**, treat these as one coordinated contract: `legible/accessibility.py`, `tests/test_accessibility.py`, the build/generated-CSS integration tests in `tests/test_site.py`, and the 12-theme/20-composition coverage in `tests/test_design.py`. Add only a semantic pair tied to a real component or state; specify its WCAG criterion, threshold, component and rationale in `CONTRAST_RULES`. Do not duplicate calculations or maintain a second matrix in tests. Verify the focused groups and the built output:
+
+```bash
+python3 -B -m unittest discover -s tests -p test_accessibility.py
+python3 -B -m unittest discover -s tests -p test_site.py
+python3 -B -m unittest discover -s tests -p test_design.py
+python3 legible/build.py --all
+python3 legible/check_site.py --dir dist
+```
+
+The final `check_site.py` command matters: it independently audits the CSS that was actually generated and prints any non-blocking visual-review notes. Do not describe a gradient/background-image note as a pass. Update the accessibility sections in `README.md`, `DOCUMENTATION.md`, `AGENTS.md`, `SKILLS.md` and `design/README.md` when their described guarantees or limits change.
+
 ## What the version number protects
 
 `legible` follows [Semantic Versioning](https://semver.org/). The public contract is:

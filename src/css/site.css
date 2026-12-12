@@ -64,9 +64,10 @@
   --overlay-1: #FFFFFF08;
   --overlay-2: #FFFFFF0F;
 
-  /* WhatsApp: the official green, only on the floating button */
-  --whatsapp: #25D366;
-  --whatsapp-hover: #1EBE5A;
+  /* WhatsApp: deeper brand-green variants preserve the recognisable control and meet 3:1 for its white glyph. */
+  --whatsapp: #087A3B;
+  --whatsapp-hover: #066B34;
+  --whatsapp-icon: #FFFFFF;
 
   /* Typography: only fonts installed by default on Windows, macOS, Linux,
      Android and iOS. The character comes from CSS: weight 800, negative
@@ -472,7 +473,7 @@ p { margin: 0; }
   width: 56px;
   height: 56px;
   line-height: 0;
-  color: var(--text);
+  color: var(--whatsapp-icon);
   background: var(--whatsapp);
   border-radius: 50%;
 }

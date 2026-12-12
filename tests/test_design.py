@@ -367,6 +367,18 @@ class TestThemeTool(test_site.TemplateCopy):
             design.apply_theme(self.root, 'orchard', bad)
         self.assertEqual(snapshot(self.root), before)
 
+    def test_inaccessible_palette_is_rejected_transactionally(self):
+        before = snapshot(self.root)
+        bad = self.root / 'bad-contrast-catalogue'
+        shutil.copytree(design.CATALOGUE, bad)
+        theme = bad / 'themes' / 'orchard.css'
+        text = theme.read_text(encoding='utf-8').replace('--text: #072311;', '--text: #F7F1DF;')
+        theme.write_text(text, encoding='utf-8')
+        with self.assertRaises(design.Problem) as caught:
+            design.apply_theme(self.root, 'orchard', bad)
+        self.assertIn('WCAG 2.2', str(caught.exception))
+        self.assertEqual(snapshot(self.root), before, 'no target file may change when a theme fails contrast')
+
     def test_invalid_site_metadata_is_rejected_before_writing(self):
         before = snapshot(self.root)
         path = self.root / 'src/data/site.json'

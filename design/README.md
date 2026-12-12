@@ -55,6 +55,21 @@ python3 -B -I legible/design.py remove specifications
 
 Every theme declares the complete token contract of `terminal.css`. Theme-specific rules use existing tokens only; system fonts are used, with no downloaded fonts, JavaScript or motion. Text, controls and focus remain subject to the same stylesheet/accessibility tests.
 
+### Palette accessibility contract
+
+A theme is not accepted merely because its colours are individually valid. Its complete candidate stylesheet must pass the semantic WCAG contrast audit in `legible/accessibility.py` before `design.py theme NAME` writes any file. The audit owns 32 fixed token relationships plus any `.dark-band` text relationships declared by that theme. It enforces 4.5:1 for every text role and 3:1 for functional icons, boundaries and graphical states; translucent overlays are composed over their specified opaque backdrop. A failing theme is rejected transactionally, leaving `site.css`, `site.json` and `layout.html` unchanged.
+
+Do not create a palette-specific test matrix or compare every token to every other token. Add an audit rule only when a real component/state uses that foreground/background pair, and include the component name, WCAG criterion, threshold and rationale. The full policy and parser limits are documented in [`DOCUMENTATION.md`](../DOCUMENTATION.md#colour-accessibility-enforcement).
+
+Static auditing cannot prove contrast over every point of a gradient or a CSS background image. The ordinary generated-site check reports those as non-blocking visual-review notes; inspect the rendered page instead of treating the note as an automatic pass:
+
+```bash
+python3 legible/build.py --all
+python3 legible/check_site.py --dir dist
+```
+
+This colour audit is not a full WCAG 2.2 conformance check. Colour-only meaning, images, charts, visible focus in context, keyboard operation, semantic HTML and assistive-technology support remain separate responsibilities.
+
 ## Page blueprints (10)
 
 | Blueprint | Suitable for | Primary action |
