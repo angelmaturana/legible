@@ -71,7 +71,7 @@ The minimum is the business name and what it does (or the site's main purpose). 
 - `src/data/entity.json`: the real Schema.org `@type` of the main node (`#business`).
 - `src/pages/`: one folder per page. Copy `example/` for a new page. Remove the pages the site does not need.
 - `src/css/site.css`: design tokens in `:root` only (no colour outside it). Check the contrast of text and controls.
-- The current catalogue has 12 themes, 10 blueprints and 20 compositions. Reuse and combine these first; do not expand the catalogue unless the user asks for a capability that the existing pieces cannot represent.
+- The catalogue has 12 themes, 10 blueprints and 20 compositions: visual identities, goal-led page structures and reusable section patterns. Every composition has a blueprint use case. Reuse and combine these first; do not expand the catalogue unless the user asks for a capability the existing pieces cannot represent.
 
 **Design decision (before editing pages):** select the closest blueprint by audience and conversion goal, then run `python3 -B -I legible/design.py plan <blueprint> [--theme <theme>] [--format json]`. The command combines the validated blueprint, selected theme and ordered composition guidance without writing files. Owner-provided brand assets, palette or explicit direction outrank theme suggestions; otherwise the blueprint's first theme suggestion is the default, not a mandatory choice.
 - **Page structure:** use the plan's order, author the hero and final conversion section for the real business, and include a conditional middle section only when its `include_if` evidence exists and no `omit_if` condition applies. A blueprint is a planning contract, not an HTML template.

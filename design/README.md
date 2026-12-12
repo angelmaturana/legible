@@ -8,6 +8,16 @@ Legible separates three complementary decisions:
 
 The catalogue contains **12 themes, 10 page blueprints and 20 compositions**. It is intentionally finite: select and combine existing pieces before proposing another catalogue item.
 
+## What the expanded catalogue adds
+
+The expansion is more than a longer list of styles. It gives a site author three separate, reusable decisions:
+
+- **Visual identity:** twelve complete themes provide distinct palettes, typography treatments, surfaces and component character. The previews make those directions comparable before one is applied.
+- **Information architecture:** ten blueprints start from the audience, site purpose and primary action. Their required opening and conversion sections keep the page focused, while conditional middle sections prevent unsupported filler.
+- **Section design:** twenty semantic compositions provide ready-made patterns for content such as services, teams, proof, comparisons, specifications, locations and transformations. Their HTML and CSS can be placed in blueprint order and adapted to confirmed material.
+
+The result is a broader range of sites built on the same small engine: no new runtime, packages, downloaded fonts, client-side JavaScript, external resources or motion. The read-only `plan` command makes the chosen direction explicit and repeatable for an AI author; the author still adapts it to the real brand and evidence.
+
 ## Commands
 
 Run from the repository root:
@@ -104,4 +114,4 @@ Every composition is a pair: `compositions/<name>.html` and `.css`. HTML contain
 
 ## Adding catalogue items
 
-Before adding a new item, demonstrate that no existing theme, blueprint or composition can meet the need. New themes must carry every shared token and pass the same contrast/accessibility suite. New blueprints must use existing, unique compositions and valid theme suggestions. New compositions must have a unique section ID, accurate `use` and `avoid` notes, semantic accessible HTML, token-only CSS, and must build under the strict validator with every theme.
+Before adding a new item, demonstrate that no existing theme, blueprint or composition can meet the need. New themes must carry every shared token and pass the same contrast/accessibility suite. New blueprints must use existing, unique compositions and valid theme suggestions. New compositions must have a unique section ID, accurate `use` and `avoid` notes, semantic accessible HTML, token-only CSS, and must build under the strict validator with every theme. Every composition must also be referenced by at least one blueprint; the catalogue tests enforce complete coverage.

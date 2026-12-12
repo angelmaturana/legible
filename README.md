@@ -58,7 +58,7 @@ The assistant follows [`AGENTS.md`](AGENTS.md): before writing pages it resolves
 
 ## Themes, blueprints and compositions
 
-Sites built with `legible` share the engine and its guarantees, not their look or information architecture. A **theme** sets the material of the whole site (palette, type, corners, rules, surfaces); a **blueprint** describes the page's purpose, audience, section order and conversion action; a **composition** sets the shape of one section (a signed letter, a price list, a ruled index, questions that open in place). The catalogue lives in [`design/`](design/README.md): twelve themes (`terminal`, the default, `orchard`, `desk`, `sticker`, `atelier`, `cobalt`, `coast`, `noir`, `swiss`, `mediterranean`, `estate` and `play`), ten page blueprints and twenty compositions. Static previews for every theme live in [`design/previews/`](design/previews/). Blueprints are planning contracts, not fixed HTML templates: their middle sections are included only when the required facts or genuine assets exist. The read-only `design.py plan` command combines a blueprint, a chosen/default theme and ordered composition notes into one text or JSON design hand-off for the AI author. Compositions can be inserted at the end of `<main>` or before/after an existing section by its unique HTML id; inserted sample content is marked for the prelaunch check.
+Sites built with `legible` share the engine and its guarantees, not their look or information architecture. A **theme** sets the material of the whole site (palette, type, corners, rules, surfaces); a **blueprint** describes the page's purpose, audience, section order and conversion action; a **composition** sets the shape of one section (a signed letter, a price list, a ruled index, questions that open in place). The catalogue lives in [`design/`](design/README.md): twelve themes (`terminal`, the default, `orchard`, `desk`, `sticker`, `atelier`, `cobalt`, `coast`, `noir`, `swiss`, `mediterranean`, `estate` and `play`), ten page blueprints and twenty compositions. It gives a project three independent choices: a visual identity, a page strategy tied to its audience and conversion goal, and reusable patterns for the individual sections. Static previews for every theme live in [`design/previews/`](design/previews/). Blueprints are planning contracts, not fixed HTML templates: their middle sections are included only when the required facts or genuine assets exist. The read-only `design.py plan` command combines a blueprint, a chosen/default theme and ordered composition notes into one text or JSON hand-off for the AI author. Compositions can be inserted at the end of `<main>` or before/after an existing section by its unique HTML id; inserted sample content is marked for the prelaunch check.
 
 ```bash
 python3 -B -I legible/design.py list
@@ -86,9 +86,14 @@ The idea comes from [Hallmark](https://www.usehallmark.com/) (`/hallmark`), a de
 
 Nothing to install, nothing fetched when the site is built or viewed, no third-party request from the visitor's browser, and no theme can weaken accessibility or the rule against invented facts.
 
-## Design catalogue
+## What the expanded catalogue adds
 
-The current catalogue contains 12 themes, 10 page blueprints and 20 reusable compositions. See [`design/README.md`](design/README.md) for all names, the theme preview gallery, design workflow and the rules for adding new items. Run `python3 -B -I legible/design.py list` to inspect it and `python3 -B -I legible/design.py plan BLUEPRINT --format json` to give an AI author a validated design hand-off.
+- **More visual range:** twelve complete themes make it possible to give different businesses, products and projects a recognisable look without introducing downloaded fonts, external assets, JavaScript or motion.
+- **Better starting structures:** ten blueprints cover distinct goals, from booking a visit or requesting a quote to presenting a property, course, event or software product. Their conditional sections are included only when there is real material to support them.
+- **Reusable sections:** twenty paired HTML/CSS compositions cover common content patterns, from teams and testimonials to comparisons, specifications, timelines and before/after work. They can be placed in the intended order instead of recreated for every site.
+- **A repeatable AI hand-off:** `design.py plan` resolves the blueprint, theme and ordered section guidance into text or JSON. It is read-only, deterministic and explicit about what the author still has to decide.
+
+The catalogue is a set of adaptable starting points, not a collection of rigid templates. See [`design/README.md`](design/README.md) for every item, the theme previews, the workflow and the rules for extending it. Run `python3 -B -I legible/design.py list` to inspect it and `python3 -B -I legible/design.py plan BLUEPRINT --format json` to produce a validated design hand-off.
 
 ## Configure a site
 

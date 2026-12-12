@@ -35,7 +35,7 @@ Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), in E
 | `style` | CSS or formatting with no change in behaviour |
 | `chore` | Maintenance: tooling, `.gitignore`, release commits |
 
-Scopes in use: `build`, `validator`, `new-page`, `dev`, `css`, `site` (the sample site in `src/`), `agents`. A breaking change adds `!` after the type (`feat(build)!: …`) and a `BREAKING CHANGE:` footer.
+Scopes in use: `build`, `validator`, `new-page`, `design`, `dev`, `css`, `site` (the sample site in `src/`), `agents`. A breaking change adds `!` after the type (`feat(build)!: …`) and a `BREAKING CHANGE:` footer.
 
 Examples:
 
@@ -58,7 +58,7 @@ python3 -B -m unittest discover tests
 python3 legible/build.py --all
 ```
 
-Add a line to `[Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) for any change a user of `legible` would notice, and update `README.md`, `DOCUMENTATION.md`, `AGENTS.md` or `SKILLS.md` when the change touches what they describe.
+Add a line to `[Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) for any change a user of `legible` would notice, and update `README.md`, `DOCUMENTATION.md`, `AGENTS.md` or `SKILLS.md` when the change touches what they describe. For catalogue work, keep [`design/README.md`](design/README.md), the counts and names in the other references, and the theme previews in sync. A new composition needs its HTML/CSS pair, documented `use` and `avoid` guidance, at least one blueprint use case, and coverage under the theme/composition and strict-build tests. Run the focused catalogue suite with `python3 -B -m unittest discover -s tests -p test_design.py` before the full suite and strict build.
 
 ## What the version number protects
 
