@@ -68,7 +68,7 @@ La estructura de carpetas está en [`DOCUMENTATION.md` › Structure](DOCUMENTAT
 | Zona | Se edita | Notas |
 |---|---|---|
 | `src/` (`data/`, `pages/`, `partials/`, `layout.html`, `css/`, `static/`) | Sí (modos A y B) | Entrada exclusiva del sitio. El CSS propio vive en `src/css/site.css`; `src/design/overrides/README.md` es una extensión reservada, sin cargador ni precedencia activa |
-| `legible/` y `legible/resources/design/` | Solo modo C | Motor y catálogo compartido de 12 temas, 10 blueprints, 20 composiciones y assets de muestra. `resources/design/` es de solo lectura para la adaptación de un sitio |
+| `legible/` y `legible/resources/design/` | Solo modo C | Motor y catálogo compartido de 12 temas, 10 blueprints y 20 composiciones. `resources/design/` es de solo lectura para la adaptación de un sitio |
 | `docs/design/` | Sí, solo al documentar | Guía y previews estáticas; no son recursos de ejecución ni se copian al build |
 | `tests/` (`fixtures.py`, `report_cases.py`, `test_engine.py`, `test_build_directed.py`, `test_accessibility.py`, `test_site.py`, `test_validator*.py`, `test_design.py`, `golden/`, `new_page_kit.py`, `test_new_page*.py`) | Solo modo C | `test_accessibility.py` protege el cálculo y la política central; `test_site.py` comprueba la integración en build y CSS generado; `test_design.py` la reutiliza sobre los 12 temas y 20 composiciones |
 
@@ -230,6 +230,7 @@ Con `--all` los warnings **también fallan**, así que un warning nuevo es, en l
 - **Determinismo.** `sorted()` sobre `rglob` y sobre cualquier conjunto que llegue a la salida.
 - **HTML: regex vs parser.** El build usa regex en sitios acotados (menú activo, bloque JSON-LD); el validador usa `html.parser`. No amplíes la regex sobre HTML arbitrario: usa el parser y añade tests de HTML roto.
 - **Entradas hostiles.** `site.json`, `entity.json`, front matter y páginas son entrada del usuario: valida tipos, trata `null` sin romper y no ejecutes nada de ellos (`eval`, `exec`, `pickle`, `yaml.load`).
+- **Imágenes estáticas.** `legible/images.py` es el único optimizador: solo librería estándar (incluido `zlib`), recorre `src/static/` recursivamente y optimiza `.png`, `.jpg`, `.jpeg`, `.webp` y `.svg` únicamente en `dist/`. No modifica originales, dimensiones, extensiones, formatos, píxeles ni metadatos. PNG recibe filtros + DEFLATE lossless; SVG solo minificación XML conservadora sin tocar atributos/path/textos; JPEG/WebP solo compacción estructural segura: no afirmes que se re-codifican ni fuerces ahorro con pérdida. Los formatos inválidos/mismatch se copian y quedan informados. El contrato de marca de la plantilla es un único `src/static/favicon.ico` más `images/logo.svg`, `images/og-image.jpg` y `images/apple-touch-icon.png`; no añadas otros favicons ni recuperes rutas anteriores. Amplía `tests/test_images.py` al cambiarlo.
 
 ### 6.4 Tests (`unittest`)
 
@@ -449,7 +450,7 @@ El carácter se construye con **peso, tamaño, tracking negativo suave, cifras t
 
 ### 10.5 Color
 
-Roles, no adornos: acento para acciones y datos clave; un segundo color solo si informa un estado. Referencia 60/30/10. Nunca depender solo del color. La imagen social (`og-image.png`, 1200×630) debe acompañar la paleta.
+Roles, no adornos: acento para acciones y datos clave; un segundo color solo si informa un estado. Referencia 60/30/10. Nunca depender solo del color. La imagen social (`og-image.jpg`, 1200×630) debe acompañar la paleta.
 
 ### 10.6 Calibración anti-genérico
 

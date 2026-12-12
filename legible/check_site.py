@@ -529,7 +529,7 @@ def _og_image_size(ctx):
             og_w = og_h = 0
         if og_w <= 0 or og_h <= 0:
             W('og:image:width and og:image:height are not numbers: the engine could not read the size of '
-              'og-image.png (see the build warning)')
+              'og-image.jpg (see the build warning)')
         elif og_w < OG_IMAGE_MIN_WIDTH or abs(og_w / og_h - OG_IMAGE_RATIO) > OG_IMAGE_RATIO_TOLERANCE:
             W(f'og:image is {og_w}x{og_h}: use at least {OG_IMAGE_MIN_WIDTH} px wide and a 1.91:1 ratio (1200x630)')
 

@@ -98,6 +98,16 @@ def png_header(width, height):
             + b'\x08\x06\x00\x00\x00' + b'\x00\x00\x00\x00')
 
 
+def jpeg_header(width, height):
+    """A minimal marker-valid JPEG fixture carrying dimensions (not intended as a displayable photograph)."""
+    sof_payload = (bytes((8,)) + struct.pack('>HHB', height, width, 3)
+                   + b'\x01\x11\x00\x02\x11\x01\x03\x11\x01')
+    sof = b'\xff\xc0' + struct.pack('>H', len(sof_payload) + 2) + sof_payload
+    sos_payload = b'\x03\x01\x00\x02\x11\x03\x11\x00\x3f\x00'
+    sos = b'\xff\xda' + struct.pack('>H', len(sos_payload) + 2) + sos_payload
+    return b'\xff\xd8' + sof + sos + b'\x00\xff\xd9'
+
+
 def write(root, rel, text):
     path = Path(root) / rel
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -152,20 +162,19 @@ CLEAN_LAYOUT = (
     '<meta name="author" content="{{site_name}}">\n'
     '<meta name="description" content="{{description}}">\n<meta name="robots" content="{{robots}}">\n'
     '{{canonical}}\n'
-    '<link rel="icon" href="/favicon.ico" sizes="48x48">\n'
-    '<link rel="icon" href="/images/favicon.svg" type="image/svg+xml" sizes="any">\n'
+    '<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">\n'
     '<link rel="apple-touch-icon" href="/images/apple-touch-icon.png">\n'
     '<meta property="og:locale" content="{{og_locale}}">\n<meta property="og:type" content="website">\n'
     '<meta property="og:site_name" content="{{site_name}}">\n<meta property="og:title" content="{{title}}">\n'
     '<meta property="og:description" content="{{description}}">\n{{og_url}}\n'
-    '<meta property="og:image" content="{{site_url}}/images/og-image.png">\n'
-    '<meta property="og:image:type" content="image/png">\n'
+    '<meta property="og:image" content="{{site_url}}/images/og-image.jpg">\n'
+    '<meta property="og:image:type" content="image/jpeg">\n'
     '<meta property="og:image:width" content="{{og_image_width}}">\n'
     '<meta property="og:image:height" content="{{og_image_height}}">\n'
     '<meta property="og:image:alt" content="{{site_name}}">\n'
     '<meta name="twitter:card" content="summary_large_image">\n<meta name="twitter:title" content="{{title}}">\n'
     '<meta name="twitter:description" content="{{description}}">\n'
-    '<meta name="twitter:image" content="{{site_url}}/images/og-image.png">\n'
+    '<meta name="twitter:image" content="{{site_url}}/images/og-image.jpg">\n'
     '<title>{{title}}</title>\n<link rel="sitemap" type="application/xml" href="/sitemap.xml">\n{{jsonld}}\n'
     '<link rel="stylesheet" href="/css/site.css">\n</head>\n'
     '<body>\n<a class="skip-link" href="#main">{{ui_skip_to_content}}</a>\n{{header}}\n{{content}}\n{{footer}}\n'
@@ -231,7 +240,6 @@ def make_clean_project(root):
     write(root, 'src/static/robots.txt', 'User-agent: *\nAllow: /\n\nSitemap: {{site_url}}/sitemap.xml\n')
     write(root, 'src/static/llms.txt', '# {{site_name}}\n\n> {{site_description}}\n\n## Pages\n\n{{llms_pages}}\n')
     write_bytes(root, 'src/static/favicon.ico', b'\x00\x00\x01\x00')
-    write(root, 'src/static/images/favicon.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>\n')
     write_bytes(root, 'src/static/images/apple-touch-icon.png', png_header(180, 180))
-    write_bytes(root, 'src/static/images/og-image.png', png_header(1200, 630))
+    write_bytes(root, 'src/static/images/og-image.jpg', jpeg_header(1200, 630))
     return root

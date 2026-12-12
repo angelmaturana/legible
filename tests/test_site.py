@@ -185,10 +185,76 @@ class TestTemplateContactIsOptional(TemplateCopy):
                     self.assertNotIn(forbidden, text, f'{path.relative_to(self.root)}: {forbidden}')
 
 
+class TestTemplateStaticAssetContract(TemplateCopy):
+    def test_brand_assets_use_the_declared_paths_and_formats(self):
+        static = self.root / 'src' / 'static'
+        expected = (
+            'favicon.ico',
+            'images/logo.svg',
+            'images/og-image.jpg',
+            'images/apple-touch-icon.png',
+        )
+        for relative in expected:
+            with self.subTest(asset=relative):
+                self.assertTrue((static / relative).is_file(), f'missing src/static/{relative}')
+
+        layout = (self.root / 'src' / 'layout.html').read_text(encoding='utf-8')
+        header = (self.root / 'src' / 'partials' / 'header.html').read_text(encoding='utf-8')
+        footer = (self.root / 'src' / 'partials' / 'footer.html').read_text(encoding='utf-8')
+        entity = (self.root / 'src' / 'data' / 'entity.json').read_text(encoding='utf-8')
+        self.assertIn('href="/favicon.ico"', layout)
+        self.assertIn('sizes="16x16 32x32 48x48"', layout)
+        ico = (static / 'favicon.ico').read_bytes()
+        self.assertGreaterEqual(len(ico), 6)
+        reserved, image_type, image_count = struct.unpack_from('<HHH', ico, 0)
+        self.assertEqual((reserved, image_type), (0, 1))
+        ico_sizes = set()
+        for index in range(image_count):
+            width, height = struct.unpack_from('<BB', ico, 6 + index * 16)
+            ico_sizes.add((width or 256, height or 256))
+        self.assertEqual(ico_sizes, {(16, 16), (32, 32), (48, 48)})
+        self.assertIn('href="/images/apple-touch-icon.png"', layout)
+        self.assertIn('/images/og-image.jpg', layout)
+        self.assertIn('content="image/jpeg"', layout)
+        link_tags = re.findall(r'<link\b[^>]*>', layout, flags=re.IGNORECASE)
+        favicon_links = []
+        for tag in link_tags:
+            rel = re.search(r'\brel="([^"]+)"', tag, flags=re.IGNORECASE)
+            href = re.search(r'\bhref="([^"]+)"', tag, flags=re.IGNORECASE)
+            if not rel or not href:
+                continue
+            rel_tokens = rel.group(1).lower().split()
+            is_favicon = any(token == 'icon' or token.endswith('-icon') for token in rel_tokens)
+            is_apple_touch = 'apple-touch-icon' in rel_tokens
+            if is_favicon and not is_apple_touch:
+                favicon_links.append(href.group(1))
+        self.assertEqual(favicon_links, ['/favicon.ico'], 'the template must declare exactly one favicon: favicon.ico')
+        image_files = {p.relative_to(static / 'images').as_posix() for p in (static / 'images').rglob('*') if p.is_file()}
+        self.assertEqual(image_files, {'logo.svg', 'og-image.jpg', 'apple-touch-icon.png'})
+        source_favicons = [p.name for p in static.rglob('*') if p.is_file() and 'favicon' in p.name.lower()]
+        self.assertEqual(source_favicons, ['favicon.ico'])
+        self.assertIn('/images/logo.svg', header)
+        self.assertIn('/images/logo.svg', footer)
+        self.assertIn('/images/logo.svg', entity)
+        self.assertIn('/images/og-image.jpg', entity)
+
+        ok, stdout = self.build()
+        self.assertTrue(ok, stdout)
+        for relative in expected:
+            self.assertTrue((self.root / 'dist' / relative).is_file(), f'missing dist/{relative}')
+        source_logo = (static / 'images' / 'logo.svg').read_bytes()
+        published_logo = (self.root / 'dist' / 'images' / 'logo.svg').read_bytes()
+        self.assertLessEqual(len(published_logo), len(source_logo))
+        self.assertEqual((static / 'images' / 'logo.svg').read_bytes(), source_logo, 'the build must not rewrite source SVG')
+        published_favicons = [p.relative_to(self.root / 'dist').as_posix() for p in (self.root / 'dist').rglob('*')
+                              if p.is_file() and p.name.lower().startswith('favicon.')]
+        self.assertEqual(published_favicons, ['favicon.ico'], 'only favicon.ico may be published')
+
+
 class TestTemplateOgImage(TemplateCopy):
-    def test_the_published_size_is_the_one_of_the_png(self):
-        header = (self.root / 'src' / 'static' / 'images' / 'og-image.png').read_bytes()[:24]
-        width, height = struct.unpack('>II', header[16:24])
+    def test_the_published_size_is_the_one_of_the_jpeg(self):
+        width, height, problem = build.read_jpeg_size(self.root / 'src' / 'static' / 'images' / 'og-image.jpg')
+        self.assertIsNone(problem)
         ok, stdout = self.build()
         self.assertTrue(ok, stdout)
         home = self.dist('index.html')

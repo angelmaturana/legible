@@ -1,0 +1,91 @@
+# Legible image optimiser
+
+`legible/images.py` is a small, format-aware optimiser for the project's static assets. It is invoked automatically while `build.py` copies `src/static/` into `dist/`.
+
+## Contract
+
+The optimiser is deliberately lossless and conservative:
+
+- It recursively scans `src/static/`.
+- It processes `.png`, `.jpg`, `.jpeg`, `.webp` and `.svg` only.
+- It preserves each file's name, extension, format, dimensions, pixel data, alpha channel and embedded metadata.
+- It never edits `src/`; only a smaller, validated result is written to the corresponding path in `dist/`.
+- It never resizes, converts formats, flattens transparency, removes metadata, changes JPEG quality or calls an external executable.
+- A malformed file, signature/extension mismatch, unsupported image variant or safety-limit breach is copied byte-for-byte and reported as skipped.
+- Candidates that are not smaller are discarded.
+
+`favicon.ico`, GIF, AVIF and all other non-target formats are copied unchanged. SVG is a supported target format and receives conservative XML whitespace compaction.
+
+## Dependencies
+
+There are no third-party dependencies. The implementation uses Python's standard library only. `zlib` is used for the DEFLATE stream required by PNG, and `xml.etree.ElementTree` validates SVG XML; the PNG parser, CRC validation, scanline filters, filter scoring and chunk rebuilding are implemented by Legible itself. No Pillow, NumPy, OpenCV, pyvips, ImageMagick, `jpegtran`, command-line codec or network service is used.
+
+## What the optimiser does by format
+
+### PNG
+
+PNG receives the only full image-data recompression currently available without an external codec:
+
+1. Parse the PNG signature and all chunks; validate every chunk CRC and the IDAT layout.
+2. Read IHDR and validate dimensions, colour type, bit depth, compression/filter method and interlace mode.
+3. Inflate IDAT using the expected scanline size as a safety bound.
+4. Reconstruct the original rows from PNG filters (None, Sub, Up, Average and Paeth).
+5. Support all standard PNG colour types and supported bit depths, including packed 1/2/4-bit pixels, 16-bit channels and Adam7 interlacing.
+6. Score the five PNG filters for every row and choose the least expensive residual representation.
+7. Compress both the original and selected-filter streams using level 9 and several zlib strategies; keep the smallest candidate.
+8. Rebuild only IDAT chunks and recalculate their CRCs. For compressed ancillary metadata (`iCCP`, `zTXt` and compressed `iTXt`), recompress the metadata stream with the same uncompressed bytes and replace it only when smaller; all other ancillary chunks remain byte-for-byte unchanged.
+
+The optimiser compares the complete rebuilt PNG with the source and publishes it only when smaller. No pixel values are changed; the scanline reconstruction tests verify that before/after rows are identical.
+
+### SVG
+
+SVG receives conservative, dependency-free XML compaction. Legible first validates that the document is well-formed UTF-8 SVG in the standard SVG namespace (or a legacy namespace-free `<svg>` root), and refuses documents with a DTD or entity declarations. It then removes indentation-only XML text nodes between structural elements. It deliberately preserves all attributes and their values, path geometry, numeric precision, CSS and scripts, comments (including possible licence notices), namespaces, metadata, CDATA, inherited `xml:space="preserve"`, and all text-bearing contexts such as `<text>`, `<tspan>`, `<textPath>`, `<title>`, `<desc>`, `<style>`, `<script>` and `<foreignObject>`. The compacted candidate is parsed again and is written only if it is smaller. Malformed, non-UTF-8, DTD-based or otherwise unsupported SVG is copied unchanged and reported as skipped. This is XML whitespace compaction, not a path optimiser or SVG renderer.
+
+### JPEG / JPG
+
+JPEG is already entropy-compressed. Without a JPEG encoder, safely reducing the actual coefficient bitstream requires a full Huffman decode/re-encode implementation; reducing quantisation quality would be lossy. Legible therefore does not re-encode JPEG pixels.
+
+It parses marker and scan boundaries and can remove duplicate active quantisation (`DQT`) and Huffman (`DHT`) table definitions, plus bytes after the EOI marker. All image scans, quantisation values, ICC profiles, EXIF orientation and other metadata are preserved. If there are no redundant tables or trailing bytes, the file remains byte-for-byte unchanged.
+
+### WebP
+
+WebP's VP8/VP8L payloads also require a WebP codec for actual image-data recompression. Legible does not attempt to decode or re-encode them. It validates RIFF size and chunk boundaries and trims only bytes outside the declared RIFF container. All image, animation, ICC, EXIF, XMP and unknown chunks inside the container remain untouched. A valid compact WebP will normally remain byte-for-byte unchanged.
+
+## Build integration and reporting
+
+The build sends eligible static files through the same optimiser used by the standalone command. `--no-validate` does not disable image optimisation. Source assets are read-only and output writes are atomic.
+
+The build report displays:
+
+- images scanned;
+- images optimised, unchanged and skipped;
+- total eligible image bytes before and after;
+- skipped-file path and reason.
+
+The report is descriptive. A zero-byte saving for JPEG/WebP is an honest result, not a failed build; it means no safe structural redundancy existed to remove.
+
+## Run directly
+
+To inspect a copy without touching the source assets:
+
+```bash
+python3 -B legible/images.py --source src/static --out /tmp/legible-static-optimised
+```
+
+The source and output directories must not overlap. The regular build runs the optimiser automatically:
+
+```bash
+python3 legible/build.py --all
+```
+
+## Tests
+
+```bash
+python3 -B -m unittest tests.test_images
+```
+
+Tests cover PNG CRCs, row-filter equivalence, Adam7, multiple bit depths/colour types, JPEG table de-duplication, WebP RIFF boundaries, SVG text/comment/attribute preservation and safe rejection of DTD/malformed XML, unsupported/corrupt files, recursive folder processing, source immutability and integration with `build.py`.
+
+## Known limitation
+
+This version intentionally chooses quality and format integrity over artificial savings. PNG can usually be recompressed losslessly. JPEG and WebP often cannot be made materially smaller without either (a) a proper encoder or (b) changing their compressed image data, which risks quality loss. Neither is silently introduced here. A future codec-based optimisation would require an explicit architectural decision and dependency/quality policy.

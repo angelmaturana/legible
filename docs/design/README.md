@@ -10,13 +10,13 @@ The catalogue contains **12 themes, 10 page blueprints and 20 compositions**. It
 
 ## Ownership and locations
 
-The runtime catalogue is owned by the engine and stored in [`legible/resources/design/`](../../legible/resources/design/): `themes/`, `blueprints/`, `compositions/` and `assets/`. Executable tooling remains in `legible/`; it reads these resources but does not mix them with Python modules.
+The runtime catalogue is owned by the engine and stored in [`legible/resources/design/`](../../legible/resources/design/): `themes/`, `blueprints/` and `compositions/`. Executable tooling remains in `legible/`; it reads these resources but does not mix them with Python modules.
 
 This guide and the static previews are documentation, not engine resources: previews live in `docs/design/previews/`, are not copied to `dist/`, and load the real stylesheet and theme files from the repository. The active project stylesheet is `src/css/site.css`. `src/design/overrides/README.md` describes a reserved future extension point; the current engine has no override schema, loader, fallback or precedence rule and does not read files from that directory.
 
 | Path | Owner | Status and purpose |
 |---|---|---|
-| `legible/resources/design/` | Legible engine | Shared, read-only catalogue: themes, blueprints, compositions and sample assets. |
+| `legible/resources/design/` | Legible engine | Shared, read-only catalogue: themes, blueprints and compositions. |
 | `legible/design.py` | Legible engine | CLI that reads the shared catalogue and writes selected theme/composition changes into this project's `src/`. |
 | `src/css/site.css` | Individual site | Active location for site-specific CSS and applied theme/composition rules. |
 | `src/design/overrides/` | Individual site, reserved | README-only extension point; nothing is loaded from it yet. Files placed there have no effect. |

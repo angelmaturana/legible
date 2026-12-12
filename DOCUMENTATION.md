@@ -28,7 +28,7 @@ legible/
   run_all.py         tests, build and server
   new_page.py        a page from a JSON file
   design.py          catalogue-driven themes, blueprints and compositions
-  resources/design/  shared themes, blueprints, compositions and sample assets
+  resources/design/  shared themes, blueprints and compositions
 ```
 
 `build.py` does the following, in this order. Nothing is read when a module is imported.
@@ -57,9 +57,8 @@ Environment: `SITE_URL` overrides `site_url`. Under `--all`, minifying and stric
 
 ```text
 legible/
-  *.py                         reusable engine code and CLI tools
+  *.py                         reusable engine code, image optimiser and CLI tools
   resources/design/
-    assets/                    sample logos used by the theme tool
     blueprints/                validated page-planning contracts
     compositions/              reusable section HTML/CSS pairs
     themes/                    shared visual systems
@@ -82,6 +81,55 @@ dist/                           generated output only; never engine source or ca
 **Ownership and dependency direction:** engine code in `legible/` consumes its read-only shared resources in `legible/resources/`; those shared resources never depend on a particular site. `src/` is the project-specific input, and `dist/` is generated output only. Tests and documentation remain outside the runtime engine. `src/design/overrides/` is a reserved extension point and currently contains only its explanatory `README.md`: there is no override file schema, resolver, automatic fallback or precedence rule, and neither `design.py` nor `build.py` reads it. Until an explicit override feature is implemented and tested, keep project-specific visual changes in `src/css/site.css`. Theme previews live in `docs/design/previews/` and are excluded from production builds.
 
 A page's URL is its folder: `src/pages/contact/index.html` is `/contact/`, `src/pages/index.html` is `/`, `404.html` is `/404.html`. A new page is a new folder (copy `example/`, or run `legible/new_page.py`, see "Creating pages with `new_page.py`"); a new slug is a renamed folder plus its `nav`/`legal_nav` entry and links.
+
+## Starter brand asset contract
+
+The starter's identity assets have one canonical set of files and paths. These names and formats are part of the template contract:
+
+| Source path | Format | Use |
+|---|---|---|
+| `src/static/favicon.ico` | Multi-resolution ICO (16×16, 32×32, 48×48) | The sole favicon; the shared layout declares exactly one `rel="icon"` link to `/favicon.ico`. |
+| `src/static/images/logo.svg` | SVG vector with transparent background | Header, footer and Schema.org `logo`; compacted losslessly by the built-in SVG optimiser. |
+| `src/static/images/og-image.jpg` | JPEG, 1200×630 | Open Graph, Twitter and Schema.org `image`; Open Graph declares `image/jpeg`. |
+| `src/static/images/apple-touch-icon.png` | PNG, 180×180 | The `rel="apple-touch-icon"` link. |
+
+The theme tool changes CSS tokens and theme metadata only; it never creates, swaps, converts or modifies brand images. Do not add a second favicon or restore alternate/obsolete site-logo and social-image paths. The repository-level `readme-logo.svg` is solely README artwork, outside `src/static/` and outside production output.
+
+## Lossless image optimisation
+
+`legible/images.py` is part of the build pipeline. `_prepare_output()` walks **all nested files** under `src/static/`; `.png`, `.jpg`, `.jpeg`, `.webp` and `.svg` are passed to the image optimiser. Text resources with suffixes `.txt`, `.xml`, `.json`, `.html`, `.css`, `.js` and `.webmanifest` are read as UTF-8 and written with LF line endings. Other files (including `favicon.ico`) are copied byte-for-byte. All files keep their original relative path and name; image outputs also keep their original extension, format and dimensions. The optimiser never writes to `src/`: it writes to the matching path in `dist/`, using a smaller validated candidate only when one is available and otherwise copying the original bytes.
+
+### Dependency contract
+
+The implementation uses Python 3.10+ standard-library modules only (including `argparse`, `dataclasses`, `os`, `pathlib`, `re`, `struct`, `sys`, `tempfile`, `typing`, `xml.etree.ElementTree` and `zlib`). There is no Pillow, NumPy, OpenCV, pyvips, ImageMagick, `jpegtran`, subprocess or external service. `zlib` provides the DEFLATE primitive required by PNG; all PNG parsing, CRC checking, scanline reconstruction, filter selection and chunk rebuilding are implemented in `legible/images.py`. SVG validation uses the standard-library XML parser; its conservative minifier only removes insignificant formatting whitespace between structural elements.
+
+### Per-format behaviour
+
+| Format | Lossless work performed | What is deliberately not done |
+|---|---|---|
+| PNG | Validates signature, chunk boundaries and CRCs; decompresses the image stream; supports all standard colour types/depths and Adam7; reconstructs scanlines; chooses the lowest-scoring PNG filter per row; tests several level-9 DEFLATE strategies; rebuilds IDAT and CRCs while preserving other chunks/metadata. | No resize, palette quantisation, colour conversion, metadata removal or alpha flattening. |
+| JPEG (`.jpg`, `.jpeg`) | Parses marker/scan structure; removes duplicate active DQT/DHT table definitions and bytes after EOI; preserves image scans, quantisation, metadata, ICC profile and orientation information. | No coefficient requantisation, entropy re-encoding or quality reduction. |
+| WebP | Validates RIFF/WebP chunk boundaries and trims bytes outside the declared RIFF extent; keeps image, animation and metadata chunks untouched. | No VP8/VP8L encoding or re-encoding, quality reduction, metadata stripping or dimension change. |
+| SVG | Validates a supported UTF-8 SVG/XML document and removes indentation-only whitespace between structural elements; preserves attributes, geometry, text, styles, comments, namespaces and metadata. | No path simplification, attribute rewriting, coordinate rounding, rasterisation or visual redesign. DTD/entity-based or unsupported documents are left unchanged and reported as skipped. |
+
+**Important limit:** JPEG and WebP payloads are already entropy-compressed formats. Python's standard library does not include JPEG or WebP encoders. A general, meaningful reduction of their pixel payloads without loss would require implementing the full relevant codecs; lowering JPEG/WebP quality would be lossy. Therefore the in-house optimiser performs safe structural compaction for these formats and can legitimately leave a valid file byte-for-byte unchanged. It never claims to have compressed pixel data when it has not. PNG is the format for which the standard library provides a lossless recompression path through DEFLATE.
+
+### Safety and reporting
+
+- Source assets remain byte-for-byte unchanged. Optimised output is written atomically in `dist/`.
+- The optimiser checks actual file signatures against extensions; mismatched, corrupt, truncated or over-limit files are copied unchanged and reported as skipped. It never renames or converts them.
+- PNG CRCs and decompressed scanline lengths are verified before rebuilding; if any check fails, the original is used. JPEG marker lengths, entropy scan boundaries, SOF/SOS and EOI are checked. WebP RIFF size and chunk lengths are checked.
+- A candidate that is the same size or larger is discarded. No lossy fallback is attempted.
+- The normal build report shows the number of images scanned, optimised, unchanged and skipped, plus the total image bytes before/after. Skipped files include their reason. `--no-validate` does not disable optimisation.
+- The image optimiser scans `.png`, `.jpg`, `.jpeg`, `.webp` and `.svg`. `.ico` (including the sole `favicon.ico`), GIF, AVIF and other extensions are not optimised and are copied byte-for-byte. SVG is validated as XML rather than by a binary magic signature; the other supported formats are checked against their file signatures.
+
+Run the standalone optimiser without modifying source files:
+
+```bash
+python3 -B legible/images.py --source src/static --out /tmp/legible-static-optimised
+```
+
+The regular `python3 legible/build.py --all` invokes the same implementation automatically. The output folder passed to the standalone command must not be the source folder or a parent/child of it. Tests live in `tests/test_images.py` and cover PNG filters/Adam7/pixel equality, JPEG table deduplication, WebP RIFF boundaries, nested static discovery, original preservation and build integration.
 
 ## Data model
 
@@ -288,13 +336,13 @@ A failed validation exits non-zero, so the host will not publish a broken build.
 
 ## Themes, blueprints and compositions
 
-`legible/resources/design/` contains the 12 shared themes, 10 validated page blueprints, 20 section compositions and sample logo assets. These files are owned by the engine, shared by every site and kept separate from executable Python code. A **blueprint** is a read-only page plan (audience, goal, ordered sections, primary action and inclusion conditions); a **theme** controls the visual identity; a **composition** provides reusable section HTML and CSS. Together they separate what the site must achieve, how it should look and how each section should present its content. `legible/design.py` reads and validates this catalogue and applies themes/compositions to one project's `src/`; its `theme`, `add` and `remove` commands do not edit the engine catalogue. The script is standard-library-only and does not change the build, validator or tests. The catalogue guide is [`docs/design/README.md`](docs/design/README.md). Static theme previews are served from `docs/design/previews/` with `python3 -m http.server 8000` and `http://localhost:8000/docs/design/previews/`; they load the real catalogue CSS but are documentation assets, not runtime resources or production build inputs.
+`legible/resources/design/` contains the 12 shared themes, 10 validated page blueprints and 20 section compositions. These files are owned by the engine, shared by every site and kept separate from executable Python code. A **blueprint** is a read-only page plan (audience, goal, ordered sections, primary action and inclusion conditions); a **theme** controls the visual identity; a **composition** provides reusable section HTML and CSS. Together they separate what the site must achieve, how it should look and how each section should present its content. `legible/design.py` reads and validates this catalogue and applies themes/compositions to one project's `src/`; its `theme`, `add` and `remove` commands do not edit the engine catalogue. The script is standard-library-only and does not change the build, validator or tests. The catalogue guide is [`docs/design/README.md`](docs/design/README.md). Static theme previews are served from `docs/design/previews/` with `python3 -m http.server 8000` and `http://localhost:8000/docs/design/previews/`; they load the real catalogue CSS but are documentation assets, not runtime resources or production build inputs.
 
 ### Project-specific design and the reserved overrides path
 
 | Need | Current location | Current engine behaviour |
 |---|---|---|
-| Use a shared visual identity | `legible/resources/design/themes/` via `python3 -B -I legible/design.py theme NAME` | The theme is applied to the project's `src/css/site.css`; related `theme_color`, `color-scheme` and eligible sample-logo changes are staged transactionally. |
+| Use a shared visual identity | `legible/resources/design/themes/` via `python3 -B -I legible/design.py theme NAME` | The theme is applied to the project's `src/css/site.css`; `theme_color` and `color-scheme` are updated transactionally. Brand assets under `src/static/` are never modified. |
 | Add/remove a shared section composition | `legible/resources/design/compositions/` via `design.py add/remove` | HTML is written/printed for pages under `src/pages/`; composition CSS is written into `src/css/site.css`. |
 | Make a site-specific CSS adjustment | `src/css/site.css` | Active project stylesheet; custom rules must preserve the token-only colour contract and pass the shared accessibility audit. |
 | Propose a future site-owned theme/composition override | `src/design/overrides/` | **Reserved only.** The directory currently contains `README.md`; no schema, loader, fallback or precedence is implemented. Files placed there are ignored and do not affect a build. |
@@ -304,7 +352,7 @@ Do not put per-site assets in `legible/resources/design/`, and do not put overri
 
 | Command | Writes |
 |---|---|
-| `theme NAME` | The theme's values over the same tokens in the first `:root` of `site.css` (tokens the base lacks go between `/* theme tokens */` and `/* end of theme tokens */`); its rules as section 11 (`/* ---- 11. Theme: NAME ---- */` … `/* ---- end of theme ---- */`); `theme_color` in `site.json` (= `--bg`) and the `color-scheme` meta in `layout.html`; while `logo.svg` is still legible's sample, the sample drawn for that background (`legible/resources/design/assets/`), never a business's own logo |
+| `theme NAME` | The theme's values over the same tokens in the first `:root` of `site.css` (tokens the base lacks go between `/* theme tokens */` and `/* end of theme tokens */`); its rules as section 11 (`/* ---- 11. Theme: NAME ---- */` … `/* ---- end of theme ---- */`); `theme_color` in `site.json` (= `--bg`) and the `color-scheme` meta in `layout.html`. It never changes files under `src/static/`. |
 | `add NAME [--page PAGE] [--before ID \| --after ID]` | The composition's CSS as a section 12 block (`/* ---- 12. Composition: NAME ---- */` … `/* ---- end of composition: NAME ---- */`), once; with `--page`, its marked `<section>` is inserted before/after a complete existing section or before `</main>`; without it, the HTML is printed |
 | `remove NAME` | Takes that CSS block out and names the pages whose HTML still uses its classes |
 | `list` | Writes nothing: themes, page blueprints and compositions with their summaries |
@@ -366,8 +414,9 @@ This audit guarantees only the known colour relationships represented in the des
 
 ## Brand and design notes
 
-- **Logo:** an SVG with its text converted to paths, so it renders without the font installed. `--logo-ratio` in `:root` is the logo's own width/height (its `viewBox`); `.brand-logo` and `.footer-logo img` read it, so a new logo of a different proportion only needs that one token changed.
-- **`og-image.png`** is 1200×630 (the 1.91:1 ratio social networks crop to); **`apple-touch-icon.png`** is 180×180; **`favicon.ico`** carries 16, 32 and 48 px. `read_png_size` in `build.py` reads a PNG's own header with the standard library; if a PNG is missing or unreadable, the build warns and leaves `{{og_image_width}}`/`{{og_image_height}}` empty instead of guessing a size. Where no image editor or renderer is available, generate the PNGs and the ICO from the SVGs with any script that writes valid headers; the suite does not care how they were made, only what they measure.
+- **Logo:** the starter site has one `src/static/images/logo.svg`, used in the header, footer and Schema.org `logo`. It retains its vector paths, viewBox, transparent background and intrinsic ratio. The optimiser removes only insignificant XML formatting whitespace; it does not rewrite path coordinates, attributes, CSS, comments or textual content. `--logo-ratio` in `:root` is the displayed logo's width/height and `.brand-logo` / `.footer-logo img` read it. Applying a theme never modifies this file or any other brand asset.
+- **Social image:** `src/static/images/og-image.jpg` is JPEG at 1200×630 (the 1.91:1 ratio social networks crop to); the build reads its dimensions from JPEG SOF markers without decoding it. **`apple-touch-icon.png`** is 180×180; **`favicon.ico`** is at the static root and carries 16, 32 and 48 px. Open Graph declares `image/jpeg`. If the JPEG is missing or unreadable, the build warns and leaves `{{og_image_width}}`/`{{og_image_height}}` empty instead of guessing.
+- **Static image optimisation:** see [Lossless image optimisation](#lossless-image-optimisation) and [`docs/IMAGE_OPTIMIZER.md`](docs/IMAGE_OPTIMIZER.md).
 - **Light themes:** nine ship in the catalogue (`orchard`, `desk`, `sticker`, `atelier`, `coast`, `swiss`, `mediterranean`, `estate`, `play`); `terminal`, `cobalt` and `noir` are dark. A new palette is expressed by overriding tokens in `:root` (no selector elsewhere sets a colour). `legible/accessibility.py` owns the shared contrast policy and audits every semantic role, including text, states, surfaces, functional controls and translucent overlays. The catalogue tests run that same engine for every theme/composition combination; do not maintain a separate contrast checklist in tests or documentation.
 
 ## Recipes

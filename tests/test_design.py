@@ -29,8 +29,7 @@ THEMES = design.names('themes')
 COMPOSITIONS = design.names('compositions')
 BLUEPRINTS = design.blueprint_names()
 HOME = Path('src') / 'pages' / 'index.html'
-SITE_FILES = ('src/css/site.css', 'src/data/site.json', 'src/layout.html', 'src/pages/index.html',
-              'src/static/images/logo.svg')
+SITE_FILES = ('src/css/site.css', 'src/data/site.json', 'src/layout.html', 'src/pages/index.html')
 
 
 def classes(text):
@@ -72,7 +71,7 @@ class TestCatalogue(unittest.TestCase):
         self.assertTrue((design.CATALOGUE / 'themes').is_dir())
         self.assertTrue((design.CATALOGUE / 'blueprints').is_dir())
         self.assertTrue((design.CATALOGUE / 'compositions').is_dir())
-        self.assertTrue((design.CATALOGUE / 'assets').is_dir())
+        self.assertFalse((design.CATALOGUE / 'assets').exists(), 'unused sample-logo assets must stay removed')
         self.assertFalse((REPO / 'design').exists(), 'the former root-level catalogue must stay removed')
         self.assertFalse((design.CATALOGUE / 'previews').exists(), 'manual previews do not belong to runtime resources')
         self.assertTrue((design.PREVIEWS / 'index.html').is_file())
@@ -339,24 +338,24 @@ class TestThemeTool(test_site.TemplateCopy):
         self.assertIn('<meta name="color-scheme" content="light">',
                       (self.root / 'src/layout.html').read_text(encoding='utf-8'))
 
-    def test_the_sample_logo_follows_the_background(self):
-        logo = self.root / 'src/static/images/logo.svg'
-        assets = design.CATALOGUE / 'assets'
-        self.assertEqual(logo.read_bytes(), (assets / 'logo-on-dark.svg').read_bytes(),
-                         'legible/resources/design/assets/logo-on-dark.svg must be a copy of the sample logo of the base')
-        design.apply_theme(self.root, 'orchard')
-        self.assertEqual(logo.read_bytes(), (assets / 'logo-on-light.svg').read_bytes())
-        self.assertNotIn(b'#ffffff', logo.read_bytes().lower(), 'white letters vanish on a light background')
-        design.apply_theme(self.root, design.DEFAULT_THEME)
-        self.assertEqual(logo.read_bytes(), (assets / 'logo-on-dark.svg').read_bytes())
+    def test_brand_assets_are_never_modified_by_theme_changes(self):
+        image_dir = self.root / 'src/static/images'
+        image_dir.mkdir(parents=True, exist_ok=True)
+        assets = {
+            self.root / 'src/static/favicon.ico': b'ICO fixture',
+            image_dir / 'logo.svg': b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="M0 0"/></svg>',
+            image_dir / 'og-image.jpg': b'JPEG fixture',
+            image_dir / 'apple-touch-icon.png': b'PNG fixture',
+        }
+        for path, content in assets.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
 
-    def test_a_business_logo_is_never_touched(self):
-        logo = self.root / 'src/static/images/logo.svg'
-        own = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>'
-        logo.write_bytes(own)
         for slug in THEMES:
-            design.apply_theme(self.root, slug)
-            self.assertEqual(logo.read_bytes(), own)
+            with self.subTest(theme=slug):
+                design.apply_theme(self.root, slug)
+                for path, content in assets.items():
+                    self.assertEqual(path.read_bytes(), content, f'theme {slug} changed {path.name}')
 
     def test_the_theme_block_stays_before_the_compositions(self):
         design.add_composition(self.root, 'facts', HOME)

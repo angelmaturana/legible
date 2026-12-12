@@ -47,7 +47,7 @@ DESCRIPTION_TAG = f'<meta name="description" content="{HOME_DESC}">\n'
 CANONICAL = f'<link rel="canonical" href="{URL}/">\n'
 OG_URL = f'<meta property="og:url" content="{URL}/">\n'
 OG_TITLE = f'<meta property="og:title" content="{HOME_TITLE}">'
-OG_IMAGE = f'<meta property="og:image" content="{URL}/images/og-image.png">'
+OG_IMAGE = f'<meta property="og:image" content="{URL}/images/og-image.jpg">'
 OG_ALT = '<meta property="og:image:alt" content="Fixture Site">\n'
 OG_WIDTH = '<meta property="og:image:width" content="1200">'
 OG_SITE_NAME = '<meta property="og:site_name" content="Fixture Site">\n'
@@ -95,11 +95,11 @@ RULES = [
      'og:title differs from <title>', ()),
     ('R20', 'index.html', 'content="en_US"', 'content="english"', 'W', 'unusual og:locale format: english', ()),
     ('R21', 'index.html', 'content="summary_large_image"', 'content="huge"', 'W', 'unrecognised twitter:card: huge', ()),
-    ('R22', 'index.html', OG_IMAGE, '<meta property="og:image" content="http://fixture.test/images/og-image.png">', 'E',
-     'og:image without HTTPS: http://fixture.test/images/og-image.png', ()),
+    ('R22', 'index.html', OG_IMAGE, '<meta property="og:image" content="http://fixture.test/images/og-image.jpg">', 'E',
+     'og:image without HTTPS: http://fixture.test/images/og-image.jpg', ()),
     ('R23', 'index.html', OG_ALT, '', 'W', 'og:image without og:image:alt', ()),
     ('R24', 'index.html', OG_WIDTH, '<meta property="og:image:width" content="wide">', 'W',
-     'og:image:width and og:image:height are not numbers: the engine could not read the size of og-image.png '
+     'og:image:width and og:image:height are not numbers: the engine could not read the size of og-image.jpg '
      '(see the build warning)', ()),
     ('R25', 'index.html', OG_WIDTH, '<meta property="og:image:width" content="1000">', 'W',
      'og:image is 1000x630: use at least 1200 px wide and a 1.91:1 ratio (1200x630)', ()),
@@ -115,12 +115,12 @@ RULES = [
 
     # --- images (R32-R35)
     ('R32', 'index.html', MAIN_END, '<img alt="x" width="1" height="1">' + MAIN_END, 'W', '<img> without src or srcset', ()),
-    ('R33', 'index.html', MAIN_END, '<img src="/images/og-image.png" width="1" height="1">' + MAIN_END, 'E',
-     '<img> without alt: /images/og-image.png', ()),
-    ('R34', 'index.html', MAIN_END, f'<img src="/images/og-image.png" alt="{LONG_ALT}" width="1" height="1">' + MAIN_END, 'W',
-     f'alt of {len(LONG_ALT)} characters (> 125): /images/og-image.png', ()),
-    ('R35', 'index.html', MAIN_END, '<img src="/images/og-image.png" alt="x">' + MAIN_END, 'W',
-     '<img> without width/height (CLS risk): /images/og-image.png', ()),
+    ('R33', 'index.html', MAIN_END, '<img src="/images/og-image.jpg" width="1" height="1">' + MAIN_END, 'E',
+     '<img> without alt: /images/og-image.jpg', ()),
+    ('R34', 'index.html', MAIN_END, f'<img src="/images/og-image.jpg" alt="{LONG_ALT}" width="1" height="1">' + MAIN_END, 'W',
+     f'alt of {len(LONG_ALT)} characters (> 125): /images/og-image.jpg', ()),
+    ('R35', 'index.html', MAIN_END, '<img src="/images/og-image.jpg" alt="x">' + MAIN_END, 'W',
+     '<img> without width/height (CLS risk): /images/og-image.jpg', ()),
 
     # --- page body (R36-R41)
     ('R36', 'index.html', MAIN_END, '<p><a href="https://other.test/" target="_blank">Out</a></p>' + MAIN_END, 'W',
@@ -332,7 +332,7 @@ SITE_RULES = [
      [('E', 'about/index.html', "could not read/parse: 'utf-8' codec can't decode byte 0xff in position 0: invalid start byte"),
       ('E', 'sitemap.xml', f'the sitemap includes a noindex or non-existent page: {URL}/about/')]),
     ('R88', [('index.html', LD_OPEN, LD_OPEN.replace('json"', 'json'))],
-     [('E', 'index.html', 'broken markup at line 32: the tag <script> never closes (an attribute quote or the ">" '
+     [('E', 'index.html', 'broken markup at line 31: the tag <script> never closes (an attribute quote or the ">" '
                           'is missing): <script type="application/ld+json> { "@context": "https:'),
       ('E', 'index.html', 'expected 1 <h1>, found 0'),
       ('E', 'index.html', 'indexable page without JSON-LD'),

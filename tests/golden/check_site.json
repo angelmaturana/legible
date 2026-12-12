@@ -271,7 +271,7 @@
   "errors": [
    [
     "index.html",
-    "og:image without HTTPS: http://fixture.test/images/og-image.png"
+    "og:image without HTTPS: http://fixture.test/images/og-image.jpg"
    ]
   ],
   "warnings": []
@@ -290,7 +290,7 @@
   "warnings": [
    [
     "index.html",
-    "og:image:width and og:image:height are not numbers: the engine could not read the size of og-image.png (see the build warning)"
+    "og:image:width and og:image:height are not numbers: the engine could not read the size of og-image.jpg (see the build warning)"
    ]
   ]
  },
@@ -374,7 +374,7 @@
   "errors": [
    [
     "index.html",
-    "<img> without alt: /images/og-image.png"
+    "<img> without alt: /images/og-image.jpg"
    ]
   ],
   "warnings": []
@@ -384,7 +384,7 @@
   "warnings": [
    [
     "index.html",
-    "alt of 126 characters (> 125): /images/og-image.png"
+    "alt of 126 characters (> 125): /images/og-image.jpg"
    ]
   ]
  },
@@ -393,7 +393,7 @@
   "warnings": [
    [
     "index.html",
-    "<img> without width/height (CLS risk): /images/og-image.png"
+    "<img> without width/height (CLS risk): /images/og-image.jpg"
    ]
   ]
  },
@@ -874,7 +874,7 @@
   "errors": [
    [
     "index.html",
-    "broken markup at line 32: the tag <script> never closes (an attribute quote or the \">\" is missing): <script type=\"application/ld+json> { \"@context\": \"https:"
+    "broken markup at line 31: the tag <script> never closes (an attribute quote or the \">\" is missing): <script type=\"application/ld+json> { \"@context\": \"https:"
    ],
    [
     "index.html",

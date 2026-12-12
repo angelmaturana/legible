@@ -12,9 +12,9 @@ Standard library only. Run it from the project root:
 
 What it does, and only that:
   - theme: writes the theme's token values into the :root of src/css/site.css, puts its rules in section 11
-    of the stylesheet, and sets theme_color in site.json and the color-scheme meta in layout.html. While the
-    logo is still legible's sample, it switches to the sample drawn for a light or a dark background (a
-    business's own logo is never touched). Applying `terminal` again gives back the base byte for byte.
+    of the stylesheet, and sets theme_color in site.json and the color-scheme meta in layout.html. Brand assets
+    under src/static/ are never modified when a theme changes. Applying `terminal` again gives back the base
+    stylesheet byte for byte.
   - add: puts the composition's CSS in section 12 of the stylesheet (once) and, with --page, inserts its HTML
     before </main> or before/after the section containing --before/--after ID; without --page it prints the HTML.
   - remove: takes the composition's CSS out of the stylesheet. The HTML is yours to remove.
@@ -55,7 +55,6 @@ THEME_OPEN = '/* ---- 11. Theme: '
 THEME_CLOSE = '/* ---- end of theme ---- */'
 COMP_OPEN = '/* ---- 12. Composition: {} ---- */'
 COMP_CLOSE = '/* ---- end of composition: {} ---- */'
-SAMPLE_LOGOS = {'dark': 'logo-on-dark.svg', 'light': 'logo-on-light.svg'}   # in legible/resources/design/assets/
 HEADER_RE = re.compile(r'^\s*(?:/\*|<!--)(.*?)(?:\*/|-->)', re.S)
 
 
@@ -303,30 +302,9 @@ def apply_theme(root, slug, catalogue=CATALOGUE):
         if new_text != texts[key]:
             changes.append((paths[key], new_text))
 
-    logo_path = root / 'src' / 'static' / 'images' / 'logo.svg'
-    if logo_path.is_file():
-        samples = {name: (catalogue / 'assets' / name).read_bytes() for name in SAMPLE_LOGOS.values()}
-        current = logo_path.read_bytes()
-        want = SAMPLE_LOGOS[values['color-scheme']]
-        if current in samples.values() and current != samples[want]:
-            changes.append((logo_path, samples[want]))
-
+    # Site identity assets are owned by src/static/ and are never coupled to theme changes.
     _write_transaction(changes)
     return [path for path, _ in changes]
-
-
-def sample_logo(root, scheme, catalogue=CATALOGUE):
-    """Return the sample-logo path if it would change; retained for callers that inspect the sample logo."""
-    path = root / 'src' / 'static' / 'images' / 'logo.svg'
-    want = SAMPLE_LOGOS.get(scheme)
-    if want is None or not path.is_file():
-        return []
-    samples = {name: (catalogue / 'assets' / name).read_bytes() for name in SAMPLE_LOGOS.values()}
-    current = path.read_bytes()
-    if current not in samples.values() or current == samples[want]:
-        return []
-    _write_transaction([(path, samples[want])])
-    return [path]
 
 
 def read_composition(slug, catalogue=CATALOGUE):
@@ -870,7 +848,7 @@ def run(args):
         changed = apply_theme(root, args.name)
         for path in changed:
             print(f'  wrote {path.relative_to(root).as_posix()}')
-        print(f'✓ Theme {args.name} applied. Check the business logo and og-image.png against the new background, '
+        print(f'✓ Theme {args.name} applied. Check the brand assets against the new background, '
               'then run: python3 legible/build.py --all')
         return 0
     if args.command == 'add':

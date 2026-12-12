@@ -8,7 +8,7 @@
 [![Runtime dependencies: none](https://img.shields.io/badge/runtime%20dependencies-none-2ea44f)](#requirements)
 [![Client-side JavaScript: none](https://img.shields.io/badge/client--side%20JavaScript-none-ff6b6b)](#requirements)
 [![Schema.org](https://img.shields.io/badge/structured%20data-Schema.org-1a73e8)](https://schema.org/)
-[![Version 1.0.2](https://img.shields.io/badge/version-1.0.2-blue)](CHANGELOG.md)
+[![Version 1.1.0](https://img.shields.io/badge/version-1.1.0-blue)](CHANGELOG.md)
 [![MIT License](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
 </div>
@@ -75,7 +75,7 @@ python3 -B -I legible/design.py add price-list --page src/pages/index.html --aft
 
 The repository has explicit ownership boundaries:
 
-- `legible/resources/design/` is the engine-owned, shared catalogue (themes, blueprints, compositions and sample logos). Site adaptation must not edit these shared files to customise one project.
+- `legible/resources/design/` is the engine-owned, shared catalogue (themes, blueprints and compositions). Site adaptation must not edit these shared files to customise one project.
 - `docs/design/` contains the catalogue guide and static previews. They are documentation only: they are not runtime inputs and are not copied into `dist/`.
 - `src/css/site.css` is the active place for a site's own CSS adjustments; the `design.py theme` command applies an official theme there.
 - `src/design/overrides/README.md` documents a **reserved future extension point**. The current engine has no override schema, resolver or precedence rule and does not read files from that directory. Adding a file there has no effect; do not use it as if automatic overrides were implemented.
@@ -144,6 +144,25 @@ The same audit protects three points in the workflow:
 The audit follows 32 fixed, semantic token relationships plus theme-specific `.dark-band` checks and the documented body-glow check; it does not compare every colour with every surface. Its `errors` block theme application/build/validation, while `review_notes` are separate visual-inspection findings. Those notes remain non-blocking even with `--strict`; strict mode escalates validator warnings, not unresolved visual effects. `check_site.py --prelaunch` is a separate sweep for sample data and does not run the CSS contrast audit.
 
 It does **not** certify full WCAG 2.2 conformance. A clean Lighthouse or PageSpeed Insights report is useful but does not prove that every WCAG criterion passes; colour-only meaning, images, charts, rendered focus visibility, keyboard behaviour, semantics and assistive-technology support require additional review. See [`DOCUMENTATION.md`](DOCUMENTATION.md#colour-accessibility-enforcement) for the calculation model, coverage and limitations, and [`docs/design/README.md`](docs/design/README.md#palette-accessibility-contract) for theme-authoring rules. Relevant WCAG criteria: [1.4.3 Contrast Minimum](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html), [1.4.11 Non-text Contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) and [1.4.1 Use of Color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html).
+
+## Static brand assets
+
+The starter has one favicon and one canonical path for each brand image. Keep this contract when adapting a site:
+
+| File | Purpose |
+|---|---|
+| `src/static/favicon.ico` | The only favicon. It contains 16×16, 32×32 and 48×48 variants and is the only `rel="icon"` link. |
+| `src/static/images/logo.svg` | SVG vector logo used by the header, footer and Schema.org `logo`; losslessly compacted during build. |
+| `src/static/images/og-image.jpg` | 1200×630 social preview used by Open Graph, Twitter and Schema.org `image`. |
+| `src/static/images/apple-touch-icon.png` | 180×180 Apple home-screen icon. |
+
+Do not add alternate favicon formats or restore old logo/social-image paths. Theme changes never rewrite brand assets. The root `readme-logo.svg` is only artwork for this repository's README; it is not a site asset and is never copied into `dist/`.
+
+## Lossless image optimisation
+
+Every build scans `src/static/` recursively and optimises `.png`, `.jpg`, `.jpeg`, `.webp` and `.svg` assets into the same relative paths in `dist/`. The source files are never modified; dimensions, extension, format, pixel data, transparency and embedded metadata are preserved. The optimiser is our own `legible/images.py` implementation and uses only Python's standard library (including `zlib` for PNG DEFLATE): no Pillow, NumPy, external executable or third-party dependency.
+
+PNG receives lossless scanline-filter selection, DEFLATE parameter search and recompression of embedded ICC/text metadata streams without changing their uncompressed contents. SVG receives conservative XML whitespace compaction: formatting-only whitespace between structural elements is removed while path data, attributes, text-bearing elements, inherited `xml:space="preserve"`, CSS, comments, namespaces and metadata are preserved. JPEG receives safe structural compaction (duplicate quantisation/Huffman tables and trailing bytes); WebP receives RIFF-container validation and trailing-byte cleanup. JPEG and WebP image bitstreams are not re-encoded: a material reduction of those already-compressed payloads without quality loss requires a full format encoder, which the standard library does not provide. Files are replaced in `dist/` only when the validated result is smaller; malformed or unsupported files are copied unchanged and reported. The ICO favicon and other formats are copied unchanged. See [`docs/IMAGE_OPTIMIZER.md`](docs/IMAGE_OPTIMIZER.md) for the exact guarantees and limits.
 
 ## Deployment
 

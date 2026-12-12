@@ -15,7 +15,7 @@ REPORT_ARGS = dict(generated=7, total_bytes=12345, out='dist', minify=True, git_
                    build_time='2026-01-01 12:00:00', git_commit_message='feat: add local SEO metadata',
                    total_html_before=10000, total_html_after=8000,
                    css_size_before=4000, css_size_after=3000)
-WARNINGS = [('index.html', 'title is short'), ('src/static/images/og-image.png', 'the image is not 1200x630')]
+WARNINGS = [('index.html', 'title is short'), ('src/static/images/og-image.jpg', 'the image is not 1200x630')]
 ERRORS = [('index.html', 'broken link /nowhere/'), ('', 'no sitemap')]
 LONG_OUT = '/very/long/folder/' + 'x' * 60 + '/dist'
 LONG_COMMIT_MESSAGE = 'feat: ' + 'improve the build report with a detailed commit subject ' * 2

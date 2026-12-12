@@ -19,12 +19,13 @@ from common import (__version__, BuildError, fail, get_git_commit_message, get_g
                     report_lines, resolve_site_url, write_text)
 import check_site
 import accessibility
+import images as image_optimizer
 from minify import minify_css, minify_html
 
 
 # --------------------------------------------------------------------------- 1. configuration: languages, interface texts and the Site object
 
-TEXT_STATIC_SUFFIXES = {'.txt', '.svg', '.xml', '.json', '.html', '.css', '.js', '.webmanifest'}
+TEXT_STATIC_SUFFIXES = {'.txt', '.xml', '.json', '.html', '.css', '.js', '.webmanifest'}
 
 # language -> (html lang, og:locale, inLanguage); add a row here and an entry in UI below to support another language.
 LANGUAGES = {'en': ('en', 'en_US', 'en-US'), 'es': ('es', 'es_ES', 'es-ES')}
@@ -233,7 +234,7 @@ def _site_values(site):
     city = str(config.get('city', '')).strip()
     region = str(config.get('region', '')).strip()
     location = ', '.join(part for part in (city, region) if part)  # only the parts that exist
-    og_width, og_height, og_problem = read_png_size(site.root / 'src' / 'static' / 'images' / 'og-image.png')
+    og_width, og_height, og_problem = read_jpeg_size(site.root / 'src' / 'static' / 'images' / 'og-image.jpg')
     derived = {
         '{{site_name}}': site_name,
         '{{site_url}}': site.site_url,
@@ -449,19 +450,51 @@ def render_contact_markers(email, phone_digits, whatsapp_link, ui):
     return {'{{contact_methods}}': methods, '{{footer_contact}}': footer, '{{whatsapp_float}}': float_button}
 
 
-def read_png_size(path):
-    """`(width, height, problem)` from the header of a PNG file (stdlib `struct`, nothing else is read). When the
-    file is missing or is not a PNG, the size is `None` and `problem` says what to do."""
+def read_jpeg_size(path):
+    """Read JPEG dimensions from a Start Of Frame marker using only marker parsing.
+
+    The function does not decode pixels. It skips length-delimited markers and stops at the first valid SOF;
+    malformed, truncated or non-JPEG files return a useful warning instead of guessed dimensions.
+    """
     try:
-        with open(path, 'rb') as handle:
-            head = handle.read(24)
+        data = Path(path).read_bytes()
     except OSError:
-        return None, None, 'the image does not exist: add a PNG of 1200×630 px'
-    if len(head) < 24 or head[:8] != b'\x89PNG\r\n\x1a\n' or head[12:16] != b'IHDR':
-        return None, None, ('the image is not a PNG (og:image:type is image/png), so its size cannot be published: '
-                            'save it as a PNG of 1200×630 px')
-    width, height = struct.unpack('>II', head[16:24])
-    return width, height, None
+        return None, None, 'the image does not exist: add a JPEG of 1200×630 px'
+    if not data.startswith(b'\xff\xd8'):
+        return None, None, ('the image is not a JPEG (og:image:type is image/jpeg), so its size cannot be published: '
+                            'save it as a JPEG of 1200×630 px')
+    pos = 2
+    sof_markers = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
+    try:
+        while pos < len(data):
+            if data[pos] != 0xFF:
+                raise ValueError('invalid marker stream')
+            while pos < len(data) and data[pos] == 0xFF:
+                pos += 1
+            if pos >= len(data):
+                break
+            marker = data[pos]
+            pos += 1
+            if marker == 0xD9 or marker == 0xDA:
+                break
+            if marker == 0x01 or 0xD0 <= marker <= 0xD7:
+                continue
+            if pos + 2 > len(data):
+                break
+            length = struct.unpack_from('>H', data, pos)[0]
+            if length < 2 or pos + length > len(data):
+                break
+            if marker in sof_markers:
+                if length < 8:
+                    break
+                height, width = struct.unpack_from('>HH', data, pos + 3)
+                if width and height:
+                    return width, height, None
+                break
+            pos += length
+    except (IndexError, struct.error, ValueError):
+        pass
+    return None, None, 'the JPEG dimensions could not be read: use a valid JPEG of 1200×630 px'
 
 
 # --------------------------------------------------------------------------- 5. page composition and writing
@@ -811,13 +844,32 @@ def _size_rows(box, name, before, after):
     box.row(f'{name} Saved', f'{saved:,} bytes ({pct})')
 
 
-def _report_sizes(box, html_before, html_after, css_before, css_after):
+def _report_sizes(box, html_before, html_after, css_before, css_after, image_before=0, image_after=0):
     box.hr()
     box.centered('SIZE BREAKDOWN')
     box.hr()
     _size_rows(box, 'HTML', html_before, html_after)
     _size_rows(box, 'CSS', css_before, css_after)
-    _size_rows(box, 'TOTAL', html_before + css_before, html_after + css_after)
+    if image_before or image_after:
+        _size_rows(box, 'IMAGES', image_before, image_after)
+    _size_rows(box, 'TOTAL', html_before + css_before + image_before,
+               html_after + css_after + image_after)
+
+
+def _report_images(box, report):
+    if report is None or not report.files:
+        return
+    box.hr()
+    box.centered('IMAGE OPTIMIZATION (LOSSLESS)')
+    box.hr()
+    box.row('Images Scanned', str(report.files))
+    box.row('Optimized', str(report.optimized))
+    box.row('Unchanged', str(report.unchanged))
+    box.row('Skipped', str(report.skipped))
+    if report.skipped:
+        for item in report.results:
+            if item.status == 'skipped':
+                box.wrapped_row('Skip detail', f'{item.path}: {item.detail}')
 
 
 def _report_findings(box, success, errors, warnings, strict):
@@ -834,7 +886,7 @@ def _report_findings(box, success, errors, warnings, strict):
 def print_report(banner, success, errors, warnings, generated, total_bytes, out, minify,
                  git_branch, git_commit, build_time,
                  total_html_before, total_html_after, css_size_before, css_size_after, strict=False,
-                 git_commit_message='unknown'):
+                 git_commit_message='unknown', image_report=None):
     box = _Box()
     print('╔' + '═' * box.W + '╗')
     box.empty()
@@ -856,7 +908,9 @@ def print_report(banner, success, errors, warnings, generated, total_bytes, out,
     box.row('Output Dir', str(out))
     box.row('Minify', str(minify))
     if success:
-        _report_sizes(box, total_html_before, total_html_after, css_size_before, css_size_after)
+        _report_images(box, image_report)
+        _report_sizes(box, total_html_before, total_html_after, css_size_before, css_size_after,
+                      image_report.before if image_report else 0, image_report.after if image_report else 0)
     box.hr()
     _report_findings(box, success, errors, warnings, strict)
     box.empty()
@@ -888,8 +942,11 @@ def _read_required(root, rel_path):
 
 
 def _prepare_output(root, out, minify):
-    """Empty the output folder, copy src/static/ and write the (optionally minified) CSS.
-    Returns the size of the CSS before and after minifying."""
+    """Empty the output folder, copy src/static/ (optimising PNG/JPEG/WebP/SVG) and write CSS.
+
+    Source assets are read-only: only files in the destination tree are optimised. Returns CSS sizes and the
+    image optimisation report.
+    """
     check_out_dir(out, root)
     if out.exists():
         for p in out.iterdir():
@@ -899,12 +956,16 @@ def _prepare_output(root, out, minify):
                 p.unlink()
     out.mkdir(parents=True, exist_ok=True)
     static_src = root / 'src' / 'static'
+    image_report = image_optimizer.ImageReport()
     for p in static_src.rglob('*'):
         if p.is_file():
-            target = out / p.relative_to(static_src)
+            relative = p.relative_to(static_src)
+            target = out / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             if p.suffix.lower() in TEXT_STATIC_SUFFIXES:
                 write_text(target, read_text(p))  # text files leave with LF even if the source has CRLF
+            elif p.suffix.lower() in image_optimizer.IMAGE_SUFFIXES:
+                image_optimizer.optimize_static_file(p, target, image_report, relative.as_posix())
             else:
                 target.write_bytes(p.read_bytes())
     css_dst = out / 'css' / 'site.css'
@@ -915,7 +976,7 @@ def _prepare_output(root, out, minify):
         css_text = minify_css(css_text)
     css_size_after = len(css_text.encode('utf-8'))
     write_text(css_dst, css_text)
-    return css_size_before, css_size_after
+    return css_size_before, css_size_after, image_report
 
 
 # --------------------------------------------------------------------------- 8. build() and the command line
@@ -947,7 +1008,7 @@ def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site
         print(accessibility.format_failures(accessibility_report, source='src/css/site.css'), file=sys.stderr)
         return False
 
-    css_size_before, css_size_after = _prepare_output(root, out, minify)
+    css_size_before, css_size_after, image_report = _prepare_output(root, out, minify)
 
     layout = _read_required(root, 'src/layout.html')
     header = _read_required(root, 'src/partials/header.html')
@@ -956,7 +1017,7 @@ def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site
     warnings = []
     values = _site_values(site)
     if values.og_problem:
-        warnings.append(('src/static/images/og-image.png', values.og_problem))
+        warnings.append(('src/static/images/og-image.jpg', values.og_problem))
     replacements, html_replacements = _marker_tables(site, values.derived)
     layout, header, footer, entity_nodes = _shared_parts(
         layout, header, footer, site.entity, replacements, html_replacements)
@@ -986,6 +1047,7 @@ def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site
         css_size_before=css_size_before,
         css_size_after=css_size_after,
         strict=strict,
+        image_report=image_report,
     )
 
     return success
