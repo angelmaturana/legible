@@ -67,9 +67,10 @@ La estructura de carpetas está en [`DOCUMENTATION.md` › Structure](DOCUMENTAT
 
 | Zona | Se edita | Notas |
 |---|---|---|
-| `src/` (`data/`, `pages/`, `partials/`, `layout.html`, `css/`, `static/`) | Sí (modos A y B) | Lo que adapta la IA |
-| `legible/` (`common.py`, `build.py`, `check_site.py`, `minify.py`, `new_page.py`, `dev.py`, `run_all.py`, `build.sh`) | Solo modo C | Motor fijo |
-| `tests/` (`fixtures.py`, `report_cases.py`, `test_engine.py`, `test_build_directed.py`, `test_site.py`, `test_validator*.py`, `golden/`, `new_page_kit.py`, `test_new_page*.py`) | Solo modo C | `test_site.py` es el único que lee la plantilla de `src/` |
+| `src/` (`data/`, `pages/`, `partials/`, `layout.html`, `css/`, `static/`) | Sí (modos A y B) | Entrada exclusiva del sitio. El CSS propio vive en `src/css/site.css`; `src/design/overrides/README.md` es una extensión reservada, sin cargador ni precedencia activa |
+| `legible/` y `legible/resources/design/` | Solo modo C | Motor y catálogo compartido de 12 temas, 10 blueprints y 20 composiciones. `resources/design/` es de solo lectura para la adaptación de un sitio |
+| `docs/design/` | Sí, solo al documentar | Guía y previews estáticas; no son recursos de ejecución ni se copian al build |
+| `tests/` (`fixtures.py`, `report_cases.py`, `test_engine.py`, `test_build_directed.py`, `test_accessibility.py`, `test_site.py`, `test_validator*.py`, `test_design.py`, `golden/`, `new_page_kit.py`, `test_new_page*.py`) | Solo modo C | `test_accessibility.py` protege el cálculo y la política central; `test_site.py` comprueba la integración en build y CSS generado; `test_design.py` la reutiliza sobre los 12 temas y 20 composiciones |
 
 El flujo de `build()` (carga y validación de `site.json` → marcadores → composición → escritura → minificado → validación → informe, código de salida 0/1) está en [`DOCUMENTATION.md` › Architecture and flow](DOCUMENTATION.md).
 
@@ -81,7 +82,7 @@ El flujo de `build()` (carga y validación de `site.json` → marcadores → com
 | Front matter | `title`, `description` (obligatorios), `updated`, `robots`, `canonical` (`auto`/`none`), `active`. Una línea `clave: valor`; **sin valores multilínea ni YAML** |
 | Nodo principal | En `entity.json`, `@id` terminado en `/#business`, `@type` libre (texto o lista) |
 | Rutas | `pages/x/index.html` → `/x/`; `index.html` → `/`; `404.html` → `/404.html` |
-| CLI y entorno | Flags de `build.py`, `check_site.py`, `new_page.py`, `dev.py`, `run_all.py`; variables `SITE_URL`, `CSS_MINIFY`, `CHECK_STRICT`; códigos de salida 0 (ok) y 1 (error, validación fallida o warning con `--strict`) |
+| CLI y entorno | Contratos de `build.py`, `check_site.py`, `new_page.py`, `design.py`, `dev.py` y `run_all.py`; variables `SITE_URL`, `CSS_MINIFY`, `CHECK_STRICT`; códigos de salida 0 (ok) y 1 (error, validación fallida o warning con `--strict`) |
 | Formato de errores | `✗ <LABEL>: <mensaje>` con **fichero y arreglo nombrados** |
 | Idiomas | `en` y `es` (`LANGUAGES` + tabla `UI` con las mismas claves) |
 
@@ -91,7 +92,7 @@ El flujo de `build()` (carga y validación de `site.json` → marcadores → com
 |---|---|
 | Ningún color fuera de `:root` (incluye `rgb()`, `hsl()`, `color-mix()`, `oklch()`…) | `test_no_colour_is_written_outside_root` |
 | Sin movimiento (`transition*`, `animation*`, `@keyframes`, `scroll-behavior`, `will-change`) | `test_there_is_no_motion` |
-| Seis pares de contraste WCAG (valores `#RRGGBB`) | `test_text_and_borders_have_enough_contrast` |
+| Relaciones semánticas WCAG y cálculo centralizado (incluidos alpha, umbrales y errores de tokens) | `test_accessibility.py`; integración de plantilla, preflight y CSS generado en `test_site.py`; catálogo completo en `test_design.py` |
 | `theme_color` = `--bg` y `color-scheme` coherente con el fondo | `test_theme_color_is_the_background_token`, `test_color_scheme_matches_the_palette` |
 | Foco visible, nunca `outline: none/0` | `test_keyboard_focus_is_visible_and_never_removed` |
 | Objetivos táctiles ≥ 44 px (menú, pie, migas, botones) | `test_touch_targets_are_at_least_44_px` |
@@ -105,6 +106,10 @@ El flujo de `build()` (carga y validación de `site.json` → marcadores → com
 | Toda página de ejemplo tiene `updated` | `TestSamplePagesHaveUpdated` |
 | La plantilla compila y valida en español y con 10 tipos de negocio | `TestTemplateInSpanish`, `TestTemplateMainType` |
 | `AGENTS.md` ≤ 150 líneas, comandos y reglas de protección intactos | `TestAgentsGuards` |
+| Cada tema declara el contrato completo de tokens y tiene preview estática; sus reglas no introducen colores ni fuentes fuera de tokens | `tests/test_design.py` · `TestCatalogue` |
+| Cada blueprint es válido, referencia elementos existentes y cada composición aparece en al menos un blueprint | `tests/test_design.py` · `TestBlueprintCatalogue` |
+| `plan` es de solo lectura y registra el tema sugerido o la sobreescritura explícita | `tests/test_design.py` · `TestUnifiedDesignPlan` |
+| Aplicación de temas reversible; composiciones con inserción segura, marca `SAMPLE COPY` y build estricto individual | `tests/test_design.py` · `TestThemeTool`, `TestCompositionTool` |
 
 Si un nombre de test ya no existe, busca el comportamiento en `tests/` y actualiza esta tabla (sección 19).
 
@@ -225,13 +230,14 @@ Con `--all` los warnings **también fallan**, así que un warning nuevo es, en l
 - **Determinismo.** `sorted()` sobre `rglob` y sobre cualquier conjunto que llegue a la salida.
 - **HTML: regex vs parser.** El build usa regex en sitios acotados (menú activo, bloque JSON-LD); el validador usa `html.parser`. No amplíes la regex sobre HTML arbitrario: usa el parser y añade tests de HTML roto.
 - **Entradas hostiles.** `site.json`, `entity.json`, front matter y páginas son entrada del usuario: valida tipos, trata `null` sin romper y no ejecutes nada de ellos (`eval`, `exec`, `pickle`, `yaml.load`).
+- **Imágenes estáticas.** `legible/images.py` es el único optimizador: solo librería estándar (incluido `zlib`), recorre `src/static/` recursivamente y optimiza `.png`, `.jpg`, `.jpeg`, `.webp` y `.svg` únicamente en `dist/`. No modifica originales, dimensiones, extensiones, formatos, píxeles ni metadatos. PNG recibe filtros + DEFLATE lossless; SVG solo minificación XML conservadora sin tocar atributos/path/textos; JPEG/WebP solo compacción estructural segura: no afirmes que se re-codifican ni fuerces ahorro con pérdida. Los formatos inválidos/mismatch se copian y quedan informados. El contrato de marca de la plantilla es un único `src/static/favicon.ico` más `images/logo.svg`, `images/og-image.jpg` y `images/apple-touch-icon.png`; no añadas otros favicons ni recuperes rutas anteriores. Amplía `tests/test_images.py` al cambiarlo.
 
 ### 6.4 Tests (`unittest`)
 
 - **Aislamiento.** Los tests de motor y validador usan `fixtures.make_project` en un directorio temporal y **no leen `src/`**: un sitio que renombra o borra páginas de ejemplo conserva la suite verde. Solo `test_site.py` lee la plantilla.
 - **Entorno.** `os.environ.pop('SITE_URL')` al arrancar; sin red, sin reloj real, sin dependencias.
 - **Nombre = comportamiento** (`test_without_an_email_the_legal_pages_stop_the_build_and_name_the_page_and_the_fix`). Un error nuevo se prueba comprobando que **nombra fichero y arreglo**.
-- **Presupuesto.** La suite tarda unos pocos segundos: nada de dormir ni de levantar servidores nuevos.
+- **Duración.** No prometas un tiempo fijo para la suite: la matriz de diseño vuelve a ejecutar las comprobaciones de hoja de estilos, accesibilidad y humo para cada tema combinado con todas las composiciones, además de construir cada composición por separado bajo el validador estricto. Nada de dormir ni de levantar servidores nuevos para acelerar una prueba.
 - **Salida silenciada** con `contextlib.redirect_stdout(io.StringIO())`.
 - **Comando:** `python3 -B -m unittest discover tests` (`-B` evita `__pycache__`).
 
@@ -335,9 +341,24 @@ Front matter primero; JSON-LD con marcadores (nunca URLs ni fechas a mano); cont
 - **Cada página fuera de menú/pie** necesita ≥ 1 enlace **contextual** desde el `<main>` de otra página.
 - **Datos por marcador** (`{{site_name}}`, `{{contact_email}}`, `{{page_url}}`, `{{ui_*}}`…). Si una página usa `{{contact_email}}` y el email está vacío, el build falla nombrando la página: es intencionado.
 
-### 8.4 Accesibilidad mínima (WCAG 2.2 AA)
+### 8.4 Accesibilidad (WCAG 2.2)
 
 Orden de foco = orden visual; foco visible; no depender solo del color; `lang` correcto; texto escalable; zoom al 200 % sin pérdida; nombres accesibles (`aria-label`; iconos con `aria-hidden="true" focusable="false"`); tablas con `th`/`scope` si existen.
+
+**El contraste cromático es una protección obligatoria del motor, no una recomendación del agente.** La única implementación vive en `legible/accessibility.py`; `design.py`, `build.py`, `check_site.py` y los tests la consumen. No copies cálculos ni matrices de pares en otro módulo.
+
+- **Texto (1.4.3 AA):** Legible adopta 4,5:1 para todos los usos de texto, incluso títulos que podrían acogerse al umbral WCAG de texto grande. No redondees antes de comparar.
+- **Información gráfica funcional (1.4.11 AA):** mínimo 3:1 para iconos, límites y estados visuales necesarios para reconocer controles. El foco debe contrastar con sus colores adyacentes; 2.4.11 trata de que el foco no quede oculto, no es un umbral de contraste.
+- **Uso del color (1.4.1 A):** no transmitas información, estados o acciones solo mediante color. Esta comprobación requiere revisión semántica/visual y no se puede certificar calculando tokens.
+- `CONTRAST_RULES` contiene 32 pares de tokens semánticos; `_audit_dark_bands()` añade los pares de texto que encuentre en las reglas reales de `.dark-band`. No se comparan todos los colores contra todos los fondos.
+- La API compartida es `parse_color()`, `composite()`, `relative_luminance()`, `contrast_ratio()`, `meets_contrast()`, `audit_stylesheet()`, `format_failures()` y `format_review_notes()`. `audit_stylesheet()` devuelve `AuditReport`: `errors` bloquea, `review_notes` pide inspección, `checked_pairs` cuenta relaciones calculadas y `passed` refleja únicamente que no haya errores. Las notas no son aprobaciones y siguen siendo no bloqueantes incluso con `check_site.py --strict` (que solo escala warnings del validador).
+- El parser de colores soporta HEX de 3/4/6/8 dígitos, `rgb()`/`rgba()`, `transparent` y referencias recursivas `var()` con fallback. No es un parser CSS completo: no evalúa `hsl()`, `color-mix()`, `calc()`, cascada ni selectores computados.
+- La auditoría entiende expresamente el fondo de la plantilla: dos `radial-gradient()` con `--glow-1` y `--glow-2` sobre `--bg`. Calcula una envolvente RGB conservadora que contiene cualquier mezcla de sus capas y exige que cada token de texto conserve 4,5:1 frente a toda la envolvente. Si no puede demostrarlo, falla cerrada. Otros gradientes, imágenes de fondo y efectos no resolubles generan una nota explícita de revisión visual; nunca se presentan como una aprobación automática. La validación normal `check_site.py --dir dist` imprime esas notas; `--prelaunch` solo revisa datos de ejemplo.
+- `design.py theme` audita la hoja candidata antes de escribir ningún archivo. `build.py` audita `src/css/site.css` antes de limpiar o crear `dist/`; `--no-validate` no puede omitir esta barrera. `check_site.py` audita también `dist/css/site.css` en su ruta de validación ordinaria.
+- La suite separa cálculo/política (`test_accessibility.py`), integración en fuente/build y CSS publicado (`test_site.py`) y catálogo (12 temas × 20 composiciones en `test_design.py`). Incluye límites exactos (2,999:1 falla; 3,000:1 pasa) y garantiza que una paleta rechazada no produce escrituras parciales.
+- Para ampliar la política: demuestra primero un componente/estado real, añade el par a `CONTRAST_RULES` con criterio, umbral, componente y justificación; añade pruebas unitarias en `test_accessibility.py`, una regresión de integración si afecta al build/validador y cobertura de catálogo si afecta a temas/composiciones. Actualiza esta sección y "Colour accessibility enforcement" en `DOCUMENTATION.md`; nunca introduzcas una segunda matriz en los tests.
+
+Esta protección garantiza las relaciones cromáticas conocidas por el sistema de diseño; no demuestra por sí sola conformidad completa con WCAG 2.2. Imágenes, gráficos, el significado no cromático, lector de pantalla y revisión visual siguen requiriendo validación específica.
 
 ---
 
@@ -345,7 +366,7 @@ Orden de foco = orden visual; foco visible; no depender solo del color; `lang` c
 
 ### 9.1 Arquitectura de `site.css`
 
-Una hoja, *mobile-first*, 10 secciones numeradas: 1 Tokens · 2 Base · 3 Tipografía · 4 Cabecera y navegación (solo CSS) · 5 Botones · 6 Hero · 7 Secciones y bandas · 8 Tarjetas · 9 Pie · 10 Rendimiento (`content-visibility: auto` en el pie). Mantén orden y numeración.
+Una hoja, *mobile-first*, 10 secciones numeradas: 1 Tokens · 2 Base · 3 Tipografía · 4 Cabecera y navegación (solo CSS) · 5 Botones · 6 Hero · 7 Secciones y bandas · 8 Tarjetas · 9 Pie · 10 Rendimiento (`content-visibility: auto` en el pie). Mantén orden y numeración. `legible/design.py` añade, entre marcadores, la sección 11 (reglas del tema) y bloques de la sección 12 (una composición cada uno); no se editan a mano: se cambia el tema o se quita la composición con la herramienta.
 
 ### 9.2 Tokens (`:root`)
 
@@ -358,7 +379,10 @@ La lista vive en el propio `:root` de `site.css`; no la copies aquí. Familias: 
 | Regla | Consecuencia práctica |
 |---|---|
 | Ningún color fuera de `:root`: ni `#hex` ni `rgb()/hsl()/hwb()/lab()/lch()/oklab()/oklch()/color()/color-mix()` | Los derivados (hover, solapes) se declaran como **tokens**, no se calculan en selectores |
-| Los 6 tokens de los pares de contraste son **`#RRGGBB`**: `--text/--bg`, `--text-muted/--bg`, `--text-muted/--surface-2`, `--accent/--bg`, `--accent-text/--accent` ≥ 4,5 y `--edge/--bg` ≥ 3 | Una paleta nueva debe cumplirlos |
+| `legible/accessibility.py` es la fuente única de verdad de relaciones semánticas WCAG: texto/superficies ≥ 4,5:1; controles, bordes e iconos funcionales ≥ 3:1; transparencias compuestas sobre su fondo real | Toda paleta y componente debe superar `audit_stylesheet()`; no dupliques listas ni cálculos en tests |
+| `design.py` valida una paleta candidata antes de escribir; `build.py` valida el CSS fuente antes de tocar `dist/`; `check_site.py` valida el CSS generado | La protección cromática no se puede desactivar con `--no-validate` |
+| Gradiente radial doble documentado de `body` | Auditoría conservadora de la envolvente de mezcla; cada token de texto debe mantener 4,5:1 en toda ella |
+| Otros gradientes, imágenes de fondo y efectos que no puedan resolverse estáticamente | Nota de revisión visual explícita; no se consideran conformes por defecto |
 | `theme_color` (`site.json`) = `--bg`; `color-scheme` de `:root` y del `<meta>` coinciden con la luminosidad de `--bg` | Un tema claro cambia ambos (y la imagen social debería acompañar) |
 | Sin `transition*`, `animation*`, `@keyframes`, `scroll-behavior`, `will-change` | Feedback inmediato con color, forma, subrayado o contorno |
 | `:focus-visible { outline: Npx solid var(--accent) }`; jamás `outline: none/0` | No sustituyas el contorno por sombras |
@@ -388,24 +412,25 @@ Cada cliente sale con una identidad que nadie confunda con otra, y cada decisió
 
 | Puede variar | No puede variar |
 |---|---|
-| Paleta (con los 6 pares de contraste), pilas tipográficas del sistema, radios, espaciados, proporción del logo | JavaScript, movimiento, fuentes o imágenes externas, colores fuera de `:root` |
+| Paleta (con todos los pares de contraste que exige la suite), pilas tipográficas del sistema, radios, espaciados, proporción del logo | JavaScript, movimiento, fuentes o imágenes externas, colores fuera de `:root` |
 | Composición, orden de secciones, jerarquía, énfasis, bordes y superficies | Estructura de `<head>`, honestidad factual, validador estricto |
 | Texto de interfaz y de páginas (sin inventar hechos) | Las garantías de accesibilidad que vigila la suite |
 
 Si una buena práctica de diseño choca con un principio del proyecto (p. ej. “una entrada animada orquestada”), **gana el proyecto**. Si el cliente fija una dirección visual, se sigue tal cual, aunque coincida con un tópico de 10.6.
 
+**Punto de partida: el catálogo y su plan unificado.** `legible/resources/design/` contiene diez blueprints (`local-service`, `hospitality`, `professional`, `product-showcase`, `portfolio`, `real-estate`, `clinic`, `education`, `events`, `saas`), doce temas (`terminal`, por defecto, `orchard`, `desk`, `sticker`, `atelier`, `cobalt`, `coast`, `noir`, `swiss`, `mediterranean`, `estate`, `play`) y veinte composiciones (`statement`, `split`, `facts`, `steps`, `price-list`, `gallery`, `letter`, `quote`, `faq`, `link-list`, `team`, `comparison`, `metrics`, `features`, `cta-band`, `specifications`, `timeline`, `testimonials`, `location`, `before-after`). La ampliación aporta tres ventajas concretas: más identidades visuales sin recursos externos; estructuras de página ligadas al objetivo y a la acción principal; y secciones reutilizables para presentar pruebas, personas, características, datos y procesos sin improvisar cada patrón. Valida el catálogo (`blueprint validate`) y resuelve el conjunto con `python3 -B -I legible/design.py plan <blueprint> [--theme <theme>] [--format text|json]`. Ese comando combina el objetivo, el tema y el orden de secciones en una salida de solo lectura, reproducible y consumible como texto o JSON. El blueprint es un contrato de planificación, no una plantilla HTML: la IA decide qué secciones condicionales tienen evidencia, crea el hero y el cierre de conversión, y coloca solo las composiciones justificadas. La marca y las preferencias expresas del propietario prevalecen sobre las sugerencias; sin dirección de marca, el primer tema sugerido es el valor inicial. Las pruebas exigen que cada composición tenga al menos un caso de uso en un blueprint y que las combinaciones de temas y composiciones mantengan las garantías de la base. Después de construir, la revisión contra el brief (y contra 10.6) sigue valiendo. La idea inicial del catálogo visual viene de Hallmark (`/hallmark`); `atelier`, `cobalt`, `coast`, `noir`, `swiss`, `mediterranean`, `estate` y `play` son temas originales de Legible. Las demostraciones de `docs/design/previews/` son estáticas y manuales, no forman parte de los recursos de ejecución ni del build. Legible usa fuentes del sistema, sin JavaScript ni movimiento.
+
 ### 10.2 Proceso en dos pasadas
 
-**Pasada 1 · plan de diseño** (antes de escribir CSS), entregado al usuario:
+**Pasada 1 · decisión de diseño** (antes de editar páginas o CSS):
 
-```text
-SUJETO / AUDIENCIA / TRABAJO DE LA PÁGINA: <una línea cada uno>
-COLOR:      4–6 valores #RRGGBB con nombre y rol (fondo, superficie, texto, acento, estado) + los 6 pares de contraste calculados
-TIPOGRAFÍA: pilas del sistema elegidas y rol de cada una (titulares / cuerpo / etiquetas)
-LAYOUT:     concepto en una frase + boceto ASCII de la home y de una página interior + decisión de alineación
-PRINCIPIOS: qué lo hace único y cuál es el ÚNICO elemento memorable
-DESCARTADO: rasgos genéricos que se evitaron y por qué
-```
+1. Identifica sujeto, audiencia, objetivo principal y acción de conversión real.
+2. Elige el blueprint por audiencia + objetivo; no por parecido superficial del sector.
+3. Ejecuta `python3 -B -I legible/design.py plan <blueprint> [--theme <theme>] [--format json]`. La salida combina el plan validado, el tema y la guía de cada composición.
+4. Resuelve el tema con esta precedencia: dirección explícita del propietario / identidad y activos de marca / referencia visual aportada / sugerencias del blueprint. Si nada condiciona la elección, usa la primera sugerencia del blueprint. Una sugerencia no es una obligación.
+5. Recorre las secciones en orden. Hero y conversión se redactan para el negocio; las secciones intermedias solo se construyen si sus condiciones tienen evidencia real. Si no hay evidencia, se omiten, no se sustituyen por relleno.
+
+Entrega una síntesis con: sujeto/audiencia/objetivo, blueprint y motivo, tema y motivo, orden final de secciones (indicando las omitidas y por qué), acción principal y un rasgo específico que evite el diseño genérico. El comando `plan` es de solo lectura: no crea páginas ni decide por sí solo si un contenido existe.
 
 **Revisión contra el brief:** ¿algún apartado sería idéntico para cualquier cliente similar? Entonces se rehace y se dice qué cambió. Solo después se escribe código.
 
@@ -425,7 +450,7 @@ El carácter se construye con **peso, tamaño, tracking negativo suave, cifras t
 
 ### 10.5 Color
 
-Roles, no adornos: acento para acciones y datos clave; un segundo color solo si informa un estado. Referencia 60/30/10. Nunca depender solo del color. La imagen social (`og-image.png`, 1200×630) debe acompañar la paleta.
+Roles, no adornos: acento para acciones y datos clave; un segundo color solo si informa un estado. Referencia 60/30/10. Nunca depender solo del color. La imagen social (`og-image.jpg`, 1200×630) debe acompañar la paleta.
 
 ### 10.6 Calibración anti-genérico
 
@@ -453,8 +478,7 @@ El diseño generado por IA se agrupa en unos rasgos. Son legítimos *si el encar
 ### 10.8 Autocrítica antes de entregar
 
 - **Quitar un accesorio:** si un elemento decorativo no sirve al encargo, se elimina.
-- **Pruebas:** entrecerrar los ojos; escala de grises; solo teclado; **360, 768 y 1280 px**; zoom al 200 %.
-- **Capturas** con `python3 legible/dev.py` (`http://localhost:3001/`, nunca `file://`); sin navegador, el check visual es **`NOT RUN`**.
+- **Revisión manual:** entrecerrar los ojos; escala de grises; solo teclado; **360, 768 y 1280 px**; zoom al 200 %. Inspeccionar además el resultado en el navegador cuando esté disponible (`python3 legible/dev.py`, `http://localhost:3001/`, nunca `file://`). Esta revisión es criterio de diseño y no es una comprobación automatizada del build.
 - **Entregable de diseño:** el plan de la pasada 1, los cambios tras la revisión y **lo descartado**.
 
 ---
@@ -680,7 +704,7 @@ Actualiza nav. Ejecuta el build estricto y reporta la salida real.
 ```text
 Modo A. Lee SKILLS.md secciones 9 y 10. Rediseña el sitio de <sujeto> para <audiencia>;
 la web debe lograr <llamar / reservar / contactar>.
-Pasada 1: entrega el plan de 10.2 (paleta #RRGGBB con los 6 pares de contraste calculados, tipografía del sistema,
+Pasada 1: entrega el plan de 10.2 (paleta #RRGGBB con seis combinaciones representativas de contraste calculadas, sin sustituir la política completa de `legible/accessibility.py`; tipografía del sistema,
 bocetos ASCII, el único elemento memorable, lo descartado). Espera mi confirmación.
 Pasada 2: solo tokens en :root, sin JS, sin movimiento, sin recursos externos, theme_color = --bg.
 ```

@@ -1,0 +1,5 @@
+.steps-list { display: grid; gap: var(--gap); margin: 32px 0 0; padding: 0; list-style: none; counter-reset: step; }
+@media (min-width: 960px) { .steps-list { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } }
+.steps-item { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 20px; padding-top: 16px; border-top: 1px solid var(--line); counter-increment: step; }
+.steps-item::before { content: counter(step); grid-row: span 2; min-width: 2ch; color: var(--accent); font: 700 clamp(2rem, 1.6rem + 1.5vw, 3rem)/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.steps-item p { color: var(--text-muted); }

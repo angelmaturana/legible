@@ -26,6 +26,7 @@ sys.path.insert(0, str(REPO / 'legible'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build  # noqa: E402
 import check_site  # noqa: E402
+import accessibility  # noqa: E402
 import fixtures  # noqa: E402
 
 LEGIBLE = REPO / 'legible'
@@ -82,15 +83,10 @@ def root_block(css):
     return re.search(r':root\s*\{(.*?)\n\}', css, re.S).group(1)
 
 
-def relative_luminance(colour):
-    channels = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
-    r, g, b = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
-
-
-def contrast_ratio(a, b):
-    high, low = sorted((relative_luminance(a), relative_luminance(b)), reverse=True)
-    return (high + 0.05) / (low + 0.05)
+# Compatibility aliases for the few design-token assertions below. The implementation lives only
+# in legible/accessibility.py and is shared by the engine, design tool, validator and tests.
+relative_luminance = accessibility.relative_luminance
+contrast_ratio = accessibility.contrast_ratio
 
 
 def rules(css):
@@ -189,10 +185,76 @@ class TestTemplateContactIsOptional(TemplateCopy):
                     self.assertNotIn(forbidden, text, f'{path.relative_to(self.root)}: {forbidden}')
 
 
+class TestTemplateStaticAssetContract(TemplateCopy):
+    def test_brand_assets_use_the_declared_paths_and_formats(self):
+        static = self.root / 'src' / 'static'
+        expected = (
+            'favicon.ico',
+            'images/logo.svg',
+            'images/og-image.jpg',
+            'images/apple-touch-icon.png',
+        )
+        for relative in expected:
+            with self.subTest(asset=relative):
+                self.assertTrue((static / relative).is_file(), f'missing src/static/{relative}')
+
+        layout = (self.root / 'src' / 'layout.html').read_text(encoding='utf-8')
+        header = (self.root / 'src' / 'partials' / 'header.html').read_text(encoding='utf-8')
+        footer = (self.root / 'src' / 'partials' / 'footer.html').read_text(encoding='utf-8')
+        entity = (self.root / 'src' / 'data' / 'entity.json').read_text(encoding='utf-8')
+        self.assertIn('href="/favicon.ico"', layout)
+        self.assertIn('sizes="16x16 32x32 48x48"', layout)
+        ico = (static / 'favicon.ico').read_bytes()
+        self.assertGreaterEqual(len(ico), 6)
+        reserved, image_type, image_count = struct.unpack_from('<HHH', ico, 0)
+        self.assertEqual((reserved, image_type), (0, 1))
+        ico_sizes = set()
+        for index in range(image_count):
+            width, height = struct.unpack_from('<BB', ico, 6 + index * 16)
+            ico_sizes.add((width or 256, height or 256))
+        self.assertEqual(ico_sizes, {(16, 16), (32, 32), (48, 48)})
+        self.assertIn('href="/images/apple-touch-icon.png"', layout)
+        self.assertIn('/images/og-image.jpg', layout)
+        self.assertIn('content="image/jpeg"', layout)
+        link_tags = re.findall(r'<link\b[^>]*>', layout, flags=re.IGNORECASE)
+        favicon_links = []
+        for tag in link_tags:
+            rel = re.search(r'\brel="([^"]+)"', tag, flags=re.IGNORECASE)
+            href = re.search(r'\bhref="([^"]+)"', tag, flags=re.IGNORECASE)
+            if not rel or not href:
+                continue
+            rel_tokens = rel.group(1).lower().split()
+            is_favicon = any(token == 'icon' or token.endswith('-icon') for token in rel_tokens)
+            is_apple_touch = 'apple-touch-icon' in rel_tokens
+            if is_favicon and not is_apple_touch:
+                favicon_links.append(href.group(1))
+        self.assertEqual(favicon_links, ['/favicon.ico'], 'the template must declare exactly one favicon: favicon.ico')
+        image_files = {p.relative_to(static / 'images').as_posix() for p in (static / 'images').rglob('*') if p.is_file()}
+        self.assertEqual(image_files, {'logo.svg', 'og-image.jpg', 'apple-touch-icon.png'})
+        source_favicons = [p.name for p in static.rglob('*') if p.is_file() and 'favicon' in p.name.lower()]
+        self.assertEqual(source_favicons, ['favicon.ico'])
+        self.assertIn('/images/logo.svg', header)
+        self.assertIn('/images/logo.svg', footer)
+        self.assertIn('/images/logo.svg', entity)
+        self.assertIn('/images/og-image.jpg', entity)
+
+        ok, stdout = self.build()
+        self.assertTrue(ok, stdout)
+        for relative in expected:
+            self.assertTrue((self.root / 'dist' / relative).is_file(), f'missing dist/{relative}')
+        source_logo = (static / 'images' / 'logo.svg').read_bytes()
+        published_logo = (self.root / 'dist' / 'images' / 'logo.svg').read_bytes()
+        self.assertLessEqual(len(published_logo), len(source_logo))
+        self.assertEqual((static / 'images' / 'logo.svg').read_bytes(), source_logo, 'the build must not rewrite source SVG')
+        published_favicons = [p.relative_to(self.root / 'dist').as_posix() for p in (self.root / 'dist').rglob('*')
+                              if p.is_file() and p.name.lower().startswith('favicon.')]
+        self.assertEqual(published_favicons, ['favicon.ico'], 'only favicon.ico may be published')
+
+
 class TestTemplateOgImage(TemplateCopy):
-    def test_the_published_size_is_the_one_of_the_png(self):
-        header = (self.root / 'src' / 'static' / 'images' / 'og-image.png').read_bytes()[:24]
-        width, height = struct.unpack('>II', header[16:24])
+    def test_the_published_size_is_the_one_of_the_jpeg(self):
+        width, height, problem = build.read_jpeg_size(self.root / 'src' / 'static' / 'images' / 'og-image.jpg')
+        self.assertIsNone(problem)
         ok, stdout = self.build()
         self.assertTrue(ok, stdout)
         home = self.dist('index.html')
@@ -297,14 +359,8 @@ class TestStylesheetAccessibility(TemplateCopy):
     only changes `:root` keeps passing as long as it stays readable.
     """
 
-    # (text token, background token, minimum ratio): WCAG 2.x AA for text (4.5) and for borders of controls (3).
-    CONTRAST = (('text', 'bg', 4.5), ('text-muted', 'bg', 4.5), ('text-muted', 'surface-2', 4.5),
-                ('accent', 'bg', 4.5), ('accent-text', 'accent', 4.5), ('edge', 'bg', 3.0),
-                # Pairs the stylesheet really uses: eyebrow, footer titles and the ">" prompt, lead text,
-                # menu links (header and submenu panel) and the hover state of the primary button / filled links.
-                ('info-soft', 'bg', 4.5), ('warn', 'bg', 4.5), ('success', 'bg', 4.5),
-                ('text-soft', 'bg', 4.5), ('text-soft', 'bg-header', 4.5), ('text-soft', 'bg-alt', 4.5),
-                ('accent-text', 'accent-hi', 4.5))
+    # The canonical policy is owned by legible/accessibility.py, not duplicated in this test file.
+    CONTRAST = accessibility.CONTRAST_RULES
 
     def setUp(self):
         super().setUp()
@@ -317,14 +373,55 @@ class TestStylesheetAccessibility(TemplateCopy):
         self.assertIsNotNone(value, 'the token --%s is not defined in :root' % name)
         return value.group(1).strip()
 
-    def test_text_and_borders_have_enough_contrast(self):
-        for fg, bg, minimum in self.CONTRAST:
-            for name in (fg, bg):
-                self.assertRegex(self.token(name), r'^#[0-9A-Fa-f]{6}$',
-                                 '--%s is not #RRGGBB, so its contrast cannot be checked: write it as #RRGGBB '
-                                 'or extend this test' % name)
-            ratio = contrast_ratio(self.token(fg), self.token(bg))
-            self.assertGreaterEqual(ratio, minimum, '--%s on --%s is %.2f:1 (needs %.1f)' % (fg, bg, ratio, minimum))
+    def test_text_and_controls_pass_the_central_accessibility_audit(self):
+        report = accessibility.audit_stylesheet(self.css, source='src/css/site.css')
+        self.assertEqual(report.errors, [], accessibility.format_failures(report, 'src/css/site.css'))
+        self.assertGreaterEqual(report.checked_pairs, 30, 'the audit must cover semantic roles and real components')
+
+    def test_contrast_threshold_is_compared_before_display_rounding(self):
+        self.assertFalse(accessibility.meets_contrast(2.999, 3.0))
+        self.assertTrue(accessibility.meets_contrast(3.0, 3.0))
+
+    def test_effective_body_background_is_not_left_as_an_unresolved_gradient(self):
+        report = accessibility.audit_stylesheet(self.css, source='src/css/site.css')
+        self.assertTrue(report.passed, accessibility.format_failures(report, 'src/css/site.css'))
+        self.assertFalse(any('gradient' in note for note in report.review_notes))
+        body_rules = re.findall(r'(?<![\w.-])body\s*\{([^{}]*)\}', self.css)
+        last_background = ''
+        if body_rules:
+            declarations = dict((name.strip(), value.strip()) for name, value in
+                                (part.split(':', 1) for part in body_rules[-1].split(';') if ':' in part))
+            last_background = declarations.get('background', '')
+        if 'gradient(' in last_background.lower():
+            self.assertGreaterEqual(report.checked_pairs, 39,
+                                    'the default radial gradient must add seven foreground checks')
+
+    def test_build_accessibility_gate_cannot_be_bypassed_or_destroy_existing_output(self):
+        css_path = self.root / 'src' / 'css' / 'site.css'
+        css = css_path.read_text(encoding='utf-8')
+        css = css.replace('--whatsapp: #087A3B;', '--whatsapp: #25D366;')
+        css = css.replace('--whatsapp-hover: #066B34;', '--whatsapp-hover: #1EBE5A;')
+        css_path.write_text(css, encoding='utf-8')
+        out = self.root / 'dist'
+        out.mkdir()
+        sentinel = out / 'keep-me.txt'
+        sentinel.write_text('existing deployment remains untouched', encoding='utf-8')
+        with contextlib.redirect_stderr(io.StringIO()) as message:
+            ok = build.build(self.root, out_dir=out, no_validate=True)
+        self.assertFalse(ok, 'the accessibility preflight must run even with no_validate=True')
+        self.assertEqual(sentinel.read_text(encoding='utf-8'), 'existing deployment remains untouched')
+        self.assertIn('WhatsApp floating button icon', message.getvalue())
+
+    def test_check_site_reaudits_the_generated_stylesheet(self):
+        ok, _ = self.build(validate=False)
+        self.assertTrue(ok)
+        generated = self.root / 'dist' / 'css' / 'site.css'
+        css = generated.read_text(encoding='utf-8')
+        css = css.replace('--whatsapp: #087A3B;', '--whatsapp: #25D366;')
+        css = css.replace('--whatsapp-hover: #066B34;', '--whatsapp-hover: #1EBE5A;')
+        generated.write_text(css, encoding='utf-8')
+        errors, _ = check_site.run_checks(self.root / 'dist', build.load_site(self.root).site_url)
+        self.assertTrue(any('WhatsApp floating button icon' in message for _, message in errors))
 
     def test_theme_color_is_the_background_token(self):
         bg = self.token('bg').lower()

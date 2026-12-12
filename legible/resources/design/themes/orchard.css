@@ -1,0 +1,52 @@
+/* theme: orchard
+   summary: Editorial, light. Oat paper, deep green ink, one leaf-green signal, old-style serif heads.
+   for: shops, makers, farms, bakeries, tea rooms, florists, small local producers
+   origin: adapted from the "Garden" theme of Hallmark (MIT, https://github.com/Nutlope/hallmark)
+   fonts: Vollkorn -> the old-style serif of the device (Iowan Old Style on Apple, Palatino Linotype or Book
+          Antiqua on Windows, P052 or URW Palladio on Linux) at 600 with old-style figures; Hanken Grotesk ->
+          a humanist sans (Seravek, Gill Sans Nova, Ubuntu, Calibri)
+*/
+:root {
+  color-scheme: light;
+  --bg: #F7F1DF;
+  --bg-header: #F7F1DF;
+  --surface-2: #EEE6D1;
+  --line: #C7C9B8;
+  --edge: #6F8169;
+  --text: #072311;
+  --text-soft: #223C28;
+  --text-muted: #4D5D4C;
+  --accent: #1F6A19;
+  --accent-hi: #175012;
+  --accent-text: #F8F5EA;
+  --info-soft: #4D5D4C;
+  --success: #1F6A19;
+  --warn: #9A4513;
+  --glow-1: #F7F1DF;
+  --glow-2: #F7F1DF;
+  --bg-alt: #EEE6D1;
+  --nav-line: #C7C9B8;
+  --overlay-1: #07231108;
+  --overlay-2: #0723110F;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", P052, "URW Palladio L", "Bitstream Charter", Charter, Georgia, serif;
+  --font-text: Seravek, "Gill Sans Nova", Ubuntu, Calibri, "DejaVu Sans", "Source Sans Pro", system-ui, sans-serif;
+  --font-label: Seravek, "Gill Sans Nova", Ubuntu, Calibri, "DejaVu Sans", "Source Sans Pro", system-ui, sans-serif;
+  --r-sm: 999px;
+  --r-md: 4px;
+  --r-lg: 4px;
+}
+
+/* ---- Character ---- */
+body { background: var(--bg); }
+h1, h2 { font-weight: 600; letter-spacing: -.012em; font-variant-numeric: oldstyle-nums; }
+h1 { line-height: 1.04; }
+h3 { font-family: var(--font-text); font-weight: 600; letter-spacing: 0; }
+.eyebrow { gap: 0; color: var(--text-muted); font: 500 .9375rem/1.3 var(--font-text); letter-spacing: 0; text-transform: none; }
+.eyebrow::before { content: none; }
+.hero .lead { color: var(--text-soft); font-family: var(--font-text); font-size: clamp(1.0625rem, 1rem + .3vw, 1.25rem); }
+.section > h2 + .lead { padding-left: 0; border-left: 0; }
+.card { background: transparent; border: 0; border-top: 1px solid var(--edge); border-radius: 0; padding: 20px 0 0; }
+.card-number { color: var(--accent); font: 600 3rem/1 var(--font-display); letter-spacing: 0; font-variant-numeric: oldstyle-nums; }
+.dark-band { border: 0; border-radius: var(--r-lg); }
+.footer-nav-title { color: var(--text); font: 600 .9375rem/1.2 var(--font-text); letter-spacing: 0; text-transform: none; }
+.footer-contact-item { color: var(--accent); }

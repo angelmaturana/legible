@@ -1,0 +1,59 @@
+/* theme: sticker
+   summary: Playful, light. Off-white sheet, warm black ink, hot pink and lime, heavy capitals, die-cut cards
+            with a hard offset shadow, pill controls.
+   for: shops, makers, merch, events, children's activities, creative small businesses
+   origin: adapted from the "Sticker" theme of Hallmark (MIT, https://github.com/Nutlope/hallmark)
+   fonts: Bowlby One SC -> the heaviest sans of the device (Arial Black on Apple and Windows, DejaVu Sans Bold
+          on Linux) at 900 in capitals with a tight line height; Sofia Sans -> system-ui
+*/
+:root {
+  color-scheme: light;
+  --bg: #F5F0E7;
+  --bg-header: #F5F0E7;
+  --surface-2: #FFFDF8;
+  --line: #E4DCCF;
+  --edge: #8A8076;
+  --text: #1B1813;
+  --text-soft: #312D27;
+  --text-muted: #5E564F;
+  --accent: #C4035F;
+  --accent-hi: #A30050;
+  --accent-text: #FEFDFB;
+  --info-soft: #5E564F;
+  --success: #4E5E00;
+  --warn: #A30050;
+  --glow-1: #F5F0E7;
+  --glow-2: #F5F0E7;
+  --bg-alt: #EFE6D8;
+  --nav-line: #E4DCCF;
+  --overlay-1: #1B181308;
+  --overlay-2: #1B18130F;
+  --die-cut: #FEFDFB;
+  --lime: #CAE649;
+  --font-display: "Arial Black", "Archivo Black", "Helvetica Neue", "DejaVu Sans", Arial, sans-serif;
+  --font-text: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-label: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --r-sm: 999px;
+  --r-md: 18px;
+  --r-lg: 18px;
+}
+
+/* ---- Character ---- */
+body { background: var(--bg); }
+h1, h2 { font-weight: 900; letter-spacing: .005em; text-transform: uppercase; line-height: 1.02; }
+h1 { font-size: clamp(2rem, 1.3rem + 3.2vw, 4.25rem); }
+h2 { font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.75rem); }
+h3 { font-family: var(--font-text); font-weight: 800; letter-spacing: 0; }
+.eyebrow { gap: 0; color: var(--text-muted); font: 700 .9375rem/1.3 var(--font-text); letter-spacing: 0; text-transform: none; }
+.eyebrow::before { content: none; }
+.hero .lead { color: var(--text-soft); font-family: var(--font-text); font-size: clamp(1.0625rem, 1rem + .3vw, 1.25rem); }
+.section > h2 + .lead { padding-left: 0; border-left: 0; }
+.button { border-width: 2px; box-shadow: 3px 4px 0 var(--text); }
+.button.secondary { border-color: var(--text); background: var(--surface-2); }
+.card { border: 6px solid var(--die-cut); box-shadow: 5px 6px 0 var(--text); transform: rotate(-1.5deg); }
+.card:nth-child(2n) { transform: rotate(1.2deg); }
+.card-number { color: var(--accent); font: 900 3rem/1 var(--font-display); letter-spacing: 0; }
+.dark-band { color: var(--text); background: var(--lime); border: 0; }
+.dark-band .lead { color: var(--text); }
+.footer-nav-title { color: var(--text); font: 800 .9375rem/1.2 var(--font-text); letter-spacing: 0; text-transform: none; }
+.footer-contact-item { color: var(--accent); }

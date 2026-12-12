@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "name": "saas",
+  "summary": "A software product website that explains the problem, product capabilities, plan differences and route to a demo.",
+  "for": [
+    "SaaS",
+    "software product",
+    "web application",
+    "developer tool",
+    "B2B software",
+    "digital platform",
+    "API service"
+  ],
+  "primary_goal": "Help a suitable buyer understand the product, compare its real capabilities and request a demonstration.",
+  "primary_action": {
+    "kind": "contact",
+    "label": "Request a product demonstration",
+    "placement": "hero-and-end",
+    "description": "Use a real demo or contact route. Do not claim that a trial, checkout or free plan exists unless confirmed."
+  },
+  "theme_suggestions": [
+    "cobalt",
+    "swiss",
+    "noir",
+    "terminal"
+  ],
+  "sections": [
+    {
+      "id": "hero",
+      "kind": "hero",
+      "required": true,
+      "purpose": "Identify the organisation or offer, explain who it serves and state the most useful next action."
+    },
+    {
+      "id": "product-features",
+      "kind": "composition",
+      "composition": "features",
+      "required": false,
+      "purpose": "Explain the product capabilities in terms of actual workflows and user outcomes.",
+      "include_if": [
+        "Each capability exists in the current product and can be demonstrated."
+      ],
+      "omit_if": [
+        "A feature is planned, experimental or not available to the target user."
+      ]
+    },
+    {
+      "id": "product-metrics",
+      "kind": "composition",
+      "composition": "metrics",
+      "required": false,
+      "purpose": "Show current, contextualised performance or adoption figures where they are material.",
+      "include_if": [
+        "Figures have a source, date or measurement period and permission to publish."
+      ],
+      "omit_if": [
+        "Metrics are unavailable, stale or lack clear definitions."
+      ]
+    },
+    {
+      "id": "plan-comparison",
+      "kind": "composition",
+      "composition": "comparison",
+      "required": false,
+      "purpose": "Compare the currently offered plans or editions using consistent criteria.",
+      "include_if": [
+        "Current plan names, limits, features and prices are confirmed."
+      ],
+      "omit_if": [
+        "Plans or prices are not public or the comparison would be misleading."
+      ]
+    },
+    {
+      "id": "technical-specifications",
+      "kind": "composition",
+      "composition": "specifications",
+      "required": false,
+      "purpose": "Provide verified compatibility, integration, security or technical details.",
+      "include_if": [
+        "Technical claims are approved by the product or engineering owner."
+      ],
+      "omit_if": [
+        "Security, compliance or compatibility claims cannot be substantiated."
+      ]
+    },
+    {
+      "id": "product-questions",
+      "kind": "composition",
+      "composition": "faq",
+      "required": false,
+      "purpose": "Answer real buyer questions about setup, support, billing and product fit.",
+      "include_if": [
+        "Answers reflect current product policy and actual operations."
+      ],
+      "omit_if": [
+        "An answer would create an unsupported promise."
+      ]
+    },
+    {
+      "id": "demo-prompt",
+      "kind": "composition",
+      "composition": "cta-band",
+      "required": false,
+      "purpose": "Invite a suitable buyer to request a product demonstration after reviewing capabilities and plan differences.",
+      "include_if": [
+        "A real demo/contact route exists and the product team confirms what happens after the request."
+      ],
+      "omit_if": [
+        "There is no working demo or contact route, or the prompt would imply an unavailable trial."
+      ]
+    },
+    {
+      "id": "conversion",
+      "kind": "conversion",
+      "required": true,
+      "purpose": "Finish with one clear next step supported by the real contact, booking or registration route."
+    }
+  ],
+  "avoid": [
+    "Do not invent customers, integrations, uptime figures, certifications, security claims or customer logos.",
+    "Do not advertise features, free trials or pricing that are not currently available.",
+    "Do not imply a purchase, registration or data-submission flow exists unless it works."
+  ]
+}

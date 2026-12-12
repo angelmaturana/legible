@@ -895,56 +895,33 @@ class TestContactOptional(Project):
         self.assertNotIn('tel:', text)
 
 
-class TestReadPngSize(unittest.TestCase):
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.dir = Path(tmp.name)
-
-    def test_the_size_is_read_from_the_header(self):
-        path = fixtures.write_bytes(self.dir, 'a.png', fixtures.png_header(1600, 840))
-        self.assertEqual(build.read_png_size(path), (1600, 840, None))
-
-    def test_a_missing_file_a_jpeg_and_a_truncated_file_give_a_clear_problem(self):
-        cases = {'missing.png': None, 'photo.png': b'\xff\xd8\xff\xe0' + b'\x00' * 40, 'short.png': b'\x89PNG'}
-        for name, data in cases.items():
-            with self.subTest(name=name):
-                path = self.dir / name
-                if data is not None:
-                    path.write_bytes(data)
-                width, height, problem = build.read_png_size(path)
-                self.assertIsNone(width)
-                self.assertIsNone(height)
-                self.assertIn('1200×630', problem)
-
-
 class TestOgImageSize(Project):
-    """`{{og_image_width}}` and `{{og_image_height}}` are the real size of src/static/images/og-image.png."""
+    """`{{og_image_width}}` and `{{og_image_height}}` are read from src/static/images/og-image.jpg."""
 
     def meta(self):
         text = (self.root / 'dist' / 'index.html').read_text(encoding='utf-8')
         return (re.search(r'og:image:width" content="([^"]*)"', text).group(1),
                 re.search(r'og:image:height" content="([^"]*)"', text).group(1))
 
-    def test_the_markers_follow_the_png(self):
+    def test_the_markers_follow_the_jpeg(self):
         for size in ((1200, 630), (1600, 840), (600, 600)):
             with self.subTest(size=size):
-                fixtures.write_bytes(self.root, 'src/static/images/og-image.png', fixtures.png_header(*size))
+                fixtures.write_bytes(self.root, 'src/static/images/og-image.jpg', fixtures.jpeg_header(*size))
                 ok, stdout, _ = self.run_build()
                 self.assertTrue(ok, stdout)
                 self.assertEqual(self.meta(), tuple(str(n) for n in size))
-                self.assertNotIn('og-image.png', stdout)  # a good PNG gives no warning
+                self.assertNotIn('og-image.jpg', stdout)  # a good JPEG gives no warning
 
     def test_a_missing_or_wrong_image_is_a_warning_not_a_made_up_size(self):
-        cases = {'missing': None, 'jpeg': b'\xff\xd8\xff\xe0' + b'\x00' * 40}
+        cases = {'missing': None, 'png': fixtures.png_header(1200, 630)}
         for name, data in cases.items():
             with self.subTest(case=name):
-                (self.root / 'src/static/images/og-image.png').unlink(missing_ok=True)
+                (self.root / 'src/static/images/og-image.jpg').unlink(missing_ok=True)
                 if data is not None:
-                    fixtures.write_bytes(self.root, 'src/static/images/og-image.png', data)
+                    fixtures.write_bytes(self.root, 'src/static/images/og-image.jpg', data)
                 ok, stdout, _ = self.run_build()
                 self.assertTrue(ok, stdout)
-                self.assertIn('og-image.png', stdout)
+                self.assertIn('og-image.jpg', stdout)
                 self.assertEqual(self.meta(), ('', ''))
 
 
@@ -1029,7 +1006,7 @@ class TestRunAll(Project):
 
     def setUp(self):
         super().setUp()
-        fixtures.write_bytes(self.root, 'src/static/images/og-image.png', fixtures.png_header(1200, 630))  # no build warning
+        fixtures.write_bytes(self.root, 'src/static/images/og-image.jpg', fixtures.jpeg_header(1200, 630))  # no build warning
 
     def run_cli(self, *argv, checks=CLEAN, **environ):
         out, err = io.StringIO(), io.StringIO()

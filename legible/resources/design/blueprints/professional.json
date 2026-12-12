@@ -1,0 +1,167 @@
+{
+  "version": 1,
+  "name": "professional",
+  "summary": "A professional practice or consultancy website focused on credibility, expertise and qualified enquiries.",
+  "for": [
+    "consultancy",
+    "law firm",
+    "accountant",
+    "architect",
+    "doctor practice",
+    "clinic",
+    "agency",
+    "financial professional",
+    "professional services"
+  ],
+  "primary_goal": "Explain the expertise and services clearly, establish credibility and generate a qualified enquiry.",
+  "primary_action": {
+    "kind": "contact",
+    "label": "Arrange an enquiry or consultation",
+    "placement": "hero-and-end",
+    "description": "Use only confirmed contact channels and do not imply a free consultation unless the owner confirms it."
+  },
+  "theme_suggestions": [
+    "desk",
+    "swiss",
+    "estate",
+    "atelier",
+    "noir",
+    "cobalt"
+  ],
+  "sections": [
+    {
+      "id": "hero",
+      "kind": "hero",
+      "required": true,
+      "purpose": "Name the practice, audience and core expertise in plain language."
+    },
+    {
+      "id": "positioning",
+      "kind": "composition",
+      "composition": "statement",
+      "required": false,
+      "purpose": "Summarise the practice approach or specialty with a concrete basis.",
+      "include_if": [
+        "The positioning is specific and supportable."
+      ],
+      "omit_if": [
+        "The wording would be indistinguishable from generic professional marketing."
+      ]
+    },
+    {
+      "id": "services",
+      "kind": "composition",
+      "composition": "link-list",
+      "required": false,
+      "purpose": "Make distinct service lines or specialist pages easy to find.",
+      "include_if": [
+        "There are multiple confirmed services or existing service pages."
+      ],
+      "omit_if": [
+        "There is one service or no confirmed service breakdown."
+      ]
+    },
+    {
+      "id": "method",
+      "kind": "composition",
+      "composition": "steps",
+      "required": false,
+      "purpose": "Explain the real client journey from first contact to delivery.",
+      "include_if": [
+        "The practice has a defined and confirmed process."
+      ],
+      "omit_if": [
+        "The workflow is not standardised or cannot be stated accurately."
+      ]
+    },
+    {
+      "id": "credentials",
+      "kind": "custom",
+      "label": "Credentials and evidence",
+      "required": false,
+      "purpose": "Present verifiable qualifications, registrations, memberships or relevant experience.",
+      "include_if": [
+        "The owner supplied exact credentials and authorised publication."
+      ],
+      "omit_if": [
+        "Credentials, dates or registrations have not been verified."
+      ]
+    },
+    {
+      "id": "practical-details",
+      "kind": "composition",
+      "composition": "facts",
+      "required": false,
+      "purpose": "Show confirmed location, service coverage, hours, languages or contact details.",
+      "include_if": [
+        "The details help a prospective client decide how to engage."
+      ],
+      "omit_if": [
+        "The information is unavailable or irrelevant."
+      ]
+    },
+    {
+      "id": "questions",
+      "kind": "composition",
+      "composition": "faq",
+      "required": false,
+      "purpose": "Answer recurring questions before the first enquiry.",
+      "include_if": [
+        "The practice can provide accurate, approved answers."
+      ],
+      "omit_if": [
+        "Answers would require legal, medical or financial assumptions."
+      ]
+    },
+    {
+      "id": "team-profiles",
+      "kind": "composition",
+      "composition": "team",
+      "required": false,
+      "purpose": "Introduce the people responsible for delivering the service.",
+      "include_if": [
+        "Profiles and qualifications are approved and verified."
+      ],
+      "omit_if": [
+        "Names, roles or qualifications cannot be confirmed."
+      ]
+    },
+    {
+      "id": "practice-features",
+      "kind": "composition",
+      "composition": "features",
+      "required": false,
+      "purpose": "Explain the real scope and delivery of the professional service.",
+      "include_if": [
+        "The service and deliverables are defined."
+      ],
+      "omit_if": [
+        "The description would imply an unsupported guarantee."
+      ]
+    },
+    {
+      "id": "verified-experience",
+      "kind": "composition",
+      "composition": "metrics",
+      "required": false,
+      "purpose": "Present a small number of verified experience or scope indicators.",
+      "include_if": [
+        "Figures have a clear basis and are approved."
+      ],
+      "omit_if": [
+        "Metrics cannot be evidenced or explained."
+      ]
+    },
+    {
+      "id": "conversion",
+      "kind": "conversion",
+      "required": true,
+      "purpose": "Close with one clear, low-friction route to make a qualified enquiry."
+    }
+  ],
+  "avoid": [
+    "Unsupported credentials, client logos, case results, success rates or guarantees.",
+    "Claims of professional advice that exceed the service actually provided.",
+    "Anonymous or invented testimonials."
+  ]
+}

@@ -48,12 +48,12 @@
   --accent: #00E5FF;
   --accent-hi: #8CF3FF;
   --accent-text: #001018;
-  --info-soft: #5B9DFF;
+  --info-soft: #5E9FFF;
   --success: #39E75F;
   --warn: #FF9E22;
 
   /* Background glows (teal top-left, amber top-centre) */
-  --glow-1: #0F3D49;
+  --glow-1: #0D3742;
   --glow-2: #2B2417;
 
   /* Header / menu */
@@ -64,9 +64,10 @@
   --overlay-1: #FFFFFF08;
   --overlay-2: #FFFFFF0F;
 
-  /* WhatsApp: the official green, only on the floating button */
-  --whatsapp: #25D366;
-  --whatsapp-hover: #1EBE5A;
+  /* WhatsApp: deeper brand-green variants preserve the recognisable control and meet 3:1 for its white glyph. */
+  --whatsapp: #087A3B;
+  --whatsapp-hover: #066B34;
+  --whatsapp-icon: #FFFFFF;
 
   /* Typography: only fonts installed by default on Windows, macOS, Linux,
      Android and iOS. The character comes from CSS: weight 800, negative
@@ -75,7 +76,7 @@
   --font-text: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-label: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
 
-  /* Logo proportions (viewBox of logo.svg): header and footer reserve the same box */
+  /* Logo proportions (aspect ratio of logo.svg): header and footer reserve the same box */
   --logo-ratio: 585 / 140;
 
   /* Radius scale */
@@ -472,7 +473,7 @@ p { margin: 0; }
   width: 56px;
   height: 56px;
   line-height: 0;
-  color: var(--text);
+  color: var(--whatsapp-icon);
   background: var(--whatsapp);
   border-radius: 50%;
 }

@@ -14,7 +14,7 @@ from pathlib import Path
 
 # The version of legible: the single source of the number. A release changes it here and in the heading of
 # CHANGELOG.md in the same commit (a test checks that they agree); the Git tag is `v` + this value.
-__version__ = '1.0.2'
+__version__ = '1.1.0'
 
 # Single place that says which Python the project supports. Raising it (for example to 3.11 when 3.10
 # stops being supported) means changing this tuple.

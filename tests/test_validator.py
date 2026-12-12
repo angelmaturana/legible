@@ -41,31 +41,31 @@ class FixtureProject(unittest.TestCase):
 
 
 class TestOgImageSizeWarning(FixtureProject):
-    def og_warnings(self, png):
-        if png is not None:
-            fixtures.write_bytes(self.root, 'src/static/images/og-image.png', png)
+    def og_warnings(self, jpeg):
+        if jpeg is not None:
+            fixtures.write_bytes(self.root, 'src/static/images/og-image.jpg', jpeg)
         out = self.build()
         _errors, warnings = check_site.run_checks(out, 'https://fixture.test')
         return [msg for rel, msg in warnings if rel == 'index.html' and msg.startswith('og:image')]
 
     def test_a_1200_by_630_image_gives_no_warning(self):
-        self.assertEqual(self.og_warnings(fixtures.png_header(1200, 630)), [])
+        self.assertEqual(self.og_warnings(fixtures.jpeg_header(1200, 630)), [])
 
     def test_a_larger_image_with_the_same_ratio_gives_no_warning(self):
-        self.assertEqual(self.og_warnings(fixtures.png_header(1600, 840)), [])
+        self.assertEqual(self.og_warnings(fixtures.jpeg_header(1600, 840)), [])
 
     def test_a_square_image_warns_about_the_ratio(self):
-        warnings = self.og_warnings(fixtures.png_header(1200, 1200))
+        warnings = self.og_warnings(fixtures.jpeg_header(1200, 1200))
         self.assertEqual(len(warnings), 1)
         self.assertIn('1200x1200', warnings[0])
 
     def test_a_narrow_image_warns_even_with_the_right_ratio(self):
-        warnings = self.og_warnings(fixtures.png_header(800, 420))
+        warnings = self.og_warnings(fixtures.jpeg_header(800, 420))
         self.assertEqual(len(warnings), 1)
         self.assertIn('800x420', warnings[0])
 
     def test_a_size_the_engine_could_not_read_warns_once(self):
-        warnings = self.og_warnings(None)  # the fixture has no og-image.png: the markers are empty
+        warnings = self.og_warnings(None)  # the fixture has no og-image.jpg: the markers are empty
         self.assertEqual(len(warnings), 1)
         self.assertIn('not numbers', warnings[0])
 

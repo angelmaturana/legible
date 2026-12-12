@@ -1,0 +1,54 @@
+/* theme: estate
+   summary: Quiet luxury for property and place. Deep botanical green, limestone, restrained brass notes and spacious typography.
+   for: real estate, property advisers, architects, boutique accommodation, premium home services
+   origin: Legible original design; palette, typography and component character created for this catalogue.
+   fonts: "Iowan Old Style", "Palatino Linotype", Georgia, serif; body "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif; labels ui-monospace, "SF Mono", Menlo, Consolas, monospace.
+*/
+:root {
+  color-scheme: light;
+  --bg: #F4F4EC;
+  --bg-header: #FAFAF5;
+  --surface-2: #E8E9DE;
+  --line: #D0D4C7;
+  --edge: #647668;
+  --text: #172820;
+  --text-soft: #2D4036;
+  --text-muted: #4F6257;
+  --accent: #245545;
+  --accent-hi: #1A4235;
+  --accent-text: #FFFFFF;
+  --info-soft: #3C5C61;
+  --success: #2D6449;
+  --warn: #81521C;
+  --glow-1: #E4E8DA;
+  --glow-2: #F4F4EC;
+  --bg-alt: #E8E9DE;
+  --nav-line: #D0D4C7;
+  --overlay-1: #17282008;
+  --overlay-2: #17282010;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --font-text: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --font-label: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --r-sm: 2px;
+  --r-md: 5px;
+  --r-lg: 8px;
+}
+
+/* ---- Character ---- */
+body { background: var(--bg); }
+h1, h2 { font-family: var(--font-display); font-weight: 500; letter-spacing: -.03em; }
+h1 { line-height: 1.04; }
+h3 { font-family: var(--font-text); font-weight: 600; letter-spacing: -.01em; }
+.eyebrow { gap: 0; color: var(--accent); font: 600 .6875rem/1.3 var(--font-label); letter-spacing: .15em; text-transform: uppercase; }
+.eyebrow::before { content: none; }
+.hero .lead { color: var(--text-soft); font-family: var(--font-text); max-width: 48rem; }
+.section > h2 + .lead { padding-left: 0; border-left: 0; }
+.card { background: transparent; border: 0; border-top: 1px solid var(--edge); border-radius: 0; padding: 24px 0; }
+.card-number { color: var(--accent); font: 500 2.5rem/1 var(--font-display); }
+.dark-band { color: var(--accent-text); background: var(--accent); border: 0; border-radius: var(--r-md); }
+.dark-band .lead { color: var(--accent-text); }
+.button { border-radius: var(--r-sm); letter-spacing: .025em; }
+.button.secondary { border-color: var(--edge); background: transparent; }
+.gallery-item img, .split-media img { border: 1px solid var(--edge); border-radius: var(--r-md); }
+.footer-nav-title { color: var(--accent); font: 600 .6875rem/1.2 var(--font-label); letter-spacing: .14em; text-transform: uppercase; }
+.footer-contact-item { color: var(--accent); }

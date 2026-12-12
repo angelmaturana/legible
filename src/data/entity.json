@@ -8,7 +8,7 @@
         "email": "{{contact_email}}",
         "telephone": "{{phone_e164}}",
         "logo": "{{site_url}}/images/logo.svg",
-        "image": "{{site_url}}/images/og-image.png",
+        "image": "{{site_url}}/images/og-image.jpg",
         "address": {
             "@type": "PostalAddress",
             "addressLocality": "{{city}}",

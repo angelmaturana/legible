@@ -6,6 +6,14 @@ This file is for people who change `legible` itself: the engine, the tests, the 
 
 `legible/` and `tests/` are deliberately fixed. A change there needs a named need that `src/` cannot meet, the smallest possible diff, no new dependency, and the suite and the strict validator green. Never weaken or skip a test or a validator rule. The standard expected for engine work is in [`SKILLS.md`](SKILLS.md) (sections 5 to 7).
 
+### Architecture ownership
+
+- `legible/` owns executable engine code; `legible/resources/design/` owns the shared read-only catalogue. Do not edit shared themes, blueprints or compositions to customise one site. Keep the four starter brand assets at their canonical paths: one `favicon.ico`, `images/logo.svg` (SVG vectorial, minificación XML lossless en build), `images/og-image.jpg` and `images/apple-touch-icon.png`.
+- `legible/images.py` owns lossless PNG/JPEG/WebP/SVG processing. Keep it standard-library-only; do not introduce Pillow, external binaries or services. It must not resize, transcode, mutate source assets or claim JPEG/WebP pixel recompression. SVG minification may remove only indentation-only XML text nodes outside text-bearing contexts; it must preserve attributes, path geometry, textual content, inherited `xml:space="preserve"`, CSS, comments and metadata.
+- `src/` owns one project's facts, pages, CSS and published assets. Site-specific styling currently belongs in `src/css/site.css`. `src/design/overrides/` contains only an explanatory README: it is reserved, not loaded, and has no schema or precedence contract.
+- `docs/design/` owns the catalogue guide and manual previews; these are not runtime inputs and must not enter `dist/`. `tests/` verifies the boundaries; `dist/` is generated output only.
+- Do not implement or document an override precedence as if it already exists. A future resolver is a separate engine capability and must define its schema, collision/precedence policy and project-isolation tests before the directory becomes functional.
+
 ## Branches
 
 - `main` always builds and passes the suite. Nobody commits to it directly: every change arrives through a pull request.
@@ -35,7 +43,7 @@ Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), in E
 | `style` | CSS or formatting with no change in behaviour |
 | `chore` | Maintenance: tooling, `.gitignore`, release commits |
 
-Scopes in use: `build`, `validator`, `new-page`, `dev`, `css`, `site` (the sample site in `src/`), `agents`. A breaking change adds `!` after the type (`feat(build)!: …`) and a `BREAKING CHANGE:` footer.
+Scopes in use: `build`, `validator`, `new-page`, `design`, `dev`, `css`, `site` (the sample site in `src/`), `agents`. A breaking change adds `!` after the type (`feat(build)!: …`) and a `BREAKING CHANGE:` footer.
 
 Examples:
 
@@ -58,14 +66,27 @@ python3 -B -m unittest discover tests
 python3 legible/build.py --all
 ```
 
-Add a line to `[Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) for any change a user of `legible` would notice, and update `README.md`, `DOCUMENTATION.md`, `AGENTS.md` or `SKILLS.md` when the change touches what they describe.
+Add a line to `[Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) for any change a user of `legible` would notice, and update `README.md`, `DOCUMENTATION.md`, `AGENTS.md` or `SKILLS.md` when the change touches what they describe. For catalogue work, keep `legible/resources/design/`, [`docs/design/README.md`](docs/design/README.md), the counts and names in the other references, and `docs/design/previews/` in sync. For repository-structure changes, update the ownership map in `DOCUMENTATION.md`, the `AGENTS.md` map, this file and the override-status README; never leave an old root-level `design/` path in active instructions. A new composition needs its HTML/CSS pair, documented `use` and `avoid` guidance, at least one blueprint use case, and coverage under the theme/composition and strict-build tests. Run the focused catalogue suite with `python3 -B -m unittest discover -s tests -p test_design.py` before the full suite and strict build.
+
+**For a colour-accessibility or theme-policy change**, treat these as one coordinated contract: `legible/accessibility.py`, `tests/test_accessibility.py`, the build/generated-CSS integration tests in `tests/test_site.py`, and the 12-theme/20-composition coverage in `tests/test_design.py`. Add only a semantic pair tied to a real component or state; specify its WCAG criterion, threshold, component and rationale in `CONTRAST_RULES`. Do not duplicate calculations or maintain a second matrix in tests. Verify the focused groups and the built output:
+
+```bash
+python3 -B -m unittest discover -s tests -p test_accessibility.py
+python3 -B -m unittest discover -s tests -p test_images.py
+python3 -B -m unittest discover -s tests -p test_site.py
+python3 -B -m unittest discover -s tests -p test_design.py
+python3 legible/build.py --all
+python3 legible/check_site.py --dir dist
+```
+
+The final `check_site.py` command matters: it independently audits the CSS that was actually generated. The documented two-layer body radial glow is checked with a conservative luminance envelope; unsupported gradients and background images remain separate, non-blocking visual-review notes. `AuditReport.passed` means no blocking contrast errors; it does not erase review notes, and `--strict` escalates validator warnings rather than these notes. Never describe a note as a pass. Add regression tests for any change to the gradient tokens or supported CSS contract. Update the accessibility sections in `README.md`, `DOCUMENTATION.md`, `AGENTS.md`, `SKILLS.md` and `docs/design/README.md` when their described guarantees or limits change.
 
 ## What the version number protects
 
 `legible` follows [Semantic Versioning](https://semver.org/). The public contract is:
 
 - the files and keys a site writes: `src/data/site.json`, `src/data/entity.json`, the front matter of a page, the markers (`{{…}}`), the layout and partial slots, and the generated menu classes;
-- the command-line interface of `build.py`, `check_site.py`, `new_page.py`, `dev.py` and `run_all.py`, and the environment variables `SITE_URL`, `CSS_MINIFY` and `CHECK_STRICT`;
+- the command-line interface of `build.py`, `check_site.py`, `new_page.py`, `design.py`, `dev.py` and `run_all.py`, and the environment variables `SITE_URL`, `CSS_MINIFY` and `CHECK_STRICT`;
 - the shape of the output in `dist/` (URLs, `sitemap.xml`, `robots.txt`, `llms.txt`, JSON-LD) and the rules of the validator.
 
 | Change | Version |

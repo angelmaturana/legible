@@ -2,7 +2,45 @@
 
 All notable changes to `legible` are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). The public contract that a version number protects is described in [`CONTRIBUTING.md`](CONTRIBUTING.md#what-the-version-number-protects): a change that makes a site which used to build stop building is a MAJOR change and is marked **Breaking**.
 
+## [1.1.0] - 2026-12-12
+
+### Added
+
+- Added `legible/images.py`, a dependency-free, lossless static-image optimiser integrated into every build. It recursively scans `src/static/` for PNG, JPG/JPEG, WebP and SVG, writes only smaller validated candidates to the same paths in `dist/`, and never changes source files, dimensions, extensions, formats, pixel quality or metadata. PNG gets scanline filter selection, Adam7 support, a DEFLATE strategy search and lossless recompression of compressed ICC/text ancillary metadata using Python's standard-library `zlib`; SVG gets conservative XML whitespace compaction that preserves path data, attributes, text, comments, styles and metadata; JPEG gets safe duplicate DQT/DHT table and post-EOI cleanup; WebP gets RIFF extent validation and trailing-byte cleanup. JPEG/WebP payloads are never re-encoded or falsely reported as compressed. Atomic image outputs receive public static-file permissions (`0644`) rather than temporary-file permissions. The build reports scanned/optimised/unchanged/skipped assets and byte savings. Added focused tests for pixel equivalence, format parsing, nested discovery, source preservation and build integration.
+- Updated the starter image contract to `favicon.ico`, `images/logo.svg`, `images/og-image.jpg` and `images/apple-touch-icon.png`; removed the unused SVG favicon reference, updated header/footer, Open Graph, Twitter and JSON-LD URLs, and read OG dimensions directly from JPEG SOF markers. Updated composition image placeholders and related tests.
+
+### Changed
+
+- The size breakdown now includes optimised images. Invalid or mismatched image files are copied unchanged and reported rather than being rewritten or causing data loss.
+
 ## [Unreleased]
+
+### Changed
+
+- Corrected the technical reference to consistently list SVG as an optimiser input and to distinguish image processing from LF normalisation of text static assets; added the explicit SVG row to the per-format behaviour table.
+- Made `src/static/images/logo.svg` the canonical site logo across header, footer, Schema.org, tests and documentation. The dependency-free image optimiser now performs conservative SVG XML whitespace compaction in `dist/` only; it preserves path data, attributes, text-bearing content, comments, styles, namespaces, metadata and the original SVG format.
+
+### Added
+
+- Centralised WCAG colour accessibility in `legible/accessibility.py`: one dependency-free contrast engine owns 32 fixed semantic token pairs plus theme-specific `.dark-band` checks. It enforces 4.5:1 for all text roles and 3:1 for functional graphics, boundaries and icons; composes alpha colours over known opaque backdrops; compares unrounded ratios; and fails closed on missing, duplicate or unresolvable required tokens. Theme application audits the complete candidate stylesheet transactionally; `build.py` blocks inaccessible source CSS before touching `dist/`, even with `--no-validate`; the normal `check_site.py` path independently audits generated CSS; the documented two-layer body radial glow is checked using a conservative RGB luminance envelope, while unsupported gradients/background images remain visual-review notes. The WhatsApp float now uses darker green tokens and an explicit white icon. Added calculation, regression, transaction and build-gate tests, with the same audit reused across the 12-theme/20-composition catalogue; synchronised the user guide, technical reference, agent instructions, design catalogue and contribution workflow. This is a colour-system guardrail, not a full WCAG conformance certification.
+
+- Expanded the design catalogue to twelve themes (`noir`, `swiss`, `mediterranean`, `estate`, `play` added), ten page blueprints (`real-estate`, `clinic`, `education`, `events`, `saas` added) and twenty compositions (`team`, `comparison`, `metrics`, `features`, `cta-band`, `specifications`, `timeline`, `testimonials`, `location`, `before-after` added). This gives site authors a wider set of visual identities, goal-led page structures and reusable semantic sections while keeping the same small static-site engine. Each theme has a static preview; every composition is covered by a blueprint use case; and the full catalogue is exercised by theme, composition, blueprint and strict-build tests. No visual browser audit or runtime dependency was introduced.
+
+- Unified AI design hand-off: added the read-only `design.py plan BLUEPRINT [--theme NAME] [--format text|json]` command, which resolves a validated blueprint, default/overridden theme and ordered composition guidance into one text or JSON contract. Updated `AGENTS.md`, `README.md`, `DOCUMENTATION.md`, `docs/design/README.md` and `SKILLS.md` to use the same selection precedence and authoring workflow; added CLI, consistency and read-only tests. The owner's confirmed brand direction outranks blueprint suggestions; conditional sections remain evidence-led.
+- Three original themes (`atelier`, `cobalt`, `coast`) broaden the catalogue to seven visual directions. Each declares the complete base token contract, keeps the same contrast/accessibility checks and customises the shared components without adding dependencies, downloaded fonts, JavaScript or motion. Twelve static preview pages plus an index are available under `docs/design/previews/`; each loads the real base stylesheet and theme overlay. Blueprint theme suggestions now include the new options where appropriate.
+
+- Page blueprints: added five validated, read-only page plans (`local-service`, `hospitality`, `professional`, `product-showcase`, `portfolio`) with audience, primary goal/action, theme suggestions, ordered sections and inclusion/omission conditions. `design.py blueprint list|show|validate` exposes the catalogue; the AI workflow now selects and adapts a blueprint before choosing compositions. Blueprints are planning guides, not HTML templates, and never write project files.
+
+- Design catalogue hardening: `design.py add` can insert a composition before or after the section containing a unique HTML id (`--before ID` / `--after ID`), while the default position before `</main>` is unchanged. Inserted catalogue HTML carries a `SAMPLE COPY` marker until the author replaces the sample content and removes the marker. Theme metadata is checked before any write, page targets are restricted to `src/pages/`, and multi-file writes are staged with rollback on I/O failure.
+- Themes and section compositions, so that sites built with `legible` do not all look the same. `legible/design.py` (standard library only, writes only inside `src/`) applies a theme (`theme NAME`, reversible: `theme terminal` gives back the base byte for byte) and adds or removes a section composition (`add NAME [--page PAGE]`, `remove NAME`, `list`). The original catalogue originally held four themes (`terminal`, the default, `orchard`, `desk`, `sticker`) and ten compositions (`statement`, `split`, `facts`, `steps`, `price-list`, `gallery`, `letter`, `quote`, `faq`, `link-list`). Theme changes update the stylesheet and colour metadata only; project brand assets under `src/static/` are never inspected or modified. System fonts only, no JavaScript, no motion. The idea comes from Hallmark (`/hallmark`, MIT); the implementation is `legible`'s own (see `NOTICE`).
+- `tests/test_design.py`: the stylesheet, accessibility and smoke tests of the base run again on every theme with every composition, each composition builds alone under the strict validator, and the tool is checked for reversibility.
+
+### Changed
+
+- Removed the obsolete theme-dependent sample-logo mechanism and its unused theme-preview SVG samples. This does not remove the canonical site logo: `src/static/images/logo.svg` remains the single brand logo. Theme changes affect stylesheet tokens and theme metadata only; they never inspect or modify `src/static/`. The starter brand asset contract is exactly one `favicon.ico`, `images/logo.svg`, `images/og-image.jpg` and `images/apple-touch-icon.png`.
+- Clarified the documented ownership boundaries for `legible/resources/design/`, `docs/design/`, `src/css/site.css`, the reserved `src/design/overrides/` path and `dist/`. The override directory contains an explanatory README only: no loader, schema or precedence is implied. Aligned the accessibility references on the meaning of blocking `errors`, non-blocking `review_notes`, `--strict` and the separate `--prelaunch` sweep.
+- The template's decorative body radial glow now has an explicit WCAG 2.2 AA audit. `accessibility.py` bounds every possible blend of `--glow-1`, `--glow-2` and `--bg` with a conservative per-channel luminance envelope, then requires all text foreground tokens to remain at least 4.5:1 from that envelope. Slightly refined the default/terminal glow and its informational text token. Unsupported gradient syntaxes and CSS background images still require visual review. Added regression tests for a failing glow stop and for unsupported-gradient fallback.
+- Reorganised the repository around clear ownership boundaries without changing the design CLI: the shared themes, blueprints and compositions now live in `legible/resources/design/`; the catalogue guide and static previews live in `docs/design/`; project input remains in `src/`; tests stay in `tests/`; and `dist/` remains generated output only. Updated `design.py`, preview asset paths, tests, agent instructions and all catalogue references. `src/design/overrides/` is documented as a reserved extension point and is not loaded by the current engine.
 
 ## [1.0.2] - 2026-12-07
 
@@ -91,7 +129,8 @@ First development milestone, never tagged (labelled `1.0.0` in earlier copies of
 2. Prefix a breaking change with `**Breaking:**` and say what a site must change.
 3. To release, follow "Releasing a version" in [`CONTRIBUTING.md`](CONTRIBUTING.md#releasing-a-version).
 
-[Unreleased]: https://github.com/angelmaturana/legible/compare/v1.0.2...HEAD
+[Unreleased]: https://github.com/angelmaturana/legible/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/angelmaturana/legible/compare/v1.0.2...v1.1.0
 [1.0.2]: https://github.com/angelmaturana/legible/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/angelmaturana/legible/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/angelmaturana/legible/releases/tag/v1.0.0
