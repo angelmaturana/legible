@@ -6,6 +6,13 @@ This file is for people who change `legible` itself: the engine, the tests, the 
 
 `legible/` and `tests/` are deliberately fixed. A change there needs a named need that `src/` cannot meet, the smallest possible diff, no new dependency, and the suite and the strict validator green. Never weaken or skip a test or a validator rule. The standard expected for engine work is in [`SKILLS.md`](SKILLS.md) (sections 5 to 7).
 
+### Architecture ownership
+
+- `legible/` owns executable engine code; `legible/resources/design/` owns the shared read-only catalogue. Do not edit shared themes, blueprints, compositions or sample logos to customise one site.
+- `src/` owns one project's facts, pages, CSS and published assets. Site-specific styling currently belongs in `src/css/site.css`. `src/design/overrides/` contains only an explanatory README: it is reserved, not loaded, and has no schema or precedence contract.
+- `docs/design/` owns the catalogue guide and manual previews; these are not runtime inputs and must not enter `dist/`. `tests/` verifies the boundaries; `dist/` is generated output only.
+- Do not implement or document an override precedence as if it already exists. A future resolver is a separate engine capability and must define its schema, collision/precedence policy and project-isolation tests before the directory becomes functional.
+
 ## Branches
 
 - `main` always builds and passes the suite. Nobody commits to it directly: every change arrives through a pull request.
@@ -58,7 +65,7 @@ python3 -B -m unittest discover tests
 python3 legible/build.py --all
 ```
 
-Add a line to `[Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) for any change a user of `legible` would notice, and update `README.md`, `DOCUMENTATION.md`, `AGENTS.md` or `SKILLS.md` when the change touches what they describe. For catalogue work, keep [`design/README.md`](design/README.md), the counts and names in the other references, and the theme previews in sync. A new composition needs its HTML/CSS pair, documented `use` and `avoid` guidance, at least one blueprint use case, and coverage under the theme/composition and strict-build tests. Run the focused catalogue suite with `python3 -B -m unittest discover -s tests -p test_design.py` before the full suite and strict build.
+Add a line to `[Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) for any change a user of `legible` would notice, and update `README.md`, `DOCUMENTATION.md`, `AGENTS.md` or `SKILLS.md` when the change touches what they describe. For catalogue work, keep `legible/resources/design/`, [`docs/design/README.md`](docs/design/README.md), the counts and names in the other references, and `docs/design/previews/` in sync. For repository-structure changes, update the ownership map in `DOCUMENTATION.md`, the `AGENTS.md` map, this file and the override-status README; never leave an old root-level `design/` path in active instructions. A new composition needs its HTML/CSS pair, documented `use` and `avoid` guidance, at least one blueprint use case, and coverage under the theme/composition and strict-build tests. Run the focused catalogue suite with `python3 -B -m unittest discover -s tests -p test_design.py` before the full suite and strict build.
 
 **For a colour-accessibility or theme-policy change**, treat these as one coordinated contract: `legible/accessibility.py`, `tests/test_accessibility.py`, the build/generated-CSS integration tests in `tests/test_site.py`, and the 12-theme/20-composition coverage in `tests/test_design.py`. Add only a semantic pair tied to a real component or state; specify its WCAG criterion, threshold, component and rationale in `CONTRAST_RULES`. Do not duplicate calculations or maintain a second matrix in tests. Verify the focused groups and the built output:
 
@@ -70,7 +77,7 @@ python3 legible/build.py --all
 python3 legible/check_site.py --dir dist
 ```
 
-The final `check_site.py` command matters: it independently audits the CSS that was actually generated and prints any non-blocking visual-review notes. Do not describe a gradient/background-image note as a pass. Update the accessibility sections in `README.md`, `DOCUMENTATION.md`, `AGENTS.md`, `SKILLS.md` and `design/README.md` when their described guarantees or limits change.
+The final `check_site.py` command matters: it independently audits the CSS that was actually generated. The documented two-layer body radial glow is checked with a conservative luminance envelope; unsupported gradients and background images remain separate, non-blocking visual-review notes. `AuditReport.passed` means no blocking contrast errors; it does not erase review notes, and `--strict` escalates validator warnings rather than these notes. Never describe a note as a pass. Add regression tests for any change to the gradient tokens or supported CSS contract. Update the accessibility sections in `README.md`, `DOCUMENTATION.md`, `AGENTS.md`, `SKILLS.md` and `docs/design/README.md` when their described guarantees or limits change.
 
 ## What the version number protects
 

@@ -63,9 +63,46 @@ class TestStylesheetAudit(unittest.TestCase):
         self.assertTrue(any(rule.foreground == 'accent' and rule.background == 'overlay-2'
                             and rule.backdrop == 'bg-header' for rule in accessibility.CONTRAST_RULES))
 
-    def test_gradient_is_explicitly_a_manual_review_case(self):
+    def test_supported_body_gradient_is_audited_without_a_manual_review_note(self):
         report = accessibility.audit_stylesheet(self.css)
-        self.assertTrue(any('gradient' in note for note in report.review_notes))
+        self.assertTrue(report.passed, accessibility.format_failures(report))
+        self.assertFalse(any('gradient' in note for note in report.review_notes))
+        self.assertGreaterEqual(report.checked_pairs, 39)
+
+    def test_body_gradient_stop_regression_is_blocking(self):
+        broken = self.css.replace('--glow-1: #0D3742;', '--glow-1: #0F3D49;')
+        report = accessibility.audit_stylesheet(broken)
+        details = '\n'.join(item.render() if hasattr(item, 'render') else str(item) for item in report.errors)
+        self.assertIn('Body radial-gradient background text', details)
+        self.assertIn('--info-soft', details)
+        self.assertIn('1.4.3', details)
+
+    def test_unsupported_gradient_remains_a_manual_review_case(self):
+        unsupported = self.css.replace(
+            'radial-gradient(560px 360px at 6% 0, var(--glow-1), transparent)',
+            'conic-gradient(var(--glow-1), transparent)',
+        )
+        report = accessibility.audit_stylesheet(unsupported)
+        self.assertTrue(any('gradient outside the statically supported' in note
+                            for note in report.review_notes))
+
+    def test_extra_gradient_stops_are_not_mistaken_for_the_supported_contract(self):
+        unsupported = self.css.replace(
+            'var(--glow-1), transparent) 0 0 / 100% 520px no-repeat',
+            'var(--glow-1), #FFFFFF, transparent) 0 0 / 100% 520px no-repeat',
+        )
+        report = accessibility.audit_stylesheet(unsupported)
+        self.assertTrue(any('gradient outside the statically supported' in note
+                            for note in report.review_notes))
+
+    def test_gradient_declared_in_background_image_is_not_hidden_by_supported_shorthand(self):
+        unsupported = self.css.replace(
+            'body {\n  margin: 0;',
+            'body {\n  background-image: linear-gradient(red, blue);\n  margin: 0;',
+        )
+        report = accessibility.audit_stylesheet(unsupported)
+        self.assertTrue(any('background-image contains a gradient' in note
+                            for note in report.review_notes))
 
     def test_duplicate_root_tokens_are_rejected(self):
         broken = self.css.replace('--bg: #0E131A;', '--bg: #0E131A;\n  --bg: #FFFFFF;')

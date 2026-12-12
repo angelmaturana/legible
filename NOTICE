@@ -7,8 +7,8 @@ Hallmark
 https://github.com/Nutlope/hallmark
 Copyright (c) 2026 Hallmark contributors. MIT License.
 
-The idea of a catalogue of themes, so that generated sites do not converge on one look, comes from Hallmark.
-The themes orchard, desk and sticker in design/themes/ adapt colour values and design notes from Hallmark's
+The idea of a catalogue of themes, so that generated sites do not converge on one look, comes from Hallmark. The shared catalogue is stored under legible/resources/design/; static previews are documentation under docs/design/previews/.
+The themes orchard, desk and sticker in legible/resources/design/themes/ adapt colour values and design notes from Hallmark's
 Garden, Coral and Sticker themes. All other Legible themes, all page blueprints, all section compositions,
 the preview pages and the Python tooling in legible/design.py are original. Legible's implementation uses
 system fonts instead of web fonts, no JavaScript and no motion.

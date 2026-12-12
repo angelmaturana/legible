@@ -19,12 +19,16 @@
 
 ```text
 legible/
-  common.py       MIN_PYTHON, BuildError, site.json loading, read/write (LF), report
-  accessibility.py WCAG colour math, semantic contrast policy and diagnostics
-  build.py        src/ -> dist/ ; mandatory accessibility preflight, then build
-  check_site.py   validates dist/ and its generated CSS (--strict, --prelaunch)
-  minify.py      CSS and HTML minifiers      dev.py  local server that rebuilds      run_all.py  tests, build, server
-  new_page.py    a page from a JSON file     design.py  blueprints, themes and compositions from design/
+  common.py          MIN_PYTHON, BuildError, site.json loading, read/write (LF), report
+  accessibility.py  WCAG colour math, semantic contrast policy and diagnostics
+  build.py           src/ -> dist/ ; mandatory accessibility preflight, then build
+  check_site.py      validates dist/ and its generated CSS (--strict, --prelaunch)
+  minify.py          CSS and HTML minifiers
+  dev.py             local server that rebuilds
+  run_all.py         tests, build and server
+  new_page.py        a page from a JSON file
+  design.py          catalogue-driven themes, blueprints and compositions
+  resources/design/  shared themes, blueprints, compositions and sample assets
 ```
 
 `build.py` does the following, in this order. Nothing is read when a module is imported.
@@ -41,7 +45,7 @@ Commands (run from the project root):
 |---|---|
 | `python3 legible/build.py --all` | Build, validate and print a notice while example data is left (never a failure for that) |
 | `python3 legible/build.py [--out FOLDER] [--minify true\|false] [--no-validate] [--strict]` | Build with those options |
-| `python3 legible/check_site.py [--dir DIR] [--site-url URL] [--strict]` | Validate a built folder, including its generated `css/site.css`; prints non-blocking visual-review notes for unresolved background effects; `--strict` makes warnings fail |
+| `python3 legible/check_site.py [--dir DIR] [--site-url URL] [--strict]` | Validate a built folder, including its generated `css/site.css`; prints separate, non-blocking visual-review notes for unresolved background effects; `--strict` makes validator warnings fail, not visual-review notes |
 | `python3 legible/check_site.py --prelaunch` | List every example value still left; exit 1 while there is any |
 | `python3 legible/dev.py` | Build into `.dev-dist/` and serve it on `http://localhost:3001/`, rebuilding on changes |
 | `python3 -B -I legible/design.py list \| theme NAME \| add NAME [--page PAGE] [--before ID \| --after ID] \| remove NAME \| blueprint list/show/validate \| plan BLUEPRINT [--theme NAME] [--format text\|json]` | Page blueprints, themes, section compositions and the unified read-only design plan (see "Themes, blueprints and compositions") |
@@ -52,17 +56,30 @@ Environment: `SITE_URL` overrides `site_url`. Under `--all`, minifying and stric
 ## Structure
 
 ```text
+legible/
+  *.py                         reusable engine code and CLI tools
+  resources/design/
+    assets/                    sample logos used by the theme tool
+    blueprints/                validated page-planning contracts
+    compositions/              reusable section HTML/CSS pairs
+    themes/                    shared visual systems
 src/
-  data/site.json    facts and settings          data/entity.json   JSON-LD of the main node and the site
-  layout.html       shared shell                partials/          header.html, footer.html
-  pages/            one folder per page (index.html inside), plus 404.html
-  css/site.css      one stylesheet; every colour is a token in :root
-  static/           copied as they are: favicon.ico, robots.txt, llms.txt, images/
-tests/              fixtures.py, report_cases.py, test_engine.py, test_build_directed.py, test_accessibility.py,
-                    test_site.py, test_validator*.py (rules, branches, console, infra, golden), golden/ (validator output),
-                    new_page_kit.py and test_new_page*.py (the page generator), test_design.py (blueprints, themes and compositions)
-design/             the catalogue: blueprints/<name>.json, themes/<name>.css, compositions/<name>.html + .css, previews/<theme>.html
+  data/                        facts and site configuration
+  layout.html, partials/       shared site shell and fragments
+  pages/                       one folder per page (index.html inside), plus 404.html
+  css/site.css                 the site's single stylesheet and applied design
+  static/                      published resources: favicon, robots.txt, llms.txt, images/
+  design/overrides/
+    README.md                  reserved extension point; no override loader exists yet
+tests/                          fixtures, unit/integration tests and validator golden files
+docs/
+  design/
+    README.md                  catalogue guide and authoring contract
+    previews/                  manual static previews; not runtime resources or build inputs
+dist/                           generated output only; never engine source or catalogue files
 ```
+
+**Ownership and dependency direction:** engine code in `legible/` consumes its read-only shared resources in `legible/resources/`; those shared resources never depend on a particular site. `src/` is the project-specific input, and `dist/` is generated output only. Tests and documentation remain outside the runtime engine. `src/design/overrides/` is a reserved extension point and currently contains only its explanatory `README.md`: there is no override file schema, resolver, automatic fallback or precedence rule, and neither `design.py` nor `build.py` reads it. Until an explicit override feature is implemented and tested, keep project-specific visual changes in `src/css/site.css`. Theme previews live in `docs/design/previews/` and are excluded from production builds.
 
 A page's URL is its folder: `src/pages/contact/index.html` is `/contact/`, `src/pages/index.html` is `/`, `404.html` is `/404.html`. A new page is a new folder (copy `example/`, or run `legible/new_page.py`, see "Creating pages with `new_page.py`"); a new slug is a renamed folder plus its `nav`/`legal_nav` entry and links.
 
@@ -271,11 +288,23 @@ A failed validation exits non-zero, so the host will not publish a broken build.
 
 ## Themes, blueprints and compositions
 
-`design/` contains 12 themes, 10 validated page blueprints, 20 section compositions and static theme previews. The expansion widens the kinds of visual identities and site goals that can be served without changing the build engine or adding runtime dependencies. A **blueprint** is a read-only page plan (audience, goal, ordered sections, primary action and inclusion conditions); a **theme** controls the visual identity; a **composition** provides reusable section HTML and CSS. Together they separate the decisions that are often mixed into one-off page markup: what the site must achieve, how it should look, and how each section should present its content. `legible/design.py` reads and validates blueprints and applies themes/compositions to a site. Like `new_page.py`, it is a stand-alone script (standard library only), it writes only inside `src/`, it never changes the build, the validator or the tests, and it states no fact of its own. The catalogue and its rules for new pieces are in [`design/README.md`](design/README.md). Static theme previews are served from `design/previews/` with `python3 -m http.server 8000`; they are examples for manual inspection and are not part of the production build.
+`legible/resources/design/` contains the 12 shared themes, 10 validated page blueprints, 20 section compositions and sample logo assets. These files are owned by the engine, shared by every site and kept separate from executable Python code. A **blueprint** is a read-only page plan (audience, goal, ordered sections, primary action and inclusion conditions); a **theme** controls the visual identity; a **composition** provides reusable section HTML and CSS. Together they separate what the site must achieve, how it should look and how each section should present its content. `legible/design.py` reads and validates this catalogue and applies themes/compositions to one project's `src/`; its `theme`, `add` and `remove` commands do not edit the engine catalogue. The script is standard-library-only and does not change the build, validator or tests. The catalogue guide is [`docs/design/README.md`](docs/design/README.md). Static theme previews are served from `docs/design/previews/` with `python3 -m http.server 8000` and `http://localhost:8000/docs/design/previews/`; they load the real catalogue CSS but are documentation assets, not runtime resources or production build inputs.
+
+### Project-specific design and the reserved overrides path
+
+| Need | Current location | Current engine behaviour |
+|---|---|---|
+| Use a shared visual identity | `legible/resources/design/themes/` via `python3 -B -I legible/design.py theme NAME` | The theme is applied to the project's `src/css/site.css`; related `theme_color`, `color-scheme` and eligible sample-logo changes are staged transactionally. |
+| Add/remove a shared section composition | `legible/resources/design/compositions/` via `design.py add/remove` | HTML is written/printed for pages under `src/pages/`; composition CSS is written into `src/css/site.css`. |
+| Make a site-specific CSS adjustment | `src/css/site.css` | Active project stylesheet; custom rules must preserve the token-only colour contract and pass the shared accessibility audit. |
+| Propose a future site-owned theme/composition override | `src/design/overrides/` | **Reserved only.** The directory currently contains `README.md`; no schema, loader, fallback or precedence is implemented. Files placed there are ignored and do not affect a build. |
+| Read about or preview the catalogue | `docs/design/README.md` and `docs/design/previews/` | Documentation only; not copied into `dist/` and never used as runtime input. |
+
+Do not put per-site assets in `legible/resources/design/`, and do not put override files in `src/design/overrides/` expecting them to work. Until a separately approved override resolver exists, use the public theme/composition commands and `src/css/site.css`. Any future resolver must define its schema, conflict handling and precedence explicitly, preserve transactional theme validation, and include isolation tests proving one project's overrides cannot mutate another project's shared catalogue.
 
 | Command | Writes |
 |---|---|
-| `theme NAME` | The theme's values over the same tokens in the first `:root` of `site.css` (tokens the base lacks go between `/* theme tokens */` and `/* end of theme tokens */`); its rules as section 11 (`/* ---- 11. Theme: NAME ---- */` … `/* ---- end of theme ---- */`); `theme_color` in `site.json` (= `--bg`) and the `color-scheme` meta in `layout.html`; while `logo.svg` is still legible's sample, the sample drawn for that background (`design/assets/`), never a business's own logo |
+| `theme NAME` | The theme's values over the same tokens in the first `:root` of `site.css` (tokens the base lacks go between `/* theme tokens */` and `/* end of theme tokens */`); its rules as section 11 (`/* ---- 11. Theme: NAME ---- */` … `/* ---- end of theme ---- */`); `theme_color` in `site.json` (= `--bg`) and the `color-scheme` meta in `layout.html`; while `logo.svg` is still legible's sample, the sample drawn for that background (`legible/resources/design/assets/`), never a business's own logo |
 | `add NAME [--page PAGE] [--before ID \| --after ID]` | The composition's CSS as a section 12 block (`/* ---- 12. Composition: NAME ---- */` … `/* ---- end of composition: NAME ---- */`), once; with `--page`, its marked `<section>` is inserted before/after a complete existing section or before `</main>`; without it, the HTML is printed |
 | `remove NAME` | Takes that CSS block out and names the pages whose HTML still uses its classes |
 | `list` | Writes nothing: themes, page blueprints and compositions with their summaries |
@@ -303,9 +332,11 @@ A failed validation exits non-zero, so the host will not publish a broken build.
 
 This is a semantic matrix, not a Cartesian product of every colour against every background. Every pair must correspond to an actual component or state. Missing required tokens, duplicate `:root` declarations, unresolved token references, unsupported colour values, cyclic references and translucent backgrounds without a known opaque backdrop fail closed. The supported colour parser handles `#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA`, `rgb()`/`rgba()` values and `transparent`; token references through `var()` (including a fallback) are resolved recursively. It is intentionally not a complete CSS parser and does not evaluate arbitrary CSS expressions, selectors, browser cascade, images or computed styles.
 
-The module's reusable calculations are `parse_color()`, `composite()`, `relative_luminance()`, `contrast_ratio()` and `meets_contrast()`. `audit_stylesheet(css, source=...)` returns an `AuditReport` with build-blocking `errors`, non-blocking `review_notes`, `checked_pairs` and a `passed` property. `format_failures()` renders blocking diagnostics; `format_review_notes()` renders visual-review notes. Do not duplicate these functions, the thresholds or the matrix elsewhere.
+The module's reusable calculations are `parse_color()`, `composite()`, `relative_luminance()`, `contrast_ratio()` and `meets_contrast()`. `audit_stylesheet(css, source=...)` returns an `AuditReport` with build-blocking `errors`, non-blocking `review_notes`, `checked_pairs` and a `passed` property. **`passed` means only that `errors` is empty; it does not mean there are no `review_notes` or that the page has full WCAG conformance.** `format_failures()` renders blocking diagnostics; `format_review_notes()` renders visual-review notes. Do not duplicate these functions, the thresholds or the matrix elsewhere.
 
-Gradients and CSS background images that cannot be proven statically are surfaced as non-blocking review notes. A note is **not** a pass: it means the rendered result needs inspection. Running the ordinary validator directly prints these notes:
+**Supported body gradient.** The template's two-layer radial glow (`--glow-1` over `--glow-2` over `--bg`) is now audited rather than left as a generic manual-review warning. The auditor builds a conservative per-channel RGB envelope from those three opaque colours. Every browser-composited result of the two translucent layers must lie inside that envelope; the auditor then proves that each body text/foreground token (`--text`, `--text-soft`, `--text-muted`, `--accent`, `--info-soft`, `--success`, `--warn`) remains at least 4.5:1 from the entire envelope. This deliberately checks more combinations than the actual gradient geometry can render. If a foreground luminance falls inside the conservative envelope, the audit fails closed instead of assuming it passes. The gradient palette has been adjusted slightly to preserve margin, without removing the visual glows.
+
+Other gradient syntaxes, CSS background images and effects that do not match this explicit contract remain non-blocking visual-review notes. A note is **not** a pass: it means the rendered result needs inspection. These notes are separate from validator warnings and remain non-blocking even with `check_site.py --strict`; strict mode escalates validator warnings only. The normal validator prints any remaining notes:
 
 ```bash
 python3 legible/check_site.py --dir dist
@@ -323,7 +354,7 @@ The same `audit_stylesheet()` is called at three boundaries:
 
 #### Tests and limits
 
-`tests/test_accessibility.py` protects the calculation and central policy: black/white contrast, alpha composition, required backdrops, RGB syntax, exact thresholds, missing/duplicate tokens, WhatsApp regression and unresolved-gradient review notes. `tests/test_site.py` protects the build preflight (including `--no-validate` and preservation of existing output) and the generated-CSS audit. `tests/test_design.py` applies the same checks to all 12 themes with all 20 compositions and verifies that an inaccessible theme is rejected without partial writes. Run the focused groups with:
+`tests/test_accessibility.py` protects the calculation and central policy: black/white contrast, alpha composition, required backdrops, RGB syntax, exact thresholds, missing/duplicate tokens, WhatsApp regression, supported-gradient enforcement and fallback review notes for unsupported gradients. `tests/test_site.py` protects the build preflight (including `--no-validate` and preservation of existing output) and the generated-CSS audit. `tests/test_design.py` applies the same checks to all 12 themes with all 20 compositions and verifies that an inaccessible theme is rejected without partial writes. Run the focused groups with:
 
 ```bash
 python3 -B -m unittest discover -s tests -p test_accessibility.py
@@ -331,7 +362,7 @@ python3 -B -m unittest discover -s tests -p test_site.py
 python3 -B -m unittest discover -s tests -p test_design.py
 ```
 
-This audit guarantees only the known colour relationships represented in the design system; it is **not a certification of full WCAG 2.2 conformance**. Criterion 1.4.1 (meaning must not depend on colour alone), images, charts, backgrounds that need visual inspection, rendered focus visibility and geometry, keyboard operation, semantic markup and assistive-technology support need separate review. Criterion 2.4.11 concerns focus not being entirely obscured; it is not a contrast threshold. The WhatsApp float uses an explicitly declared white icon and darker green normal/hover tokens that meet the 3:1 non-text threshold.
+This audit guarantees only the known colour relationships represented in the design system; it is **not a certification of full WCAG 2.2 conformance**. Automated browser audits such as Lighthouse or PageSpeed Insights are useful supplementary checks, but a report with no contrast findings does not certify all WCAG criteria or replace manual inspection. Criterion 1.4.1 (meaning must not depend on colour alone), images, charts, backgrounds that need visual inspection, rendered focus visibility and geometry, keyboard operation, semantic markup and assistive-technology support need separate review. Criterion 2.4.11 concerns focus not being entirely obscured; it is not a contrast threshold. The WhatsApp float uses an explicitly declared white icon and darker green normal/hover tokens that meet the 3:1 non-text threshold.
 
 ## Brand and design notes
 

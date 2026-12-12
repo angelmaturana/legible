@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""legible: plan a site's structure with a blueprint, then apply themes and section compositions from design/.
+"""legible: plan a site's structure with a blueprint, then apply themes and section compositions from the engine catalogue.
 
 Standard library only. Run it from the project root:
 
@@ -41,7 +41,10 @@ if str(LEGIBLE) not in sys.path:
     sys.path.insert(0, str(LEGIBLE))
 import accessibility  # noqa: E402
 
-CATALOGUE = LEGIBLE.parent / 'design'
+# Shared, read-only engine resources are resolved from this module, never from a site's src/ tree.
+CATALOGUE = LEGIBLE / 'resources' / 'design'
+# Manual previews are documentation assets and intentionally remain outside runtime resources.
+PREVIEWS = LEGIBLE.parent / 'docs' / 'design' / 'previews'
 DEFAULT_THEME = 'terminal'
 SLUG = re.compile(r'[a-z0-9]+(-[a-z0-9]+)*$')
 ROOT_RE = re.compile(r':root\s*\{(.*?)\n\}', re.S)
@@ -52,7 +55,7 @@ THEME_OPEN = '/* ---- 11. Theme: '
 THEME_CLOSE = '/* ---- end of theme ---- */'
 COMP_OPEN = '/* ---- 12. Composition: {} ---- */'
 COMP_CLOSE = '/* ---- end of composition: {} ---- */'
-SAMPLE_LOGOS = {'dark': 'logo-on-dark.svg', 'light': 'logo-on-light.svg'}   # in design/assets/
+SAMPLE_LOGOS = {'dark': 'logo-on-dark.svg', 'light': 'logo-on-light.svg'}   # in legible/resources/design/assets/
 HEADER_RE = re.compile(r'^\s*(?:/\*|<!--)(.*?)(?:\*/|-->)', re.S)
 
 
@@ -656,7 +659,7 @@ def validate_blueprints(catalogue=CATALOGUE):
     """Validate every blueprint and the themes/compositions it references."""
     names_found = blueprint_names(catalogue)
     if not names_found:
-        raise Problem('design/blueprints contains no JSON blueprints')
+        raise Problem('the shared catalogue contains no JSON blueprints under blueprints/')
     for slug in names_found:
         read_blueprint(slug, catalogue)
     return names_found

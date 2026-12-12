@@ -316,19 +316,19 @@ class TestStylesheetAccessibility(TemplateCopy):
         self.assertFalse(accessibility.meets_contrast(2.999, 3.0))
         self.assertTrue(accessibility.meets_contrast(3.0, 3.0))
 
-    def test_unresolved_gradient_is_reported_for_visual_review_not_marked_as_a_pass(self):
+    def test_effective_body_background_is_not_left_as_an_unresolved_gradient(self):
         report = accessibility.audit_stylesheet(self.css, source='src/css/site.css')
+        self.assertTrue(report.passed, accessibility.format_failures(report, 'src/css/site.css'))
+        self.assertFalse(any('gradient' in note for note in report.review_notes))
         body_rules = re.findall(r'(?<![\w.-])body\s*\{([^{}]*)\}', self.css)
         last_background = ''
         if body_rules:
             declarations = dict((name.strip(), value.strip()) for name, value in
                                 (part.split(':', 1) for part in body_rules[-1].split(';') if ':' in part))
             last_background = declarations.get('background', '')
-        active_gradient = 'gradient(' in last_background.lower()
-        found_gradient_note = any('gradient' in note for note in report.review_notes)
-        self.assertEqual(found_gradient_note, active_gradient,
-                         'a later theme background override must suppress the base body-gradient review note')
-        self.assertTrue(report.passed, 'a visual-review note is non-blocking and is not an automatic failure')
+        if 'gradient(' in last_background.lower():
+            self.assertGreaterEqual(report.checked_pairs, 39,
+                                    'the default radial gradient must add seven foreground checks')
 
     def test_build_accessibility_gate_cannot_be_bypassed_or_destroy_existing_output(self):
         css_path = self.root / 'src' / 'css' / 'site.css'

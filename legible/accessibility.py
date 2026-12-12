@@ -316,8 +316,145 @@ def _token_name(value):
     return match.group(1) if match else None
 
 
-def _review_unresolved_effects(css, report):
-    """Flag active gradients/background images for human review; do not claim a static pass."""
+def _split_css_top_level(value, delimiter=','):
+    """Split a CSS value at delimiters outside functions and quoted strings."""
+    parts, start, depth, quote = [], 0, 0, None
+    escaped = False
+    for index, char in enumerate(value):
+        if quote:
+            if escaped:
+                escaped = False
+            elif char == '\\':
+                escaped = True
+            elif char == quote:
+                quote = None
+            continue
+        if char in ('"', "'"):
+            quote = char
+        elif char == '(':
+            depth += 1
+        elif char == ')':
+            depth = max(0, depth - 1)
+        elif char == delimiter and depth == 0:
+            parts.append(value[start:index].strip())
+            start = index + 1
+    parts.append(value[start:].strip())
+    return parts
+
+
+def _audit_supported_body_gradient(background, tokens, report):
+    """Audit Legible's two-layer radial glow across every opacity combination.
+
+    This deliberately supports only the documented body background contract:
+    glow-1 over glow-2 over the opaque --bg surface. A conservative per-channel
+    RGB envelope contains every possible opacity blend and overlap, including
+    combinations the actual gradient geometry never produces. Other gradient
+    syntaxes remain a manual-review case.
+    """
+    layers = _split_css_top_level(background)
+    if len(layers) != 3:
+        return False
+
+    def is_glow_layer(layer, token):
+        prefix = 'radial-gradient('
+        if not layer.lower().startswith(prefix):
+            return False
+        depth = 0
+        closing = None
+        for index, character in enumerate(layer[len('radial-gradient'):], start=len('radial-gradient')):
+            if character == '(':
+                depth += 1
+            elif character == ')':
+                depth -= 1
+                if depth == 0:
+                    closing = index
+                    break
+        if closing is None:
+            return False
+        arguments = _split_css_top_level(layer[len(prefix):closing])
+        return (
+            len(arguments) == 3
+            and re.fullmatch(r'var\(\s*' + re.escape(token) + r'\s*\)', arguments[1], re.I)
+            and arguments[2].strip().lower() == 'transparent'
+        )
+
+    if not (is_glow_layer(layers[0], '--glow-1')
+            and is_glow_layer(layers[1], '--glow-2')
+            and re.fullmatch(r'var\(\s*--bg\s*\)', layers[2], re.I)):
+        return False
+
+    foreground_names = (
+        '--text', '--text-soft', '--text-muted', '--accent',
+        '--info-soft', '--success', '--warn',
+    )
+    required_names = (*foreground_names, '--bg', '--glow-1', '--glow-2')
+    missing = [name for name in required_names if name not in tokens]
+    if missing:
+        report.errors.append(
+            'body radial gradient cannot be audited; missing required colour token(s): '
+            + ', '.join(missing)
+        )
+        return True
+
+    try:
+        resolved = {name: _resolve(tokens[name], tokens) for name in required_names}
+        if any(colour[3] < 1 for colour in resolved.values()):
+            raise ValueError('gradient, surface and text tokens must resolve to opaque colours')
+    except (ValueError, TypeError) as exc:
+        report.errors.append(f'body radial gradient cannot be audited: {exc}')
+        return True
+
+    base = resolved['--bg']
+    glow_1 = resolved['--glow-1']
+    glow_2 = resolved['--glow-2']
+
+    # Every CSS result is a convex blend of these three opaque colours. Therefore
+    # each rendered RGB channel is bounded by the per-channel minima/maxima below.
+    # Relative luminance is monotonic in every sRGB channel, so these two synthetic
+    # colours provide a conservative luminance envelope for every opacity/overlap.
+    vertices = (base, glow_1, glow_2)
+    lower_bound = tuple(min(colour[channel] for colour in vertices) for channel in range(3)) + (1.0,)
+    upper_bound = tuple(max(colour[channel] for colour in vertices) for channel in range(3)) + (1.0,)
+    minimum_background = relative_luminance(lower_bound)
+    maximum_background = relative_luminance(upper_bound)
+
+    gradient_description = 'radial-gradient(--glow-1 / --glow-2 / --bg)'
+    for foreground_name in foreground_names:
+        foreground = resolved[foreground_name]
+        foreground_luminance = relative_luminance(foreground)
+        if foreground_luminance < minimum_background:
+            effective_background = lower_bound
+            # The darkest possible background is the limiting case for dark text.
+            high, low = minimum_background, foreground_luminance
+        elif foreground_luminance > maximum_background:
+            effective_background = upper_bound
+            high, low = foreground_luminance, maximum_background
+        else:
+            report.errors.append(
+                f'body radial gradient cannot be certified for {foreground_name}: '
+                f'its luminance falls inside the conservative blend envelope '
+                f'({_hex(lower_bound)}–{_hex(upper_bound)}); adjust the foreground or glow tokens '
+                'so the full envelope remains at least 4.5:1 away.'
+            )
+            report.checked_pairs += 1
+            continue
+
+        actual = (high + 0.05) / (low + 0.05)
+        report.checked_pairs += 1
+        if not meets_contrast(actual, 4.5):
+            rule = ContrastRule(
+                foreground_name.lstrip('-'), 'body-gradient', 4.5, '1.4.3',
+                f'Body radial-gradient background text ({foreground_name})',
+                rationale='Uses a conservative per-channel luminance envelope for every blend of the two CSS glow layers.',
+            )
+            report.errors.append(ContrastFailure(
+                rule, actual, tokens[foreground_name], gradient_description, _hex(effective_background)
+            ))
+    return True
+
+
+def _review_unresolved_effects(css, tokens, report):
+    """Audit Legible's supported body glows and flag other unresolved visual effects."""
     clean = COMMENT_RE.sub('', css)
     declarations_by_selector = {}
     for selectors, declarations in _css_rules(clean):
@@ -327,10 +464,18 @@ def _review_unresolved_effects(css, report):
     body = declarations_by_selector.get('body', {})
     background = body.get('background', '')
     background_image = body.get('background-image', '')
-    active = ' '.join((background, background_image)).lower()
-    if re.search(r'(?:repeating-)?(?:linear|radial|conic)-gradient\s*\(', active):
+    gradient_pattern = r'(?:repeating-)?(?:linear|radial|conic)-gradient\s*\('
+    background_has_gradient = bool(re.search(gradient_pattern, background, re.I))
+    image_has_gradient = bool(re.search(gradient_pattern, background_image, re.I))
+    if background_has_gradient:
+        supported = _audit_supported_body_gradient(background, tokens, report)
+        if not supported:
+            report.review_notes.append(
+                'body background contains a gradient outside the statically supported two-layer radial-glow contract; inspect rendered text contrast visually.'
+            )
+    if image_has_gradient:
         report.review_notes.append(
-            'body background contains an active gradient; verify text contrast at every gradient stop and overlaid area visually.'
+            'body background-image contains a gradient outside the supported background shorthand; inspect rendered text contrast visually.'
         )
     for selector, declarations in declarations_by_selector.items():
         image_value = declarations.get('background-image', '') + ' ' + declarations.get('background', '')
@@ -357,7 +502,7 @@ def audit_stylesheet(css, source='site.css'):
     for rule in CONTRAST_RULES:
         _check_rule(rule, tokens, report)
     _audit_dark_bands(css, tokens, report)
-    _review_unresolved_effects(css, report)
+    _review_unresolved_effects(css, tokens, report)
     return report
 
 

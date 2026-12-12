@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests of `legible/design.py` and of the catalogue in `design/` (themes and section compositions).
+"""Tests of `legible/design.py` and its engine-owned catalogue resources (themes and section compositions).
 
     python3 -B -m unittest discover tests
 
@@ -68,6 +68,16 @@ for _theme in THEMES:
 class TestCatalogue(unittest.TestCase):
     """What every file of the catalogue must carry, read from the files themselves."""
 
+    def test_catalogue_is_engine_owned_and_previews_are_documentation_only(self):
+        self.assertTrue((design.CATALOGUE / 'themes').is_dir())
+        self.assertTrue((design.CATALOGUE / 'blueprints').is_dir())
+        self.assertTrue((design.CATALOGUE / 'compositions').is_dir())
+        self.assertTrue((design.CATALOGUE / 'assets').is_dir())
+        self.assertFalse((REPO / 'design').exists(), 'the former root-level catalogue must stay removed')
+        self.assertFalse((design.CATALOGUE / 'previews').exists(), 'manual previews do not belong to runtime resources')
+        self.assertTrue((design.PREVIEWS / 'index.html').is_file())
+        self.assertTrue((REPO / 'docs' / 'design' / 'README.md').is_file())
+
     def test_the_default_theme_exists(self):
         self.assertIn(design.DEFAULT_THEME, THEMES)
         self.assertEqual(len(THEMES), 12)
@@ -82,19 +92,26 @@ class TestCatalogue(unittest.TestCase):
                 self.assertEqual(fields['theme'], slug)
 
     def test_every_theme_has_a_static_preview_using_the_real_stylesheets(self):
-        previews = design.CATALOGUE / 'previews'
+        previews = design.PREVIEWS
         index = (previews / 'index.html').read_text(encoding='utf-8')
         for slug in THEMES:
             with self.subTest(theme=slug):
                 preview = previews / f'{slug}.html'
-                self.assertTrue(preview.is_file(), f'missing design/previews/{slug}.html')
+                self.assertTrue(preview.is_file(), f'missing docs/design/previews/{slug}.html')
                 html = preview.read_text(encoding='utf-8')
-                self.assertIn(f'../themes/{slug}.css', html)
-                self.assertIn('../../src/css/site.css', html)
+                self.assertIn(f'../../../legible/resources/design/themes/{slug}.css', html)
+                self.assertIn('../../../src/css/site.css', html)
+                for href in re.findall(r'<link\b[^>]*\bhref="([^"]+)"', html):
+                    target = (preview.parent / href).resolve()
+                    self.assertTrue(target.is_file(), f'{preview.relative_to(REPO)} has a broken stylesheet link: {href}')
                 self.assertIn('<meta name="viewport"', html)
                 self.assertIn('aria-labelledby=', html)
                 self.assertIn(f'href="{slug}.html"', index)
         self.assertIn('design catalogue previews', index)
+        self.assertIn('../../../legible/resources/design/compositions/link-list.css', index)
+        for href in re.findall(r'<link\b[^>]*\bhref="([^"]+)"', index):
+            target = (previews / href).resolve()
+            self.assertTrue(target.is_file(), f'docs/design/previews/index.html has a broken stylesheet link: {href}')
 
     def test_every_theme_sets_every_token_of_the_default_one(self):
         """Otherwise a value of the previous theme would stay behind when the theme changes."""
@@ -326,7 +343,7 @@ class TestThemeTool(test_site.TemplateCopy):
         logo = self.root / 'src/static/images/logo.svg'
         assets = design.CATALOGUE / 'assets'
         self.assertEqual(logo.read_bytes(), (assets / 'logo-on-dark.svg').read_bytes(),
-                         'design/assets/logo-on-dark.svg must be a copy of the sample logo of the base')
+                         'legible/resources/design/assets/logo-on-dark.svg must be a copy of the sample logo of the base')
         design.apply_theme(self.root, 'orchard')
         self.assertEqual(logo.read_bytes(), (assets / 'logo-on-light.svg').read_bytes())
         self.assertNotIn(b'#ffffff', logo.read_bytes().lower(), 'white letters vanish on a light background')
@@ -378,6 +395,18 @@ class TestThemeTool(test_site.TemplateCopy):
             design.apply_theme(self.root, 'orchard', bad)
         self.assertIn('WCAG 2.2', str(caught.exception))
         self.assertEqual(snapshot(self.root), before, 'no target file may change when a theme fails contrast')
+
+    def test_body_gradient_regression_is_rejected_transactionally(self):
+        before = snapshot(self.root)
+        bad = self.root / 'bad-gradient-catalogue'
+        shutil.copytree(design.CATALOGUE, bad)
+        theme = bad / 'themes' / 'terminal.css'
+        text = theme.read_text(encoding='utf-8').replace('--glow-1: #0D3742;', '--glow-1: #0F3D49;')
+        theme.write_text(text, encoding='utf-8')
+        with self.assertRaises(design.Problem) as caught:
+            design.apply_theme(self.root, 'terminal', bad)
+        self.assertIn('Body radial-gradient background text', str(caught.exception))
+        self.assertEqual(snapshot(self.root), before, 'a failing gradient must not partially apply a theme')
 
     def test_invalid_site_metadata_is_rejected_before_writing(self):
         before = snapshot(self.root)

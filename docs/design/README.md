@@ -8,6 +8,23 @@ Legible separates three complementary decisions:
 
 The catalogue contains **12 themes, 10 page blueprints and 20 compositions**. It is intentionally finite: select and combine existing pieces before proposing another catalogue item.
 
+## Ownership and locations
+
+The runtime catalogue is owned by the engine and stored in [`legible/resources/design/`](../../legible/resources/design/): `themes/`, `blueprints/`, `compositions/` and `assets/`. Executable tooling remains in `legible/`; it reads these resources but does not mix them with Python modules.
+
+This guide and the static previews are documentation, not engine resources: previews live in `docs/design/previews/`, are not copied to `dist/`, and load the real stylesheet and theme files from the repository. The active project stylesheet is `src/css/site.css`. `src/design/overrides/README.md` describes a reserved future extension point; the current engine has no override schema, loader, fallback or precedence rule and does not read files from that directory.
+
+| Path | Owner | Status and purpose |
+|---|---|---|
+| `legible/resources/design/` | Legible engine | Shared, read-only catalogue: themes, blueprints, compositions and sample assets. |
+| `legible/design.py` | Legible engine | CLI that reads the shared catalogue and writes selected theme/composition changes into this project's `src/`. |
+| `src/css/site.css` | Individual site | Active location for site-specific CSS and applied theme/composition rules. |
+| `src/design/overrides/` | Individual site, reserved | README-only extension point; nothing is loaded from it yet. Files placed there have no effect. |
+| `docs/design/` | Documentation | Guide and manual previews; never runtime input and never copied to `dist/`. |
+| `dist/` | Build output | Generated site only. |
+
+Do not edit shared catalogue files to brand one site, and do not create files under `src/design/overrides/` until an actual resolver is implemented. For now, apply an official theme with `design.py theme NAME` and make any further project-specific CSS adjustment in `src/css/site.css`.
+
 ## What the expanded catalogue adds
 
 The expansion is more than a longer list of styles. It gives a site author three separate, reusable decisions:
@@ -51,7 +68,7 @@ python3 -B -I legible/design.py remove specifications
 | `estate` | Limestone, botanical green, understated luxury | Real estate, architecture and premium home services |
 | `play` | Soft lilac, violet, expressive rounded forms | Education, workshops, family activities and events |
 
-**Preview all themes.** Run `python3 -m http.server 8000` and open `http://localhost:8000/design/previews/`. Each preview loads `src/css/site.css` and its actual theme overlay. The pages are static design examples, not part of the production build.
+**Preview all themes.** Run `python3 -m http.server 8000` and open `http://localhost:8000/docs/design/previews/`. Each preview loads `src/css/site.css` and its actual theme overlay from `legible/resources/design/themes/`. The pages are static design examples, not part of the production build.
 
 Every theme declares the complete token contract of `terminal.css`. Theme-specific rules use existing tokens only; system fonts are used, with no downloaded fonts, JavaScript or motion. Text, controls and focus remain subject to the same stylesheet/accessibility tests.
 
@@ -59,9 +76,9 @@ Every theme declares the complete token contract of `terminal.css`. Theme-specif
 
 A theme is not accepted merely because its colours are individually valid. Its complete candidate stylesheet must pass the semantic WCAG contrast audit in `legible/accessibility.py` before `design.py theme NAME` writes any file. The audit owns 32 fixed token relationships plus any `.dark-band` text relationships declared by that theme. It enforces 4.5:1 for every text role and 3:1 for functional icons, boundaries and graphical states; translucent overlays are composed over their specified opaque backdrop. A failing theme is rejected transactionally, leaving `site.css`, `site.json` and `layout.html` unchanged.
 
-Do not create a palette-specific test matrix or compare every token to every other token. Add an audit rule only when a real component/state uses that foreground/background pair, and include the component name, WCAG criterion, threshold and rationale. The full policy and parser limits are documented in [`DOCUMENTATION.md`](../DOCUMENTATION.md#colour-accessibility-enforcement).
+Do not create a palette-specific test matrix or compare every token to every other token. Add an audit rule only when a real component/state uses that foreground/background pair, and include the component name, WCAG criterion, threshold and rationale. The full policy and parser limits are documented in [`DOCUMENTATION.md`](../../DOCUMENTATION.md#colour-accessibility-enforcement).
 
-Static auditing cannot prove contrast over every point of a gradient or a CSS background image. The ordinary generated-site check reports those as non-blocking visual-review notes; inspect the rendered page instead of treating the note as an automatic pass:
+The template's documented two-layer radial body glow is audited statically using a conservative RGB luminance envelope that bounds every possible blend of `--glow-1`, `--glow-2` and `--bg`. All body foreground roles (`--text`, `--text-soft`, `--text-muted`, `--accent`, `--info-soft`, `--success`, `--warn`) must retain at least 4.5:1 against that envelope; if the auditor cannot prove that separation, it fails closed. Unsupported gradient syntaxes and CSS background images still produce non-blocking visual-review notes. These notes are not a pass and are not escalated by `--strict`; inspect the rendered page and record the result instead of treating a note as automatic compliance:
 
 ```bash
 python3 legible/build.py --all

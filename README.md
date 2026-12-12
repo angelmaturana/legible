@@ -58,7 +58,7 @@ The assistant follows [`AGENTS.md`](AGENTS.md): before writing pages it resolves
 
 ## Themes, blueprints and compositions
 
-Sites built with `legible` share the engine and its guarantees, not their look or information architecture. A **theme** sets the material of the whole site (palette, type, corners, rules, surfaces); a **blueprint** describes the page's purpose, audience, section order and conversion action; a **composition** sets the shape of one section (a signed letter, a price list, a ruled index, questions that open in place). The catalogue lives in [`design/`](design/README.md): twelve themes (`terminal`, the default, `orchard`, `desk`, `sticker`, `atelier`, `cobalt`, `coast`, `noir`, `swiss`, `mediterranean`, `estate` and `play`), ten page blueprints and twenty compositions. It gives a project three independent choices: a visual identity, a page strategy tied to its audience and conversion goal, and reusable patterns for the individual sections. Static previews for every theme live in [`design/previews/`](design/previews/). Blueprints are planning contracts, not fixed HTML templates: their middle sections are included only when the required facts or genuine assets exist. The read-only `design.py plan` command combines a blueprint, a chosen/default theme and ordered composition notes into one text or JSON hand-off for the AI author. Compositions can be inserted at the end of `<main>` or before/after an existing section by its unique HTML id; inserted sample content is marked for the prelaunch check.
+Sites built with `legible` share the engine and its guarantees, not their look or information architecture. A **theme** sets the material of the whole site (palette, type, corners, rules, surfaces); a **blueprint** describes the page's purpose, audience, section order and conversion action; a **composition** sets the shape of one section (a signed letter, a price list, a ruled index, questions that open in place). The shared catalogue is owned by the engine in [`legible/resources/design/`](legible/resources/design/), while its guide and manual previews live under [`docs/design/`](docs/design/README.md): twelve themes (`terminal`, the default, `orchard`, `desk`, `sticker`, `atelier`, `cobalt`, `coast`, `noir`, `swiss`, `mediterranean`, `estate` and `play`), ten page blueprints and twenty compositions. It gives a project three independent choices: a visual identity, a page strategy tied to its audience and conversion goal, and reusable patterns for the individual sections. Static previews for every theme live in [`docs/design/previews/`](docs/design/previews/); they are documentation assets, not runtime resources. Blueprints are planning contracts, not fixed HTML templates: their middle sections are included only when the required facts or genuine assets exist. The read-only `design.py plan` command combines a blueprint, a chosen/default theme and ordered composition notes into one text or JSON hand-off for the AI author. Compositions can be inserted at the end of `<main>` or before/after an existing section by its unique HTML id; inserted sample content is marked for the prelaunch check.
 
 ```bash
 python3 -B -I legible/design.py list
@@ -67,9 +67,20 @@ python3 -B -I legible/design.py blueprint show hospitality
 python3 -B -I legible/design.py plan hospitality --format json
 python3 -B -I legible/design.py blueprint validate
 python3 -B -I legible/design.py theme orchard
-python3 -m http.server 8000  # then open http://localhost:8000/design/previews/
+python3 -m http.server 8000  # then open http://localhost:8000/docs/design/previews/
 python3 -B -I legible/design.py add price-list --page src/pages/index.html --after what-title
 ```
+
+### Where design resources live
+
+The repository has explicit ownership boundaries:
+
+- `legible/resources/design/` is the engine-owned, shared catalogue (themes, blueprints, compositions and sample logos). Site adaptation must not edit these shared files to customise one project.
+- `docs/design/` contains the catalogue guide and static previews. They are documentation only: they are not runtime inputs and are not copied into `dist/`.
+- `src/css/site.css` is the active place for a site's own CSS adjustments; the `design.py theme` command applies an official theme there.
+- `src/design/overrides/README.md` documents a **reserved future extension point**. The current engine has no override schema, resolver or precedence rule and does not read files from that directory. Adding a file there has no effect; do not use it as if automatic overrides were implemented.
+
+See [`docs/design/README.md`](docs/design/README.md#ownership-and-locations), [`DOCUMENTATION.md`](DOCUMENTATION.md#structure) and [`src/design/overrides/README.md`](src/design/overrides/README.md) for the full ownership contract.
 
 The idea comes from [Hallmark](https://www.usehallmark.com/) (`/hallmark`), a design skill for AI coding agents that deals each project a theme so that generated sites stop converging on one look. `legible`'s themes and compositions are **our own implementation** of that idea, built to `legible`'s rules:
 
@@ -93,7 +104,7 @@ Nothing to install, nothing fetched when the site is built or viewed, no third-p
 - **Reusable sections:** twenty paired HTML/CSS compositions cover common content patterns, from teams and testimonials to comparisons, specifications, timelines and before/after work. They can be placed in the intended order instead of recreated for every site.
 - **A repeatable AI hand-off:** `design.py plan` resolves the blueprint, theme and ordered section guidance into text or JSON. It is read-only, deterministic and explicit about what the author still has to decide.
 
-The catalogue is a set of adaptable starting points, not a collection of rigid templates. See [`design/README.md`](design/README.md) for every item, the theme previews, the workflow and the rules for extending it. Run `python3 -B -I legible/design.py list` to inspect it and `python3 -B -I legible/design.py plan BLUEPRINT --format json` to produce a validated design hand-off.
+The catalogue is a set of adaptable starting points, not a collection of rigid templates. See [`docs/design/README.md`](docs/design/README.md) for every item, the theme previews, the workflow and the rules for extending it. Run `python3 -B -I legible/design.py list` to inspect it and `python3 -B -I legible/design.py plan BLUEPRINT --format json` to produce a validated design hand-off.
 
 ## Configure a site
 
@@ -128,9 +139,11 @@ The same audit protects three points in the workflow:
 
 - `python3 -B -I legible/design.py theme NAME` rejects an inaccessible candidate before changing the stylesheet, site metadata or layout.
 - `python3 legible/build.py` checks `src/css/site.css` before creating or clearing the output directory. This protection also runs with `--no-validate`; that flag skips the regular site validator, not the accessibility preflight.
-- `python3 legible/check_site.py --dir dist` rechecks the generated CSS independently and prints non-blocking visual-review notes for gradients and CSS background images that static token analysis cannot certify.
+- `python3 legible/check_site.py --dir dist` rechecks the generated CSS independently. Legible's two-layer body radial glow is audited against a conservative luminance envelope covering every blend of `--glow-1`, `--glow-2` and `--bg`; unsupported gradients and CSS background images still produce non-blocking visual-review notes.
 
-The audit follows real component relationships rather than comparing every colour with every surface. It does **not** certify full WCAG 2.2 conformance: colour-only meaning, images, charts, rendered focus visibility, keyboard behaviour, semantics and assistive-technology support require additional review. See [`DOCUMENTATION.md`](DOCUMENTATION.md#colour-accessibility-enforcement) for the calculation model, coverage and limitations, and [`design/README.md`](design/README.md#palette-accessibility-contract) for theme-authoring rules. Relevant WCAG criteria: [1.4.3 Contrast Minimum](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html), [1.4.11 Non-text Contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) and [1.4.1 Use of Color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html).
+The audit follows 32 fixed, semantic token relationships plus theme-specific `.dark-band` checks and the documented body-glow check; it does not compare every colour with every surface. Its `errors` block theme application/build/validation, while `review_notes` are separate visual-inspection findings. Those notes remain non-blocking even with `--strict`; strict mode escalates validator warnings, not unresolved visual effects. `check_site.py --prelaunch` is a separate sweep for sample data and does not run the CSS contrast audit.
+
+It does **not** certify full WCAG 2.2 conformance. A clean Lighthouse or PageSpeed Insights report is useful but does not prove that every WCAG criterion passes; colour-only meaning, images, charts, rendered focus visibility, keyboard behaviour, semantics and assistive-technology support require additional review. See [`DOCUMENTATION.md`](DOCUMENTATION.md#colour-accessibility-enforcement) for the calculation model, coverage and limitations, and [`docs/design/README.md`](docs/design/README.md#palette-accessibility-contract) for theme-authoring rules. Relevant WCAG criteria: [1.4.3 Contrast Minimum](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html), [1.4.11 Non-text Contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) and [1.4.1 Use of Color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html).
 
 ## Deployment
 
