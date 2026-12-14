@@ -4,6 +4,8 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-14
+
 ### Fixed
 
 - Allowed the local development readiness bypass to tolerate non-strict validator `REVIEW` warnings while continuing to block technical `FAIL` results and warnings promoted to failures by strict mode.
@@ -182,7 +184,8 @@ First development milestone, never tagged (labelled `1.0.0` in earlier copies of
 2. Prefix a breaking change with `**Breaking:**` and say what a site must change.
 3. To release, follow "Releasing a version" in [`CONTRIBUTING.md`](CONTRIBUTING.md#releasing-a-version).
 
-[Unreleased]: https://github.com/angelmaturana/legible/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/angelmaturana/legible/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/angelmaturana/legible/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/angelmaturana/legible/compare/v1.0.2...v1.1.0
 [1.0.2]: https://github.com/angelmaturana/legible/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/angelmaturana/legible/compare/v1.0.0...v1.0.1
