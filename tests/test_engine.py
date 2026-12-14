@@ -163,7 +163,7 @@ class TestBuildWithTheFixture(Project):
     def test_builds_a_project_that_is_not_the_repository(self):
         ok, stdout, _ = self.run_build()
         self.assertTrue(ok)
-        self.assertIn('Site ready for deployment', stdout)
+        self.assertIn('Build completed successfully', stdout)
         dist = self.root / 'dist'
         self.assertEqual(sorted(p.relative_to(dist).as_posix() for p in dist.rglob('*') if p.is_file()),
                          ['404.html', 'css/site.css', 'index.html', 'robots.txt', 'sitemap.xml'])
@@ -236,11 +236,20 @@ class TestNav(Project):
                       '<li><a href="/company/team/">Team</a></li><li><a href="/talk/">Talk to us</a></li></ul></nav>', home)
 
     def test_legal_menu(self):
-        self.assertIn('<nav aria-label="Legal"><ul><li><a href="/legal/">Legal notice</a></li></ul></nav>', self.built())
+        self.assertIn('<nav class="footer-nav" aria-label="Legal"><p class="footer-nav-title">Legal</p>'
+                      '<ul><li><a href="/legal/">Legal notice</a></li></ul></nav>', self.built())
 
-    def test_no_nav_in_site_json_gives_empty_lists(self):
+    def test_no_nav_in_site_json_gives_empty_lists_and_hides_empty_legal_footer(self):
         fixtures.make_project(self.root, site={'nav': [], 'legal_nav': None})
-        self.assertIn('<nav aria-label="Legal"><ul></ul></nav>', self.built())
+        home = self.built()
+        self.assertNotIn('<nav class="footer-nav" aria-label="Legal">', home)
+        self.assertNotIn('/privacy/', home)
+
+    def test_legal_footer_is_rendered_only_when_legal_links_exist(self):
+        fixtures.make_project(self.root, site={'legal_nav': [{'label': 'Privacy', 'url': '/privacy/'}]})
+        home = self.built()
+        self.assertIn('<nav class="footer-nav" aria-label="Legal"><p class="footer-nav-title">Legal</p>'
+                      '<ul><li><a href="/privacy/">Privacy</a></li></ul></nav>', home)
 
     def test_labels_are_escaped(self):
         fixtures.make_project(self.root, site={'nav': [{'label': 'Q&A <b>"now"</b>', 'url': '/qa/'}]})
@@ -1080,7 +1089,7 @@ class TestRunAll(Project):
         code, out, err = self.run_cli('--all')
         self.assertEqual(code, 0)
         self.assertIn('BUILD SUCCESS', out)
-        self.assertIn('WARNING: not ready to publish', err)
+        self.assertIn('PRELAUNCH NOTICE: not ready; 1 blocking, 0 conditional, 0 optional task(s)', err)
         self.assertIn('check_site.py --prelaunch', err)
 
     def test_no_example_data_no_notice(self):
@@ -1101,22 +1110,47 @@ class TestRunAll(Project):
 
 
 class TestNoBashAndOldPython(unittest.TestCase):
-    def test_run_all_builds_with_all_and_does_not_look_for_bash(self):
+    def test_run_all_no_dev_uses_the_release_readiness_gate_without_bash(self):
+        import run_all
+        calls = []
+        done = mock.Mock(returncode=0)
+        env = {'CSS_MINIFY': 'FALSE', 'CHECK_STRICT': 'FALSE'}
+        with mock.patch.object(run_all.subprocess, 'run', side_effect=lambda cmd, **kw: calls.append(cmd) or done), \
+                mock.patch.dict(run_all.os.environ, env, clear=True), \
+                mock.patch.object(sys, 'argv', ['run_all.py', '--skip-tests', '--no-dev']), \
+                contextlib.redirect_stdout(io.StringIO()):
+            run_all.main()
+        self.assertEqual(calls, [[sys.executable, str(LEGIBLE / 'check_site.py'), '--readiness']])
+        self.assertFalse(hasattr(run_all, 'shutil'))
+
+    def test_run_all_development_mode_allows_publication_only_blockers_and_starts_server(self):
         import run_all
         calls = []
         done = mock.Mock(returncode=0)
         with mock.patch.object(run_all.subprocess, 'run', side_effect=lambda cmd, **kw: calls.append(cmd) or done), \
-                mock.patch.object(sys, 'argv', ['run_all.py', '--skip-tests', '--no-dev']), \
+                mock.patch.dict(run_all.os.environ, {}, clear=True), \
+                mock.patch.object(sys, 'argv', ['run_all.py', '--skip-tests']), \
                 contextlib.redirect_stdout(io.StringIO()):
-            run_all.main()
-        self.assertEqual(calls, [[sys.executable, str(LEGIBLE / 'build.py'), '--all']])
-        self.assertFalse(hasattr(run_all, 'shutil'))
+            with self.assertRaises(SystemExit) as raised:
+                run_all.main()
+        self.assertEqual(raised.exception.code, 0)
+        self.assertEqual(calls, [
+            [sys.executable, str(LEGIBLE / 'check_site.py'), '--readiness', '--allow-not-ready', '--minify', '--strict'],
+            [sys.executable, str(LEGIBLE / 'dev.py'), '--port', '3001'],
+        ])
 
-    def test_build_sh_is_a_wrapper_of_build_py_all(self):
-        lines = [l for l in (LEGIBLE / 'build.sh').read_text(encoding='utf-8').splitlines()
-                 if l.strip() and not l.strip().startswith('#')]
-        self.assertLessEqual(len(lines), 8)
-        self.assertTrue(any('build.py --all "$@"' in l for l in lines))
+    def test_run_all_applies_default_all_build_options_to_readiness(self):
+        import run_all
+        with mock.patch.dict(run_all.os.environ, {}, clear=True):
+            command = run_all.readiness_command(allow_not_ready=True)
+        self.assertEqual(command, [sys.executable, str(LEGIBLE / 'check_site.py'),
+                                   '--readiness', '--allow-not-ready', '--minify', '--strict'])
+
+    def test_build_sh_uses_the_same_readiness_entry_point(self):
+        script = (LEGIBLE / 'build.sh').read_text(encoding='utf-8')
+        self.assertIn('--readiness', script)
+        self.assertIn('legible/check_site.py', script)
+        self.assertNotIn('build.py --all', script)
 
     def test_a_python_older_than_the_minimum_gets_the_clear_message(self):
         """No bash script checks the version any more: common.py does, and it must be reached by every entry point."""
@@ -1381,7 +1415,7 @@ class TestMinifyHtml(unittest.TestCase):
             self.assertEqual(run_build(REPO, raw, minify=False).returncode, 0)
             self.assertEqual(run_build(REPO, mini, minify=True).returncode, 0)
             pages = sorted(raw.rglob('*.html'))
-            self.assertGreater(len(pages), 5)
+            self.assertGreater(len(pages), 2)  # legal starter drafts and the reusable example page are intentionally unpublished
             for f in pages:
                 a = without_spaces(f.read_text(encoding='utf-8'))
                 b = without_spaces((mini / f.relative_to(raw)).read_text(encoding='utf-8'))

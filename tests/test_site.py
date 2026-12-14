@@ -122,9 +122,59 @@ class TemplateCopy(unittest.TestCase):
         return errors + warnings
 
 
+class TestStarterLegalDrafts(TemplateCopy):
+    """The three starter legal pages are unpublished, unreviewed drafts until an owner decides they apply."""
+
+    def test_legal_pages_are_excluded_and_default_legal_nav_is_empty(self):
+        config = json.loads((self.root / 'src' / 'data' / 'site.json').read_text(encoding='utf-8'))
+        self.assertEqual(config.get('legal_nav'), [])
+        ok, stdout = self.build()
+        self.assertTrue(ok, stdout)
+        for slug in ('legal-notice', 'privacy-policy', 'cookie-policy'):
+            source = (self.root / 'src' / 'pages' / slug / 'index.html').read_text(encoding='utf-8')
+            self.assertIn('publish: false', source)
+            self.assertIn('legal_review: pending', source)
+            self.assertFalse((self.root / 'dist' / slug / 'index.html').exists())
+        home = self.dist('index.html')
+        self.assertNotIn('footer-nav-title">Legal', home)
+
+    def test_contact_template_does_not_link_to_an_unpublished_privacy_page(self):
+        contact = (self.root / 'src' / 'pages' / 'contact' / 'index.html').read_text(encoding='utf-8')
+        self.assertNotIn('href="/privacy-policy/"', contact)
+
+    def test_legal_draft_pages_have_one_front_matter_block_and_one_schema_graph(self):
+        for slug in ('legal-notice', 'privacy-policy', 'cookie-policy'):
+            with self.subTest(page=slug):
+                source = (self.root / 'src' / 'pages' / slug / 'index.html').read_text(encoding='utf-8')
+                self.assertEqual(sum(line.strip() == '---' for line in source.splitlines()), 2)
+                self.assertEqual(source.count('application/ld+json'), 1)
+                self.assertNotIn('this website sets no cookies', source.lower())
+                self.assertNotIn('we do not use cookies', source.lower())
+
+    def test_applicable_legal_pages_can_be_enabled_and_build_as_noindex_pages(self):
+        links = []
+        for slug, label in (('legal-notice', 'Legal Notice'), ('privacy-policy', 'Privacy Policy'),
+                            ('cookie-policy', 'Cookie Policy')):
+            path = self.root / 'src' / 'pages' / slug / 'index.html'
+            source = path.read_text(encoding='utf-8')
+            source = source.replace('publish: false', 'publish: true')
+            source = source.replace('legal_review: pending', 'legal_review: owner-reviewed')
+            source = re.sub(r'<!-- SAMPLE COPY:.*?-->', '', source, flags=re.S)
+            source = re.sub(r'\[CONFIRM:.*?\]', 'Reviewed test content.', source, flags=re.S)
+            path.write_text(source, encoding='utf-8')
+            links.append({'label': label, 'url': f'/{slug}/'})
+        self.site(legal_nav=links)
+        ok, stdout = self.build()
+        self.assertTrue(ok, stdout)
+        for slug in ('legal-notice', 'privacy-policy', 'cookie-policy'):
+            page = self.dist(f'{slug}/index.html')
+            self.assertIn('name="robots" content="noindex, follow"', page)
+            self.assertIn('<main id="main">', page)
+        self.assertIn('footer-nav-title">Legal', self.dist('index.html'))
+        self.assertEqual(self.strict_checks(), [])
+
 class TestTemplateContactIsOptional(TemplateCopy):
-    """Phone and WhatsApp are optional. The email is too, except where the template's legal pages print it
-    (decision 6): without it the build stops and names the page. The cases with an email pass strict mode."""
+    """Phone, WhatsApp and email are optional; unpublished legal drafts do not force a contact channel."""
 
     CASES = {
         'both': {},
@@ -149,15 +199,16 @@ class TestTemplateContactIsOptional(TemplateCopy):
                 self.assertTrue(ok, stdout)
                 self.assertEqual(self.strict_checks(), [])
 
-    def test_without_an_email_the_legal_pages_stop_the_build_and_name_the_page_and_the_fix(self):
+    def test_without_an_email_unpublished_legal_drafts_do_not_break_the_build(self):
         for name, changes in self.NO_EMAIL.items():
             with self.subTest(case=name):
                 self.site(**changes)
-                with self.assertRaises(build.BuildError) as ctx:
-                    self.build()
-                for expected in ('{{contact_email}}', 'contact_email', 'site.json'):
-                    self.assertIn(expected, str(ctx.exception))
-                self.assertTrue(any(f'/{slug}/' in str(ctx.exception) for slug in self.LEGAL_PAGES))
+                ok, stdout = self.build()
+                self.assertTrue(ok, stdout)
+                for slug in ('legal-notice', 'privacy-policy', 'cookie-policy'):
+                    self.assertFalse((self.root / 'dist' / slug / 'index.html').exists())
+                self.assertNotIn('mailto:', '\n'.join(p.read_text(encoding='utf-8')
+                                                        for p in (self.root / 'dist').rglob('*.html')))
 
     def test_the_pages_only_have_the_channels_that_exist(self):
         pages = lambda: '\n'.join(p.read_text(encoding='utf-8') for p in (self.root / 'dist').rglob('*.html'))
@@ -240,6 +291,12 @@ class TestTemplateStaticAssetContract(TemplateCopy):
 
         ok, stdout = self.build()
         self.assertTrue(ok, stdout)
+        output_bytes = sum(path.stat().st_size for path in (self.root / 'dist').rglob('*')
+                           if path.is_file() and not path.is_symlink())
+        total_match = re.search(r'Total Size\s*:\s*([\d,]+) bytes', stdout)
+        self.assertIsNotNone(total_match, stdout)
+        self.assertEqual(int(total_match.group(1).replace(',', '')), output_bytes,
+                         'Total Size must include every published file, not just generated HTML')
         for relative in expected:
             self.assertTrue((self.root / 'dist' / relative).is_file(), f'missing dist/{relative}')
         source_logo = (static / 'images' / 'logo.svg').read_bytes()
@@ -287,6 +344,19 @@ class TestPrelaunchCommand(TemplateCopy):
         env = {k: v for k, v in os.environ.items() if k != 'SITE_URL'}
         return subprocess.run([sys.executable, '-B', *args], cwd=self.root, capture_output=True, text=True, env=env)
 
+    def test_base_audit_classifies_tasks_and_deduplicates_dist_occurrences(self):
+        self.assertEqual(self.run_py('legible/build.py').returncode, 0)
+        result = self.run_py('legible/check_site.py', '--prelaunch')
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn('PREPUBLICATION AUDIT: NOT READY', result.stdout)
+        self.assertIn('BLOCKING — must fix before publication (7)', result.stdout)
+        self.assertIn('CONDITIONAL — confirm applicability or conversion route (1)', result.stdout)
+        self.assertIn('OPTIONAL — reusable source content excluded from publication (4)', result.stdout)
+        self.assertIn('src/pages/example/index.html', result.stdout)
+        self.assertEqual(result.stdout.count('the output contains "YOUR-DOMAIN"'), 1)
+        self.assertEqual(result.stdout.count('the output contains "Your Business"'), 1)
+        self.assertIn('12 unique task(s)', result.stdout)
+
     def test_the_base_fails_and_names_its_keys_and_a_copy_with_real_data_passes(self):
         self.assertEqual(self.run_py('legible/build.py').returncode, 0)
         result = self.run_py('legible/check_site.py', '--prelaunch')
@@ -304,7 +374,7 @@ class TestPrelaunchCommand(TemplateCopy):
         self.assertEqual(self.run_py('legible/build.py').returncode, 0)
         result = self.run_py('legible/check_site.py', '--prelaunch')
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertIn('Ready to publish', result.stdout)
+        self.assertIn('PREPUBLICATION AUDIT: READY', result.stdout)
 
 
 class TestTemplateStylesheet(TemplateCopy):
@@ -655,24 +725,52 @@ class TestCommandLine(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertTrue((Path(tmp) / 'o' / 'index.html').is_file())
 
-    def _run_build_script(self, site_url=None):
-        """Run build.sh of a temporary copy of the project (it writes to that copy's dist/)."""
+    def _run_build_script(self, site_url=None, extra_args=(), env_overrides=None):
+        """Run build.sh of a temporary copy (it writes to that copy's dist/)."""
         with tempfile.TemporaryDirectory() as tmp:
             project = copy_project(Path(tmp) / 'project')
-            env = {k: v for k, v in os.environ.items() if k != 'SITE_URL'}
+            env = {k: v for k, v in os.environ.items() if k not in ('SITE_URL', 'CSS_MINIFY', 'CHECK_STRICT')}
             if site_url is not None:
                 env['SITE_URL'] = site_url
-            return subprocess.run(['bash', str(project / 'legible' / 'build.sh')],
+            if env_overrides:
+                env.update(env_overrides)
+            return subprocess.run(['bash', str(project / 'legible' / 'build.sh'), *extra_args],
                                   capture_output=True, text=True, cwd=project, env=env)
 
-    def test_build_script_warns_when_example_data_is_left(self):
-        """Forgetting the real data must not pass silently, but it must not stop the build either: `build.py
-        --all` prints a notice and exits 0."""
+    def test_build_script_runs_readiness_once_and_blocks_publication_of_sample_site(self):
+        """The wrapper builds once, reports NOT READY and keeps the generated dist for inspection."""
         r = self._run_build_script()
+        self.assertEqual(r.returncode, 1, f'{r.stdout}\n{r.stderr}')
+        self.assertIn('Overall status: NOT READY', r.stdout)
+        self.assertIn('Build: PASS', r.stdout)
+        self.assertIn('Exit code: 1', r.stdout)
+
+    def test_build_script_honours_environment_and_explicit_legacy_minify_argument(self):
+        r = self._run_build_script(env_overrides={'CSS_MINIFY': 'TRUE', 'CHECK_STRICT': 'FALSE'},
+                                  extra_args=('--minify', 'false'))
+        self.assertEqual(r.returncode, 1, f'{r.stdout}\n{r.stderr}')
+        self.assertIn('Overall status: NOT READY', r.stdout)
+
+    def test_build_script_maps_legacy_out_to_readiness_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / 'custom-output'
+            r = self._run_build_script(extra_args=('--out', str(output)))
+            self.assertEqual(r.returncode, 1, f'{r.stdout}\n{r.stderr}')
+            self.assertTrue((output / 'index.html').is_file())
+
+    def test_build_script_rejects_local_development_readiness_bypass(self):
+        r = self._run_build_script(extra_args=('--allow-not-ready',))
+        self.assertEqual(r.returncode, 2)
+        self.assertIn('--allow-not-ready is reserved for local development', r.stderr)
+
+    def test_build_script_help_documents_wrapper_arguments_not_validator_arguments(self):
+        r = self._run_build_script(extra_args=('--help',))
         self.assertEqual(r.returncode, 0, f'{r.stdout}\n{r.stderr}')
-        self.assertIn('WARNING', r.stderr)
-        self.assertIn('check_site.py --prelaunch', r.stderr)
-        self.assertIn('BUILD SUCCESS', r.stdout)
+        self.assertIn('Usage: bash legible/build.sh', r.stdout)
+        self.assertIn('--minify true|false', r.stdout)
+        self.assertIn('--out DIR', r.stdout)
+        self.assertIn('does not run tests', r.stdout)
+        self.assertNotIn('--prelaunch', r.stdout)
 
     def test_standalone_validator_site_url_overrides_invalid_config(self):
         """--site-url must be applied before build.py validates site.json during import."""

@@ -27,16 +27,17 @@ The technical reference — architecture, data model, marker catalogue, validato
 
 - Python 3.10 or newer. No third-party packages for building, validating or testing.
 - No client-side JavaScript and no external resources: one stylesheet, system fonts.
-- `bash` is only needed for the `legible/build.sh` convenience wrapper; `python3 legible/build.py --all` works on its own everywhere Python runs.
+- `bash` is only needed for the `legible/build.sh` convenience wrapper; the Python readiness command works without bash.
 
 ## Quick start
 
 Run these from the project root:
 
 ```bash
-python3 -B -m unittest discover tests   # regression suite
-python3 legible/build.py --all          # build, validate (strict) and print what is left to publish
-python3 legible/dev.py                  # local server at http://localhost:3001/, rebuilds on change
+python3 legible/run_all.py                   # tests + readiness build + local server
+
+# Or prepare a deployment without tests or a local server:
+bash legible/build.sh
 ```
 
 Open `http://localhost:3001/` while the server runs (not with `file://`: internal links are absolute paths). Stop it with `Ctrl+C`.
@@ -49,12 +50,12 @@ The repository (or a zip of it) is a generic base. Attach it to an AI assistant 
 
 | Command | What happens |
 |---|---|
-| `legible start` | No data: a short interview (two rounds, at most eight questions), then the site is built in the same session |
-| `legible start name: …; activity: …` (or a URL, or attached images) | Quick start: no interview, built from what you gave |
+| `legible start` | No data: adaptive interview in two rounds (at most eight initial questions, with essential follow-ups only), then a proposed design plan; build after owner confirmation |
+| `legible start name: …; activity: …` (or a URL, ZIP, document or images) | Quick start: inspect supplied material, reuse known facts and ask only for a consequential missing decision |
 | `legible continue` | Keeps working on a site already adapted |
 | `legible help` | Explains `legible` and this command list |
 
-The assistant follows [`AGENTS.md`](AGENTS.md): before writing pages it resolves a blueprint + theme + ordered composition plan with `design.py plan`, then adapts it to the owner's goal, brand and confirmed material. It edits `site.json`, `entity.json`, the pages, the menu and design tokens, never invents a fact (a phone, an address, a price, a legal detail) it was not given, and marks placeholder copy with `<!-- SAMPLE COPY -->`. For a new page, article or guide it writes a JSON file and runs `legible/new_page.py` instead of editing HTML by hand. It does not edit `legible/` or `tests/`, and it does not handle deployment. A request to change the engine itself only proceeds as an explicit, confirmed **engine mode**, recorded in `CHANGELOG.md`.
+The assistant follows [`AGENTS.md`](AGENTS.md) and the detailed [adaptive project-intake guide](docs/PROJECT_INTAKE.md). It distinguishes 23 project types from an open-ended activity/sector list, secondary characteristics, audience and the real conversion goal; it inspects supplied material before asking and distinguishes confirmed facts from inference and pending information. It selects an existing blueprint and theme with `design.py plan` before writing pages. It edits `site.json`, `entity.json`, pages, navigation and design tokens, never invents facts, and marks generic placeholder copy with `<!-- SAMPLE COPY -->`. Directories and publications can be represented as manually maintained static pages, but the current engine is not a dynamic directory, CMS, form platform or shop with checkout. For a new page, article or guide it writes a JSON file and runs `legible/new_page.py`. It does not edit `legible/` or `tests/`, and it does not handle deployment. A request to change the engine itself only proceeds as an explicit, confirmed **engine mode**, recorded in `CHANGELOG.md`.
 
 ## Themes, blueprints and compositions
 
@@ -106,11 +107,14 @@ Nothing to install, nothing fetched when the site is built or viewed, no third-p
 
 The catalogue is a set of adaptable starting points, not a collection of rigid templates. See [`docs/design/README.md`](docs/design/README.md) for every item, the theme previews, the workflow and the rules for extending it. Run `python3 -B -I legible/design.py list` to inspect it and `python3 -B -I legible/design.py plan BLUEPRINT --format json` to produce a validated design hand-off.
 
+
+Run `python3 legible/check_site.py --legal-review` for a source-code inventory of legal-page status and possible forms, cookies/storage, analytics, tag managers, embeds and third-party resources. The inventory is not a compliance verdict; verify deployed behaviour and provider-side processing. The starter legal pages are unpublished drafts until completed and reviewed. See [`docs/LEGAL_REVIEW.md`](docs/LEGAL_REVIEW.md).
+
 ## Configure a site
 
 - `src/data/site.json` — the single source of facts and settings: identity, contact, place, legal data, menus (`nav`, `legal_nav`), interface wording (`ui`).
 - `src/data/entity.json` — the Schema.org node of the main entity and the `WebSite` node, in JSON-LD.
-- `src/pages/` — one folder per page (`index.html` inside); copy `src/pages/example/` for a new one, or create an article or guide from a JSON file with `python3 -B -I legible/new_page.py page.json` (`--template` prints an example, `--dry-run` only checks; see [`DOCUMENTATION.md`](DOCUMENTATION.md)).
+- `src/pages/` — one folder per page (`index.html` inside); copy `src/pages/example/` for a new one (the reference has `publish: false`, so set it to `true` when the page is ready), or create an article or guide from a JSON file with `python3 -B -I legible/new_page.py page.json` (`--template` prints an example, `--dry-run` only checks; see [`DOCUMENTATION.md`](DOCUMENTATION.md)).
 - `src/css/site.css` — one stylesheet; every colour is a token in `:root`. Its look comes from a theme and section compositions of the catalogue (see [Themes, blueprints and compositions](#themes-blueprints-and-compositions)).
 
 Write `{{key}}` in a page, a partial, `robots.txt` or `llms.txt` to use a value from `site.json`, or one of the markers the build derives (page URL, date, generated menus…). The build fails on an unresolved or unknown marker, with a message that names it. The full data model is in [`DOCUMENTATION.md`](DOCUMENTATION.md).
@@ -118,10 +122,14 @@ Write `{{key}}` in a page, a partial, `robots.txt` or `llms.txt` to use a value 
 ## Before launch
 
 ```bash
-python3 legible/check_site.py --prelaunch
+bash legible/build.sh
+# or, without bash:
+python3 legible/check_site.py --readiness --minify --strict
 ```
 
-Lists every sample value still left (an example domain or contact detail, a page carrying `<!-- SAMPLE COPY -->`) and exits non-zero while anything is pending. Empty output means it is ready to publish.
+Builds the current source once and produces one report combining build, generated-output validation, SEO/site integrity, automated accessibility, publication, content, conversion and legal-review results. The deployment-oriented command exits non-zero for `NOT READY`. `run_all.py` uses the same report and adds `--allow-not-ready` in normal development mode: it may start the server with publication blockers and non-strict review warnings, but never with technical failures or warnings promoted to failures by strict mode. With `--no-dev`, it acts as a strict release-readiness gate. The report has a JSON mode (`--format json`) and supports strict mode (`--strict`). It does not deploy the site or certify legal compliance/full WCAG conformance. See [`docs/READINESS.md`](docs/READINESS.md) for the combined report contract and [`docs/PRELAUNCH.md`](docs/PRELAUNCH.md) for the focused publication audit.
+
+Use `python3 legible/check_site.py --prelaunch` when you only need the blocking/conditional/optional publication tasks without rebuilding.
 
 ## Language support
 
@@ -129,7 +137,7 @@ Set `"language": "en"` or `"language": "es"` in `site.json`: the interface wordi
 
 ## Validation
 
-`legible/check_site.py` checks the compiled output: metadata, headings, images, links, JSON-LD, sitemap and `robots.txt`. Strict mode (the default under `--all`) makes warnings fail the build too. The full rule table is in [`DOCUMENTATION.md`](DOCUMENTATION.md).
+`legible/check_site.py` checks the compiled output: metadata, headings, images, links, JSON-LD, sitemap and `robots.txt`. Strict mode (the default under `--all`) makes warnings fail the build too. The unified `--readiness` report separates SEO/site-integrity results from automated stylesheet accessibility checks and combines them with publication and legal-review tasks. The full rule table is in [`DOCUMENTATION.md`](DOCUMENTATION.md); the combined report contract is in [`docs/READINESS.md`](docs/READINESS.md).
 
 ## Accessibility and colour contrast
 
@@ -141,7 +149,7 @@ The same audit protects three points in the workflow:
 - `python3 legible/build.py` checks `src/css/site.css` before creating or clearing the output directory. This protection also runs with `--no-validate`; that flag skips the regular site validator, not the accessibility preflight.
 - `python3 legible/check_site.py --dir dist` rechecks the generated CSS independently. Legible's two-layer body radial glow is audited against a conservative luminance envelope covering every blend of `--glow-1`, `--glow-2` and `--bg`; unsupported gradients and CSS background images still produce non-blocking visual-review notes.
 
-The audit follows 32 fixed, semantic token relationships plus theme-specific `.dark-band` checks and the documented body-glow check; it does not compare every colour with every surface. Its `errors` block theme application/build/validation, while `review_notes` are separate visual-inspection findings. Those notes remain non-blocking even with `--strict`; strict mode escalates validator warnings, not unresolved visual effects. `check_site.py --prelaunch` is a separate sweep for sample data and does not run the CSS contrast audit.
+The audit follows 32 fixed, semantic token relationships plus theme-specific `.dark-band` checks and the documented body-glow check; it does not compare every colour with every surface. Its `errors` block theme application/build/validation, while `review_notes` are separate visual-inspection findings. Those notes remain non-blocking even with `--strict`; strict mode escalates validator warnings, not unresolved visual effects. `check_site.py --prelaunch` remains a focused publication audit; `check_site.py --readiness` builds and combines it with generated SEO/integrity and accessibility results.
 
 It does **not** certify full WCAG 2.2 conformance. A clean Lighthouse or PageSpeed Insights report is useful but does not prove that every WCAG criterion passes; colour-only meaning, images, charts, rendered focus visibility, keyboard behaviour, semantics and assistive-technology support require additional review. See [`DOCUMENTATION.md`](DOCUMENTATION.md#colour-accessibility-enforcement) for the calculation model, coverage and limitations, and [`docs/design/README.md`](docs/design/README.md#palette-accessibility-contract) for theme-authoring rules. Relevant WCAG criteria: [1.4.3 Contrast Minimum](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html), [1.4.11 Non-text Contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) and [1.4.1 Use of Color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html).
 
@@ -169,18 +177,18 @@ PNG receives lossless scanline-filter selection, DEFLATE parameter search and re
 Publish `dist/` to any static host (Cloudflare Pages, GitHub Pages, Netlify, Render, S3, Nginx):
 
 ```text
-Build command:      python3 legible/build.py --all
+Build command:      bash legible/build.sh
 Publish directory:  dist
 Environment:        SITE_URL=https://your-domain.com
 ```
 
-A failed validation exits non-zero, so a host that checks the exit code will not publish a broken build. The included `wrangler.toml` serves `dist/` as static assets on Cloudflare Workers (`npx wrangler deploy` after a build); change its `name` or delete it if you deploy elsewhere. Details and alternatives (unminified output, non-fatal warnings) are in [`DOCUMENTATION.md`](DOCUMENTATION.md).
+The readiness gate exits non-zero for `NOT READY`, so a host that checks the exit code will not publish a project with blocking publication tasks. `build.sh` does not run tests or start a server. The included `wrangler.toml` serves `dist/` as static assets on Cloudflare Workers (`npx wrangler deploy` after a build); change its `name` or delete it if you deploy elsewhere. Details and alternatives (unminified output, non-fatal warnings) are in [`DOCUMENTATION.md`](DOCUMENTATION.md).
 
 ## Scope and limitations
 
 - A focused generator for small sites with one main entity, not a CMS or a general publishing framework.
 - The built-in checks confirm structure and honesty of output, not search rankings, indexing or AI citations.
-- The legal pages are templates, not legal advice: review them before publishing.
+- The starter legal pages are unpublished drafts (`publish: false`) and are templates, not legal advice. Complete and review them before publishing; use `check_site.py --legal-review` as a source inventory, not as a compliance verdict.
 - Interactive features (a booking engine, a cart, a form with a backend, a map) need JavaScript or a backend and are outside the base.
 
 ## Versioning

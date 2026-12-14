@@ -10,7 +10,7 @@ This file is for people who change `legible` itself: the engine, the tests, the 
 
 - `legible/` owns executable engine code; `legible/resources/design/` owns the shared read-only catalogue. Do not edit shared themes, blueprints or compositions to customise one site. Keep the four starter brand assets at their canonical paths: one `favicon.ico`, `images/logo.svg` (SVG vectorial, minificación XML lossless en build), `images/og-image.jpg` and `images/apple-touch-icon.png`.
 - `legible/images.py` owns lossless PNG/JPEG/WebP/SVG processing. Keep it standard-library-only; do not introduce Pillow, external binaries or services. It must not resize, transcode, mutate source assets or claim JPEG/WebP pixel recompression. SVG minification may remove only indentation-only XML text nodes outside text-bearing contexts; it must preserve attributes, path geometry, textual content, inherited `xml:space="preserve"`, CSS, comments and metadata.
-- `src/` owns one project's facts, pages, CSS and published assets. Site-specific styling currently belongs in `src/css/site.css`. `src/design/overrides/` contains only an explanatory README: it is reserved, not loaded, and has no schema or precedence contract.
+- `src/` owns one project's facts, pages, CSS and published assets. A page with `publish: false` remains a source-only draft/reference and is not copied into `dist/`; published pages must not link to excluded routes. Site-specific styling currently belongs in `src/css/site.css`. `src/design/overrides/` contains only an explanatory README: it is reserved, not loaded, and has no schema or precedence contract.
 - `docs/design/` owns the catalogue guide and manual previews; these are not runtime inputs and must not enter `dist/`. `tests/` verifies the boundaries; `dist/` is generated output only.
 - Do not implement or document an override precedence as if it already exists. A future resolver is a separate engine capability and must define its schema, collision/precedence policy and project-isolation tests before the directory becomes functional.
 
@@ -63,10 +63,10 @@ python3 -B -m unittest discover tests
 ```
 
 ```bash
-python3 legible/build.py --all
+python3 legible/check_site.py --readiness --minify --strict
 ```
 
-Add a line to `[Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) for any change a user of `legible` would notice, and update `README.md`, `DOCUMENTATION.md`, `AGENTS.md` or `SKILLS.md` when the change touches what they describe. For catalogue work, keep `legible/resources/design/`, [`docs/design/README.md`](docs/design/README.md), the counts and names in the other references, and `docs/design/previews/` in sync. For repository-structure changes, update the ownership map in `DOCUMENTATION.md`, the `AGENTS.md` map, this file and the override-status README; never leave an old root-level `design/` path in active instructions. A new composition needs its HTML/CSS pair, documented `use` and `avoid` guidance, at least one blueprint use case, and coverage under the theme/composition and strict-build tests. Run the focused catalogue suite with `python3 -B -m unittest discover -s tests -p test_design.py` before the full suite and strict build.
+`build.py --all` remains available as a low-level build-engine command, but the unified readiness command is the release check. Add a line to `[Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) for any change a user of `legible` would notice, and update `README.md`, `DOCUMENTATION.md`, `AGENTS.md` or `SKILLS.md` when the change touches what they describe. For catalogue work, keep `legible/resources/design/`, [`docs/design/README.md`](docs/design/README.md), the counts and names in the other references, and `docs/design/previews/` in sync. For repository-structure changes, update the ownership map in `DOCUMENTATION.md`, the `AGENTS.md` map, this file and the override-status README; never leave an old root-level `design/` path in active instructions. A new composition needs its HTML/CSS pair, documented `use` and `avoid` guidance, at least one blueprint use case, and coverage under the theme/composition and strict-build tests. Run the focused catalogue suite with `python3 -B -m unittest discover -s tests -p test_design.py` before the full suite and strict build.
 
 **For a colour-accessibility or theme-policy change**, treat these as one coordinated contract: `legible/accessibility.py`, `tests/test_accessibility.py`, the build/generated-CSS integration tests in `tests/test_site.py`, and the 12-theme/20-composition coverage in `tests/test_design.py`. Add only a semantic pair tied to a real component or state; specify its WCAG criterion, threshold, component and rationale in `CONTRAST_RULES`. Do not duplicate calculations or maintain a second matrix in tests. Verify the focused groups and the built output:
 
@@ -75,7 +75,7 @@ python3 -B -m unittest discover -s tests -p test_accessibility.py
 python3 -B -m unittest discover -s tests -p test_images.py
 python3 -B -m unittest discover -s tests -p test_site.py
 python3 -B -m unittest discover -s tests -p test_design.py
-python3 legible/build.py --all
+python3 legible/check_site.py --readiness --minify --strict
 python3 legible/check_site.py --dir dist
 ```
 

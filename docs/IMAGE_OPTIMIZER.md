@@ -10,6 +10,7 @@ The optimiser is deliberately lossless and conservative:
 - It processes `.png`, `.jpg`, `.jpeg`, `.webp` and `.svg` only.
 - It preserves each file's name, extension, format, dimensions, pixel data, alpha channel and embedded metadata.
 - It never edits `src/`; only a smaller, validated result is written to the corresponding path in `dist/`.
+- Symbolic links anywhere inside `src/static/` are rejected by the build and standalone tree optimiser rather than followed outside the project.
 - It never resizes, converts formats, flattens transparency, removes metadata, changes JPEG quality or calls an external executable.
 - A malformed file, signature/extension mismatch, unsupported image variant or safety-limit breach is copied byte-for-byte and reported as skipped.
 - Candidates that are not smaller are discarded.
@@ -53,11 +54,11 @@ WebP's VP8/VP8L payloads also require a WebP codec for actual image-data recompr
 
 ## Build integration and reporting
 
-The build sends eligible static files through the same optimiser used by the standalone command. `--no-validate` does not disable image optimisation. Source assets are read-only and output writes are atomic.
+The build sends eligible static files through the same optimiser used by the standalone command. `--no-validate` does not disable image optimisation. Source assets are read-only and optimised image writes are atomic. The standalone `optimize_tree()` command builds a staging mirror and replaces its destination only after a successful copy, so it removes stale output files and preserves the previous destination if processing fails.
 
-The build report displays:
+The build report displays the exact byte size of the complete `dist/` tree (including non-optimised assets such as the ICO favicon), plus a separate optimisation report and a tracked content-size breakdown for generated HTML, CSS and eligible image formats. It displays:
 
-- images scanned;
+- eligible images scanned (`.png`, `.jpg`, `.jpeg`, `.webp` and `.svg`);
 - images optimised, unchanged and skipped;
 - total eligible image bytes before and after;
 - skipped-file path and reason.
@@ -72,10 +73,10 @@ To inspect a copy without touching the source assets:
 python3 -B legible/images.py --source src/static --out /tmp/legible-static-optimised
 ```
 
-The source and output directories must not overlap. The regular build runs the optimiser automatically:
+`--out` is required deliberately: the standalone command replaces its destination with a clean mirror of the static tree. Requiring an explicit destination prevents an accidental no-argument run from replacing a built `dist/` site with static files only. The source and output directories must not overlap. The regular build runs the optimiser automatically:
 
 ```bash
-python3 legible/build.py --all
+python3 legible/check_site.py --readiness --minify --strict
 ```
 
 ## Tests

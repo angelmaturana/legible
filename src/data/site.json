@@ -20,27 +20,10 @@
       "url": "/"
     },
     {
-      "label": "Example page",
-      "url": "/example/"
-    },
-    {
       "label": "Contact",
       "url": "/contact/",
       "action": true
     }
   ],
-  "legal_nav": [
-    {
-      "label": "Legal notice",
-      "url": "/legal-notice/"
-    },
-    {
-      "label": "Privacy policy",
-      "url": "/privacy-policy/"
-    },
-    {
-      "label": "Cookie policy",
-      "url": "/cookie-policy/"
-    }
-  ]
+  "legal_nav": []
 }

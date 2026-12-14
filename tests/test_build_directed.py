@@ -338,14 +338,14 @@ class TestPrintReport(unittest.TestCase):
 
     def test_success_and_failure_headers(self):
         self.assertIn('✓  BUILD SUCCESS', self.report('SUCCESS_CLEAN'))
-        self.assertIn('Site ready for deployment', self.report('SUCCESS_CLEAN'))
+        self.assertIn('Build completed successfully', self.report('SUCCESS_CLEAN'))
         self.assertNotIn('BUILD FAILED', self.report('SUCCESS_CLEAN'))
         for case in ('FAILED_ERRORS', 'STRICT_WARNINGS'):
             text = self.report(case)
             self.assertIn('✗  BUILD FAILED', text)
             self.assertIn('Build aborted — fix errors above', text)
             self.assertNotIn('SIZE BREAKDOWN', text)
-            self.assertNotIn('Site ready for deployment', text)
+            self.assertNotIn('Build completed successfully', text)
         self.assertEqual(self.rows('FAILED_ERRORS')['Status'], '✗  FAILED')
         self.assertEqual(self.rows('SUCCESS_CLEAN')['Status'], '✓  SUCCESS')
 
@@ -375,22 +375,22 @@ class TestPrintReport(unittest.TestCase):
         rows = self.rows('SUCCESS_CLEAN')
         self.assertEqual(rows['HTML Saved'], '2,000 bytes (20.0%)')
         self.assertEqual(rows['CSS Saved'], '1,000 bytes (25.0%)')
-        self.assertEqual(rows['TOTAL Before'], '14,000 bytes')
-        self.assertEqual(rows['TOTAL After'], '11,000 bytes')
-        self.assertEqual(rows['TOTAL Saved'], '3,000 bytes (21.4%)')
+        self.assertEqual(rows['CONTENT Before'], '14,000 bytes')
+        self.assertEqual(rows['CONTENT After'], '11,000 bytes')
+        self.assertEqual(rows['CONTENT Saved'], '3,000 bytes (21.4%)')
         empty = self.rows('EMPTY_SIZES')
-        self.assertEqual((empty['HTML Saved'], empty['CSS Saved'], empty['TOTAL Saved']),
+        self.assertEqual((empty['HTML Saved'], empty['CSS Saved'], empty['CONTENT Saved']),
                          ('0 bytes (0%)', '0 bytes (0%)', '0 bytes (0%)'))
         self.assertEqual(self.rows('EMPTY_SIZES')['Minify'], 'False')
         grew = self.rows('GREW')
         self.assertEqual(grew['HTML Saved'], '-1,000 bytes (-10.0%)')
 
     def test_warnings_and_errors_sections(self):
-        self.assertIn('✓  No warnings', self.report('SUCCESS_CLEAN'))
+        self.assertIn('✓  No build warnings', self.report('SUCCESS_CLEAN'))
         warned = self.report('SUCCESS_WARNINGS')
         self.assertIn('⚠  Warnings', warned)
         self.assertNotIn('treated as errors', warned)
-        self.assertNotIn('✓  No warnings', warned)
+        self.assertNotIn('✓  No build warnings', warned)
         self.assertNotIn('✗  Errors', warned)
         self.assertIn('• index.html → title is short', warned)
         strict = self.report('STRICT_WARNINGS')
@@ -398,7 +398,7 @@ class TestPrintReport(unittest.TestCase):
         failed = self.report('FAILED_ERRORS')
         self.assertIn('✗  Errors', failed)
         self.assertIn('• index.html → broken link /nowhere/', failed)
-        self.assertNotIn('No warnings', failed)  # a failed build never says "No warnings"
+        self.assertNotIn('No build warnings', failed)  # a failed build never says "No warnings"
         both = self.report('FAILED_ERRORS_AND_WARNINGS')
         self.assertLess(both.index('✗  Errors'), both.index('⚠  Warnings'))
 

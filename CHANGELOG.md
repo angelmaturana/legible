@@ -2,18 +2,60 @@
 
 All notable changes to `legible` are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). The public contract that a version number protects is described in [`CONTRIBUTING.md`](CONTRIBUTING.md#what-the-version-number-protects): a change that makes a site which used to build stop building is a MAJOR change and is marked **Breaking**.
 
-## [1.1.0] - 2026-12-12
+## [Unreleased]
 
-### Added
+### Fixed
 
-- Added `legible/images.py`, a dependency-free, lossless static-image optimiser integrated into every build. It recursively scans `src/static/` for PNG, JPG/JPEG, WebP and SVG, writes only smaller validated candidates to the same paths in `dist/`, and never changes source files, dimensions, extensions, formats, pixel quality or metadata. PNG gets scanline filter selection, Adam7 support, a DEFLATE strategy search and lossless recompression of compressed ICC/text ancillary metadata using Python's standard-library `zlib`; SVG gets conservative XML whitespace compaction that preserves path data, attributes, text, comments, styles and metadata; JPEG gets safe duplicate DQT/DHT table and post-EOI cleanup; WebP gets RIFF extent validation and trailing-byte cleanup. JPEG/WebP payloads are never re-encoded or falsely reported as compressed. Atomic image outputs receive public static-file permissions (`0644`) rather than temporary-file permissions. The build reports scanned/optimised/unchanged/skipped assets and byte savings. Added focused tests for pixel equivalence, format parsing, nested discovery, source preservation and build integration.
-- Updated the starter image contract to `favicon.ico`, `images/logo.svg`, `images/og-image.jpg` and `images/apple-touch-icon.png`; removed the unused SVG favicon reference, updated header/footer, Open Graph, Twitter and JSON-LD URLs, and read OG dimensions directly from JPEG SOF markers. Updated composition image placeholders and related tests.
+- Allowed the local development readiness bypass to tolerate non-strict validator `REVIEW` warnings while continuing to block technical `FAIL` results and warnings promoted to failures by strict mode.
+- Added wrapper-specific `build.sh --help` output so documented options match the wrapper's actual argument syntax (`--minify true|false`, `--out` and readiness-only options).
 
 ### Changed
 
-- The size breakdown now includes optimised images. Invalid or mismatched image files are copied unchanged and reported rather than being rewritten or causing data loss.
+- Unified the `build.sh` and `run_all.py` build step on `check_site.py --readiness`, so the source is built once and the same technical, publication and legal checks feed the final report. `build.sh` remains a build-only deployment gate (no tests or server); `run_all.py` still runs tests and starts the local server, tolerating publication-only blockers for development while preserving technical failures. Preserved `CSS_MINIFY`, `CHECK_STRICT`, `SITE_URL`, and common legacy `build.sh` arguments.
 
-## [Unreleased]
+### Added
+
+- Added `--no-minify` and `--allow-not-ready` to the readiness CLI. The latter is for local development orchestration only: it does not change the displayed `NOT READY` state and never masks technical or strict-mode failures.
+
+### Added
+
+- Added `python3 legible/check_site.py --readiness`, a unified Phase 5 report that builds once, runs the generated-output validator once, and combines build, SEO/site integrity, automated accessibility, publication, identity, conversion, content and legal-review results. It supports human-readable and JSON output, strict warning promotion, and explicitly documents that READY is not legal, SEO-ranking or full accessibility certification.
+- Added `legible/readiness.py` and `docs/READINESS.md`; split the existing validator result into SEO/site-integrity and accessibility sections without changing the legacy `run_checks()` tuple API or duplicating validation rules.
+- Added readiness integration tests covering all three final states, legal review pending, build failure, strict warnings, optional source-only pages, JSON output, validator single-pass behaviour and legacy API compatibility.
+
+### Added
+
+- Added `python3 legible/check_site.py --legal-review`, a standard-library source inventory for legal-page state, legal identity/contact availability and code indicators for forms, cookies/browser storage, analytics, tag managers, maps, video embeds, advertising pixels, form/email marketing/payment/chat providers and externally loaded resources. Its output explicitly distinguishes source indicators from confirmed data practices and is not a legal-compliance verdict.
+- Added `docs/LEGAL_REVIEW.md` and the Phase 4 hand-off in `docs/PROJECT_INTAKE.md`, covering responsible-party data, actual processing purposes and categories, lawful bases, recipients/processors, transfers, retention, rights, security and human/professional review.
+- Changed starter legal notice, privacy and cookie pages into `publish: false`, `legal_review: pending` working drafts. Replaced unverified default claims (including no forms/cookies/tracking and arbitrary retention periods) with explicit confirmation fields.
+- Left starter `legal_nav` empty and added `legal_footer_nav`, which omits the entire footer legal-navigation block when there are no approved public legal pages. The original `legal_nav` marker remains available for project compatibility.
+
+### Changed
+
+- Updated the contact-page template so it no longer links to an unpublished privacy-policy draft or asserts unverified data-handling practices.
+- Updated AI operating instructions and project documentation to require evidence-led legal drafting and to distinguish owner confirmation from professional review.
+
+### Added
+
+- Added per-page `publish: false` support to the build. Excluded drafts and reusable references remain in `src/pages/` but are not copied to `dist/`, sitemap, or `llms.txt`; existing pages remain published by default, while the home page and 404 page cannot be excluded. The starter `example/` page is now source-only, and the default navigation/home page no longer links to it. Published HTML links, navigation, canonical/social URLs and JSON-LD page references to excluded routes are reported as build errors. Added regression tests and updated publication, authoring, prelaunch and contributor guidance.
+
+- Expanded the adaptive `legible start` intake guide to 23 project types with separate open-ended sector/activity, secondary characteristics, audience/scope, goals and conversion routes. The two-round interview uses at most eight initial questions, gathers audience, scope, primary goal and conversion method, asks only applicable type-specific details, and gives ZIP/document/URL/image quick starts a shared evidence and confirmation process. Documented existing-blueprint mapping, Schema.org selection, legal-data completeness levels, and the static-site limitations for directories and publications without adding a parallel project configuration or changing the site data schema. Updated the agent workflow, README, technical reference and design skill to point to `docs/PROJECT_INTAKE.md`.
+
+- Refined `check_site.py --prelaunch` to distinguish published sample values (blocking), unresolved applicability/conversion decisions (conditional), and source-only reference pages excluded from the build (optional). Generated copies of canonical site placeholders are attached to their source finding rather than counted as separate work. The report uses `NOT READY`, `READY WITH REVIEW` and `READY`; only `NOT READY` exits non-zero, while conditional review and optional-only items remain non-blocking. Added `docs/PRELAUNCH.md` with scope, rules, examples and limitations.
+
+### Fixed
+
+- Made the standalone image optimiser require an explicit `--out` directory. Its mirror-publication behaviour replaces the destination, so an implicit `dist/` default could otherwise replace a complete built site with static assets only. Added a regression test proving that a no-output invocation cannot touch an existing `dist/`.
+- Made the normal build reject symbolic links inside `src/static/` rather than following them outside the project; added a regression test and documented the static-asset boundary.
+- Updated the build-script regression test to assert the current `PRELAUNCH NOTICE` wording instead of the retired `WARNING` label.
+
+### Fixed
+
+- Corrected the build report's `Total Size` to count every regular file in the published `dist/` tree. Renamed the HTML/CSS/optimised-image subtotal to `CONTENT` so it cannot be confused with the full deployment size.
+- Made the standalone image-tree optimiser publish from a staging directory, replace stale destination files on success and preserve the previous output if copying or optimisation fails.
+- Clarified build output: `Total Size` now measures all published files; optimisation subtotals are labelled separately, optimiser counts say “eligible images”, and successful builds no longer claim a site is deployment-ready when the separate prelaunch sweep may still find sample values.
+- Renamed the non-blocking `--all` sample-data message to `PRELAUNCH NOTICE`, distinguishing it from build warnings; `check_site.py --prelaunch` remains the explicit release gate and exits non-zero while starter examples remain.
+- Clarified that the image report counts eligible optimiser formats (not every static file), and documented that starter compositions use `og-image.jpg` only as a stand-in that must be replaced with genuine project imagery.
 
 ### Changed
 
@@ -41,6 +83,17 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 - Clarified the documented ownership boundaries for `legible/resources/design/`, `docs/design/`, `src/css/site.css`, the reserved `src/design/overrides/` path and `dist/`. The override directory contains an explanatory README only: no loader, schema or precedence is implied. Aligned the accessibility references on the meaning of blocking `errors`, non-blocking `review_notes`, `--strict` and the separate `--prelaunch` sweep.
 - The template's decorative body radial glow now has an explicit WCAG 2.2 AA audit. `accessibility.py` bounds every possible blend of `--glow-1`, `--glow-2` and `--bg` with a conservative per-channel luminance envelope, then requires all text foreground tokens to remain at least 4.5:1 from that envelope. Slightly refined the default/terminal glow and its informational text token. Unsupported gradient syntaxes and CSS background images still require visual review. Added regression tests for a failing glow stop and for unsupported-gradient fallback.
 - Reorganised the repository around clear ownership boundaries without changing the design CLI: the shared themes, blueprints and compositions now live in `legible/resources/design/`; the catalogue guide and static previews live in `docs/design/`; project input remains in `src/`; tests stay in `tests/`; and `dist/` remains generated output only. Updated `design.py`, preview asset paths, tests, agent instructions and all catalogue references. `src/design/overrides/` is documented as a reserved extension point and is not loaded by the current engine.
+
+## [1.1.0] - 2026-12-12
+
+### Added
+
+- Added `legible/images.py`, a dependency-free, lossless static-image optimiser integrated into every build. It recursively scans `src/static/` for PNG, JPG/JPEG, WebP and SVG, writes only smaller validated candidates to the same paths in `dist/`, and never changes source files, dimensions, extensions, formats, pixel quality or metadata. PNG gets scanline filter selection, Adam7 support, a DEFLATE strategy search and lossless recompression of compressed ICC/text ancillary metadata using Python's standard-library `zlib`; SVG gets conservative XML whitespace compaction that preserves path data, attributes, text, comments, styles and metadata; JPEG gets safe duplicate DQT/DHT table and post-EOI cleanup; WebP gets RIFF extent validation and trailing-byte cleanup. JPEG/WebP payloads are never re-encoded or falsely reported as compressed. Atomic image outputs receive public static-file permissions (`0644`) rather than temporary-file permissions. The build reports scanned/optimised/unchanged/skipped assets and byte savings. Added focused tests for pixel equivalence, format parsing, nested discovery, source preservation and build integration.
+- Updated the starter image contract to `favicon.ico`, `images/logo.svg`, `images/og-image.jpg` and `images/apple-touch-icon.png`; removed the unused SVG favicon reference, updated header/footer, Open Graph, Twitter and JSON-LD URLs, and read OG dimensions directly from JPEG SOF markers. Updated composition image placeholders and related tests.
+
+### Changed
+
+- The size breakdown now includes optimised images. Invalid or mismatched image files are copied unchanged and reported rather than being rewritten or causing data loss.
 
 ## [1.0.2] - 2026-12-07
 

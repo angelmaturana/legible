@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shutil
 import struct
 import sys
 import tempfile
@@ -787,7 +788,12 @@ def optimize_static_file(source: Path, target: Path, report: ImageReport, relati
 
 
 def optimize_tree(source: Path, target: Path) -> ImageReport:
-    """Copy a static tree into target, optimising PNG/JPEG/WebP/SVG in the output tree."""
+    """Publish a clean mirror of source at target, optimising eligible images in a staging tree.
+
+    Existing output is replaced only after the complete source tree has been copied successfully. This
+    prevents stale files from previous runs and preserves the previous output if a source read or image
+    validation fails midway through the operation.
+    """
     source, target = Path(source), Path(target)
     if not source.is_dir():
         raise ImageOptimizationError(f"static source directory does not exist: {source}")
@@ -795,20 +801,52 @@ def optimize_tree(source: Path, target: Path) -> ImageReport:
     target_resolved = target.resolve()
     if source_resolved == target_resolved or source_resolved in target_resolved.parents or target_resolved in source_resolved.parents:
         raise ImageOptimizationError("source and output directories must not contain one another")
+    if target.is_symlink() or (target.exists() and not target.is_dir()):
+        raise ImageOptimizationError(f"output path must be a real directory, not a file or symbolic link: {target}")
+
+    target.parent.mkdir(parents=True, exist_ok=True)
+    stage = Path(tempfile.mkdtemp(prefix=f".{target.name}.stage-", dir=str(target.parent)))
+    backup: Path | None = None
     report = ImageReport()
-    for path in sorted(source.rglob("*")):
-        if path.is_symlink():
-            raise ImageOptimizationError(f"static tree contains a symbolic link; refusing to follow it: {path}")
-        if not path.is_file():
-            continue
-        relative = path.relative_to(source)
-        destination = target / relative
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        if path.suffix.lower() in IMAGE_SUFFIXES:
-            optimize_static_file(path, destination, report, relative.as_posix())
-        else:
-            destination.write_bytes(path.read_bytes())
-    return report
+    try:
+        for path in sorted(source.rglob("*")):
+            if path.is_symlink():
+                raise ImageOptimizationError(f"static tree contains a symbolic link; refusing to follow it: {path}")
+            if not path.is_file():
+                continue
+            relative = path.relative_to(source)
+            destination = stage / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            if path.suffix.lower() in IMAGE_SUFFIXES:
+                optimize_static_file(path, destination, report, relative.as_posix())
+            else:
+                destination.write_bytes(path.read_bytes())
+
+        # Match normal static-directory permissions; mkdtemp itself starts private (0700).
+        os.chmod(stage, 0o755)
+        if target.exists():
+            backup = Path(tempfile.mkdtemp(prefix=f".{target.name}.backup-", dir=str(target.parent)))
+            backup.rmdir()
+            os.replace(target, backup)
+        try:
+            os.replace(stage, target)
+        except Exception:
+            if backup is not None and backup.exists() and not target.exists():
+                os.replace(backup, target)
+                backup = None
+            raise
+        if backup is not None:
+            # The new output is already installed. Backup cleanup must not turn a successful
+            # publication into a reported failure or tempt a caller to retry over valid output.
+            shutil.rmtree(backup, ignore_errors=True)
+            backup = None
+        return report
+    except Exception:
+        if stage.exists():
+            shutil.rmtree(stage, ignore_errors=True)
+        if backup is not None and backup.exists() and not target.exists():
+            os.replace(backup, target)
+        raise
 
 
 def _human_bytes(value: int) -> str:
@@ -818,7 +856,7 @@ def _human_bytes(value: int) -> str:
 def run_cli(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Lossless, standard-library-only PNG/JPEG/WebP/SVG static image optimiser.")
     parser.add_argument("--source", type=Path, default=Path("src/static"), help="source static folder (default: src/static)")
-    parser.add_argument("--out", type=Path, default=Path("dist"), help="output folder (default: dist)")
+    parser.add_argument("--out", type=Path, required=True, help="required output folder; choose a separate directory")
     args = parser.parse_args(argv)
     try:
         report = optimize_tree(args.source, args.out)

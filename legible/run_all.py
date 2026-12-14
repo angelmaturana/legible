@@ -1,19 +1,42 @@
 #!/usr/bin/env python3
-"""legible: run in order tests -> build + validation -> local server.
+"""Run tests, the unified readiness pipeline, then the local development server.
 
-    python3 legible/run_all.py              # tests, build.py --all (builds and validates) and, if all goes well, dev.py
-    python3 legible/run_all.py --no-dev     # same, but without starting the server (useful before publishing)
-    python3 legible/run_all.py --skip-tests # without tests (when you only touched src/)
+    python3 legible/run_all.py              # tests, one readiness build, then dev.py
+    python3 legible/run_all.py --no-dev     # tests + release-gated readiness, without starting the server
+    python3 legible/run_all.py --skip-tests # readiness + server, without running tests
 
-Stops at the first step that fails. `build.py --all` already validates, so check_site.py is not called separately.
-Honours the environment variables of `build.py --all` (SITE_URL, CSS_MINIFY, CHECK_STRICT). Needs no bash.
+The readiness build runs once and writes dist/. During local development, publication blockers do not
+prevent the server from starting: --allow-not-ready permits non-strict REVIEW warnings, but never masks
+technical FAIL results or warnings promoted to failures by strict mode. With --no-dev, the publication gate
+remains strict for release preparation. The server then creates its separate .dev-dist/ output and rebuilds
+it on source changes.
+
+Honours SITE_URL, CSS_MINIFY and CHECK_STRICT. Needs no bash.
 """
 import argparse
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+
+
+def _env_enabled(name):
+    """Match build.py --all: enabled unless the environment value is FALSE (case/space-insensitive)."""
+    return os.environ.get(name, 'TRUE').strip().upper() != 'FALSE'
+
+
+def readiness_command(allow_not_ready=False):
+    """Return the one build-and-validation command shared with build.sh."""
+    command = [sys.executable, str(REPO / 'legible' / 'check_site.py'), '--readiness']
+    if allow_not_ready:
+        command.append('--allow-not-ready')
+    if _env_enabled('CSS_MINIFY'):
+        command.append('--minify')
+    if _env_enabled('CHECK_STRICT'):
+        command.append('--strict')
+    return command
 
 
 def step(title, cmd):
@@ -26,7 +49,7 @@ def step(title, cmd):
 
 
 def main():
-    ap = argparse.ArgumentParser(description='Tests, build + validation and local server, in that order.')
+    ap = argparse.ArgumentParser(description='Tests, unified readiness build and local server, in that order.')
     ap.add_argument('--no-dev', action='store_true', help='do not start the local server at the end')
     ap.add_argument('--skip-tests', action='store_true', help='skip the tests')
     ap.add_argument('--port', type=int, default=3001, help='local server port (default: 3001)')
@@ -35,7 +58,8 @@ def main():
     if not args.skip_tests:
         step('1/3 Tests', [sys.executable, '-B', '-m', 'unittest', 'discover', 'tests'])
 
-    step('2/3 Build + validation (build.py --all)', [sys.executable, str(REPO / 'legible' / 'build.py'), '--all'])
+    step('2/3 Build + unified readiness (check_site.py --readiness)',
+         readiness_command(allow_not_ready=not args.no_dev))
 
     if args.no_dev:
         print('\nDone. No server (--no-dev). The site is in dist/.')

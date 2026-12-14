@@ -36,7 +36,7 @@ Las reglas 1, 3–9 y 11 están también en `AGENTS.md`; aquí se repiten por se
 | **B. Auditoría** | Revisar, diagnosticar, opinar | 2, 3, 8–13, 14, 17 | No (solo lee e informa) |
 | **C. Motor (*engine mode*)** | Arquitectura, validador, build, tests | Todo; el centro es 5, 6 y 7 | **Sí, solo tras confirmación explícita** |
 
-El flujo normal de un sitio nuevo (`legible start`, entrevista, *quick start*) lo define `AGENTS.md`; este fichero entra cuando hay que auditar, rediseñar con criterio o cambiar el motor.
+El flujo normal de un sitio nuevo (`legible start`, entrevista adaptativa, *quick start*) lo define `AGENTS.md` y se detalla en [`docs/PROJECT_INTAKE.md`](docs/PROJECT_INTAKE.md); este fichero entra cuando hay que auditar, rediseñar con criterio o cambiar el motor.
 
 ### 1.2 Prompt de activación
 
@@ -301,6 +301,7 @@ El contrato del `<head>`, los umbrales y las reglas del validador están en [`DO
 ---
 title: Título único | {{site_name}}
 description: Descripción única de 70 a 160 caracteres con el hecho principal de la página.
+publish: true
 updated: 2026-11-04
 ---
 
@@ -322,7 +323,7 @@ updated: 2026-11-04
 </main>
 ```
 
-Front matter primero; JSON-LD con marcadores (nunca URLs ni fechas a mano); contenido dentro de **un único** `<main id="main">`; el JSON-LD de la página **no reutiliza un `@id`** de `entity.json`. Para una página nueva, **copia `example/`** en lugar de escribirla de cero.
+Front matter primero; JSON-LD con marcadores (nunca URLs ni fechas a mano); contenido dentro de **un único** `<main id="main">`; el JSON-LD de la página **no reutiliza un `@id`** de `entity.json`. Para una página nueva, **copia `example/`** en lugar de escribirla de cero: su `publish: false` la mantiene fuera de `dist/`; cambia a `publish: true` solo cuando esté lista. `publish` omitido equivale a `true` para conservar compatibilidad con páginas existentes. Nunca dejes enlaces de navegación, enlaces internos, canonical ni JSON-LD apuntando a una ruta excluida.
 
 ### 8.2 Estructura y semántica
 
@@ -353,7 +354,7 @@ Orden de foco = orden visual; foco visible; no depender solo del color; `lang` c
 - `CONTRAST_RULES` contiene 32 pares de tokens semánticos; `_audit_dark_bands()` añade los pares de texto que encuentre en las reglas reales de `.dark-band`. No se comparan todos los colores contra todos los fondos.
 - La API compartida es `parse_color()`, `composite()`, `relative_luminance()`, `contrast_ratio()`, `meets_contrast()`, `audit_stylesheet()`, `format_failures()` y `format_review_notes()`. `audit_stylesheet()` devuelve `AuditReport`: `errors` bloquea, `review_notes` pide inspección, `checked_pairs` cuenta relaciones calculadas y `passed` refleja únicamente que no haya errores. Las notas no son aprobaciones y siguen siendo no bloqueantes incluso con `check_site.py --strict` (que solo escala warnings del validador).
 - El parser de colores soporta HEX de 3/4/6/8 dígitos, `rgb()`/`rgba()`, `transparent` y referencias recursivas `var()` con fallback. No es un parser CSS completo: no evalúa `hsl()`, `color-mix()`, `calc()`, cascada ni selectores computados.
-- La auditoría entiende expresamente el fondo de la plantilla: dos `radial-gradient()` con `--glow-1` y `--glow-2` sobre `--bg`. Calcula una envolvente RGB conservadora que contiene cualquier mezcla de sus capas y exige que cada token de texto conserve 4,5:1 frente a toda la envolvente. Si no puede demostrarlo, falla cerrada. Otros gradientes, imágenes de fondo y efectos no resolubles generan una nota explícita de revisión visual; nunca se presentan como una aprobación automática. La validación normal `check_site.py --dir dist` imprime esas notas; `--prelaunch` solo revisa datos de ejemplo.
+- La auditoría entiende expresamente el fondo de la plantilla: dos `radial-gradient()` con `--glow-1` y `--glow-2` sobre `--bg`. Calcula una envolvente RGB conservadora que contiene cualquier mezcla de sus capas y exige que cada token de texto conserve 4,5:1 frente a toda la envolvente. Si no puede demostrarlo, falla cerrada. Otros gradientes, imágenes de fondo y efectos no resolubles generan una nota explícita de revisión visual; nunca se presentan como una aprobación automática. La validación normal `check_site.py --dir dist` imprime esas notas; `--prelaunch` clasifica tareas de publicación bloqueantes, condicionales y opcionales; `--readiness` combina build, validador, SEO, accesibilidad, contenido, conversión y revisión legal; consulta `docs/PRELAUNCH.md` y `docs/READINESS.md`.
 - `design.py theme` audita la hoja candidata antes de escribir ningún archivo. `build.py` audita `src/css/site.css` antes de limpiar o crear `dist/`; `--no-validate` no puede omitir esta barrera. `check_site.py` audita también `dist/css/site.css` en su ruta de validación ordinaria.
 - La suite separa cálculo/política (`test_accessibility.py`), integración en fuente/build y CSS publicado (`test_site.py`) y catálogo (12 temas × 20 composiciones en `test_design.py`). Incluye límites exactos (2,999:1 falla; 3,000:1 pasa) y garantiza que una paleta rechazada no produce escrituras parciales.
 - Para ampliar la política: demuestra primero un componente/estado real, añade el par a `CONTRAST_RULES` con criterio, umbral, componente y justificación; añade pruebas unitarias en `test_accessibility.py`, una regresión de integración si afecta al build/validador y cobertura de catálogo si afecta a temas/composiciones. Actualiza esta sección y "Colour accessibility enforcement" en `DOCUMENTATION.md`; nunca introduzcas una segunda matriz en los tests.
@@ -424,8 +425,8 @@ Si una buena práctica de diseño choca con un principio del proyecto (p. ej. �
 
 **Pasada 1 · decisión de diseño** (antes de editar páginas o CSS):
 
-1. Identifica sujeto, audiencia, objetivo principal y acción de conversión real.
-2. Elige el blueprint por audiencia + objetivo; no por parecido superficial del sector.
+1. Usa la clasificación adaptativa de [`docs/PROJECT_INTAKE.md`](docs/PROJECT_INTAKE.md): tipo, sujeto, audiencia/ámbito, objetivo principal y acción de conversión real; distingue hechos confirmados, inferencias y pendientes. No preguntes lo ya disponible.
+2. Elige el blueprint por audiencia + objetivo + acción real; no por parecido superficial del sector. Si el tipo (directorio/publicación) no tiene blueprint específico, documenta el compromiso y los límites del motor estático.
 3. Ejecuta `python3 -B -I legible/design.py plan <blueprint> [--theme <theme>] [--format json]`. La salida combina el plan validado, el tema y la guía de cada composición.
 4. Resuelve el tema con esta precedencia: dirección explícita del propietario / identidad y activos de marca / referencia visual aportada / sugerencias del blueprint. Si nada condiciona la elección, usa la primera sugerencia del blueprint. Una sugerencia no es una obligación.
 5. Recorre las secciones en orden. Hero y conversión se redactan para el negocio; las secciones intermedias solo se construyen si sus condiciones tienen evidencia real. Si no hay evidencia, se omiten, no se sustituyen por relleno.
@@ -621,8 +622,9 @@ Las reglas operativas (no inventar, `SAMPLE COPY`, legales = plantillas, lo leí
 
 ```bash
 python3 -B -m unittest discover tests      # toda la suite OK
-python3 legible/build.py --all             # build + validación estricta + aviso de pendientes
-python3 legible/check_site.py --prelaunch  # al final: qué sigue diciendo "example"
+python3 legible/check_site.py --readiness --minify --strict  # build + informe unificado de publicación
+python3 legible/check_site.py --readiness # informe integrado de preparación
+python3 legible/check_site.py --prelaunch # auditoría: bloqueantes, condicionales y opcionales
 ```
 
 - **No pongas `SITE_URL` a un dominio de ejemplo.** Con `SITE_URL` o `--site-url` reales, `site_url` deja de contar como dato de ejemplo.
@@ -634,7 +636,7 @@ python3 legible/check_site.py --prelaunch  # al final: qué sigue diciendo "exam
 
 **Mensaje final (modelo):**
 
-> Sitio de Casa Lola construido (3 páginas + legales). Tests: OK. `build.py --all`: OK. `--prelaunch`: 4 pendientes: teléfono, dirección, datos legales (valores de ejemplo) y `SAMPLE COPY` en `/`. Política de rastreadores de IA: pendiente de tu decisión (ahora permite todo). Las páginas legales son plantillas, no asesoría legal.
+> Sitio de Casa Lola construido (3 páginas + legales). Tests: OK. `check_site.py --readiness`: OK. `--prelaunch`: informa del estado real y enumera los elementos bloqueantes, condicionales y opcionales. Política de rastreadores de IA: pendiente de tu decisión (ahora permite todo). Las páginas legales son plantillas, no asesoría legal.
 
 ---
 
@@ -719,6 +721,10 @@ ni contenido masivo. Pregúntame la política de bots una vez; si la decido, apl
 ```
 
 ---
+
+## Auditoría de prepublicación
+
+`python3 legible/check_site.py --readiness` integra build, validación, SEO, accesibilidad, contenido, conversión y revisión legal; `--prelaunch` clasifica tareas como bloqueantes, condicionales u opcionales. No cuentes cada aparición en `dist/` como un problema nuevo: el auditor agrupa las copias con su origen en `src/`. Los datos de ubicación y legales requieren confirmar aplicabilidad; nunca inventes datos para limpiar el informe. Consulta `docs/PRELAUNCH.md` para reglas y códigos de salida.
 
 ## 17. Límites conocidos del proyecto
 

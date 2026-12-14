@@ -568,7 +568,7 @@ def execute(args, today):
         return 1
     for path, _ in writes:
         print(f'  wrote {path.relative_to(ctx.root).as_posix()}')
-    print(f'✓ Page created: {url} (~{words} words). Now run: python3 legible/build.py --all')
+    print(f'✓ Page created: {url} (~{words} words). Now run: python3 legible/check_site.py --readiness --minify --strict')
     return 0
 
 

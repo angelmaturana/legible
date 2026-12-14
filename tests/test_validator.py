@@ -127,6 +127,84 @@ class TestPrelaunch(FixtureProject):
         self.assertEqual(len(findings), 1)
         self.assertIn('build', findings[0][2])
 
+    def test_an_empty_output_folder_is_not_treated_as_a_built_site(self):
+        out = self.root / 'dist'
+        out.mkdir()
+        findings = check_site.prelaunch_findings(self.root, out)
+        self.assertTrue(any('does not contain index.html' in item[1] for item in findings))
+        self.assertEqual(check_site.prelaunch_summary(findings)['status'], 'NOT READY')
+
+    def test_prelaunch_groups_root_causes_and_does_not_count_generated_copies_twice(self):
+        fixtures.make_project(self.root, site={'site_name': 'Your Business'})
+        findings = self.findings()
+        summary = check_site.prelaunch_summary(findings)
+        self.assertEqual(summary['status'], 'NOT READY')
+        self.assertEqual(summary['counts'], {'blocking': 1, 'conditional': 0, 'optional': 0})
+        self.assertEqual(len(findings), 1)
+        self.assertIn('generated occurrences:', findings[0][1])
+
+    def test_location_and_legal_identity_are_conditional_only_when_not_published_as_examples(self):
+        fixtures.make_project(self.root, site={'city': 'Your City', 'legal_name': 'Your legal name'})
+        summary = check_site.prelaunch_summary(self.findings())
+        # The city is rendered in the footer and is therefore a public placeholder (blocking). The
+        # fixture has no legal page that publishes legal_name, so that unanswered field remains conditional.
+        self.assertEqual(summary['counts']['conditional'], 1)
+        self.assertGreaterEqual(summary['counts']['blocking'], 1)
+
+    def test_sample_location_rendered_in_public_output_is_blocking(self):
+        fixtures.make_project(self.root, site={'city': 'Your City'})
+        findings = self.findings()
+        city_finding = next(item for item in findings if 'location field(s)' in item[1])
+        self.assertIn('generated occurrences:', city_finding[1])
+        self.assertEqual(check_site._prelaunch_severity(city_finding), 'blocking')
+
+    def test_sample_legal_identity_rendered_in_public_output_is_blocking(self):
+        fixtures.make_project(self.root, site={'legal_name': 'Your legal name'})
+        fixtures.write(self.root, 'src/pages/legal/index.html',
+                       fixtures.page('Legal information', '<p>{{legal_name}}</p>'))
+        findings = self.findings()
+        legal_finding = next(item for item in findings if 'legal field(s)' in item[1])
+        self.assertIn('generated occurrences:', legal_finding[1])
+        self.assertEqual(check_site._prelaunch_severity(legal_finding), 'blocking')
+
+    def test_sample_copy_on_a_public_example_page_and_contact_page_blocks(self):
+        fixtures.write(self.root, 'src/pages/example/index.html',
+                       fixtures.page('Example page', '<!-- SAMPLE COPY: reusable example -->'))
+        fixtures.write(self.root, 'src/pages/contact/index.html',
+                       fixtures.page('Contact page', '<!-- SAMPLE COPY: contact details -->'))
+        summary = check_site.prelaunch_summary(self.findings())
+        self.assertEqual(summary['counts']['optional'], 0)
+        self.assertEqual(summary['counts']['blocking'], 2)
+
+    def test_an_example_page_excluded_from_built_output_is_optional(self):
+        fixtures.write(self.root, 'src/pages/example/index.html',
+                       fixtures.page('Example page', '<!-- SAMPLE COPY: reusable example -->'))
+        out = self.build()
+        (out / 'example' / 'index.html').unlink()
+        summary = check_site.prelaunch_summary(check_site.prelaunch_findings(self.root, out))
+        self.assertEqual(summary['counts']['optional'], 1)
+        self.assertEqual(summary['status'], 'READY')
+
+    def test_optional_only_audit_is_ready(self):
+        findings = [('src/pages/example/index.html', 'the page still contains sample copy but is excluded from the built output', 'keep it private')]
+        summary = check_site.prelaunch_summary(findings)
+        self.assertEqual(summary['status'], 'READY')
+
+    def test_a_missing_contact_method_requires_review_but_does_not_block(self):
+        fixtures.make_project(self.root, site={'contact_email': '', 'phone_e164': ''})
+        findings = self.findings()
+        text = self.text_of(findings)
+        summary = check_site.prelaunch_summary(findings)
+        self.assertIn('no real email or phone is configured', text)
+        self.assertEqual(summary['counts']['conditional'], 1)
+        self.assertEqual(summary['status'], 'READY WITH REVIEW')
+
+    def test_missing_or_empty_core_identity_is_blocking(self):
+        fixtures.make_project(self.root, site={'site_name': '', 'site_description': ''})
+        text = self.text_of(self.findings())
+        self.assertIn('\"site_name\" is missing or empty', text)
+        self.assertIn('\"site_description\" is missing or empty', text)
+
 
 class TestPrelaunchSiteUrl(FixtureProject):
     """Decision 7: with SITE_URL set (or `--site-url`), the `site_url` of site.json is not an example value."""

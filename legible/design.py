@@ -849,7 +849,7 @@ def run(args):
         for path in changed:
             print(f'  wrote {path.relative_to(root).as_posix()}')
         print(f'✓ Theme {args.name} applied. Check the brand assets against the new background, '
-              'then run: python3 legible/build.py --all')
+              'then run: python3 legible/check_site.py --readiness --minify --strict')
         return 0
     if args.command == 'add':
         changed, html = add_composition(root, args.name, args.page, before=args.before, after=args.after)
@@ -858,7 +858,7 @@ def run(args):
         if args.page is None:
             print(f'Paste this marked section inside <main> of a page:\n\n{html}\n')
         print(f'✓ Composition {args.name} added. Replace every sample text, link and image placeholder, '
-              'then remove its SAMPLE COPY comment and run: python3 legible/build.py --all')
+              'then remove its SAMPLE COPY comment and run: python3 legible/check_site.py --readiness --minify --strict')
         return 0
     still = remove_composition(root, args.name)
     print(f'✓ Composition {args.name} removed from site.css.')

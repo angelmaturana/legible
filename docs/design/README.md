@@ -81,7 +81,7 @@ Do not create a palette-specific test matrix or compare every token to every oth
 The template's documented two-layer radial body glow is audited statically using a conservative RGB luminance envelope that bounds every possible blend of `--glow-1`, `--glow-2` and `--bg`. All body foreground roles (`--text`, `--text-soft`, `--text-muted`, `--accent`, `--info-soft`, `--success`, `--warn`) must retain at least 4.5:1 against that envelope; if the auditor cannot prove that separation, it fails closed. Unsupported gradient syntaxes and CSS background images still produce non-blocking visual-review notes. These notes are not a pass and are not escalated by `--strict`; inspect the rendered page and record the result instead of treating a note as automatic compliance:
 
 ```bash
-python3 legible/build.py --all
+python3 legible/check_site.py --readiness --minify --strict
 python3 legible/check_site.py --dir dist
 ```
 
@@ -130,6 +130,7 @@ A blueprint is a planning contract, not an HTML template. It begins with one req
 | `before-after` | Two comparable photographs | Genuine, documented transformations |
 
 Every composition is a pair: `compositions/<name>.html` and `.css`. HTML contains one labelled `<section>` and semantic markup; CSS uses only classes prefixed by that composition’s slug and shared tokens. No JavaScript, inline styles, external resources or motion are permitted. Image samples use a same-site placeholder and must be replaced with actual approved images before launch.
+The starter compositions currently use `/images/og-image.jpg` as that visible stand-in; it is the social preview asset, not a genuine gallery, team or project photograph. Replace each placeholder with the project’s approved image and update its `alt`, intrinsic dimensions and source path before launch.
 
 ## Recommended design workflow
 
@@ -140,7 +141,7 @@ Every composition is a pair: `compositions/<name>.html` and `.css`. HTML contain
 5. Author the hero and final conversion section for the real business. Include only conditional compositions backed by confirmed facts or genuine assets.
 6. Apply the chosen theme and insert selected compositions in blueprint order using `--before ID` or `--after ID`.
 7. Replace all `SAMPLE COPY`, links and image placeholders; remove the sample-copy marker only after the section is complete.
-8. Run the full tests, `python3 legible/build.py --all` and `python3 legible/check_site.py --prelaunch`.
+8. Run the full tests, `python3 legible/check_site.py --readiness --minify --strict`.
 
 `plan` is a read-only hand-off for an AI author. It resolves theme choice and section guidance, but it does not decide whether optional evidence exists, generate the page, or write project files.
 

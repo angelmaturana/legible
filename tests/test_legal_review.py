@@ -1,0 +1,205 @@
+"""Guided legal-review inventory: evidence detection, legal-page state and CLI output."""
+import contextlib
+import io
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest import mock
+
+import sys
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / 'legible'))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fixtures  # noqa: E402
+import legal_review  # noqa: E402
+import check_site  # noqa: E402
+
+
+class LegalReviewFixture(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        fixtures.make_project(self.root)
+
+    def write(self, rel, text):
+        fixtures.write(self.root, rel, text)
+
+    def update_site(self, **changes):
+        path = self.root / 'src' / 'data' / 'site.json'
+        data = json.loads(path.read_text(encoding='utf-8'))
+        data.update(changes)
+        path.write_text(json.dumps(data, indent=2) + '\n', encoding='utf-8')
+
+
+class TestLegalInventory(LegalReviewFixture):
+    def test_default_missing_legal_pages_and_pending_data_are_reported(self):
+        inventory = legal_review.legal_inventory(self.root)
+        self.assertEqual(inventory['legal_data_level'], 'pending')
+        self.assertEqual(len(inventory['pages']), 3)
+        self.assertTrue(all(not page['exists'] for page in inventory['pages']))
+
+    def test_legal_data_level_full_minimal_and_pending_is_availability_only(self):
+        self.update_site(legal_name='Fixture Legal Name', legal_tax_id='TAX-123',
+                         legal_address='1 Test Street', legal_jurisdiction='Test jurisdiction')
+        inventory = legal_review.legal_inventory(self.root)
+        self.assertEqual(inventory['legal_data_level'], 'full')
+        self.update_site(legal_tax_id='', legal_address='', legal_jurisdiction='')
+        inventory = legal_review.legal_inventory(self.root)
+        self.assertEqual(inventory['legal_data_level'], 'minimal')
+        self.update_site(legal_name='', contact_email='', phone_e164='')
+        inventory = legal_review.legal_inventory(self.root)
+        self.assertEqual(inventory['legal_data_level'], 'pending')
+
+    def test_legal_page_publish_and_review_states_are_parsed(self):
+        self.write('src/pages/privacy-policy/index.html',
+                   '---\ntitle: Privacy\ndescription: Privacy page description long enough\n'
+                   'publish: false\nlegal_review: pending\n---\n<p>Draft</p>')
+        self.write('src/pages/legal-notice/index.html',
+                   '---\ntitle: Notice\ndescription: Notice page description long enough\n'
+                   'publish: true\nlegal_review: professional-reviewed\n---\n<p>Reviewed</p>')
+        pages = {p['slug']: p for p in legal_review.legal_inventory(self.root)['pages']}
+        self.assertFalse(pages['privacy-policy']['published'])
+        self.assertEqual(pages['privacy-policy']['review'], 'pending')
+        self.assertTrue(pages['legal-notice']['published'])
+        self.assertEqual(pages['legal-notice']['review'], 'professional-reviewed')
+
+    def test_analytics_tag_manager_maps_video_ads_forms_and_payment_are_detected(self):
+        self.write('src/pages/index.html', '''---
+title: Home
+description: Home page description long enough
+---
+<main>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-ABC123"></script>
+<script>gtag('config', 'G-ABC123');</script>
+<script src="https://www.googletagmanager.com/gtm.js?id=GTM-ABCD"></script>
+<iframe src="https://www.google.com/maps/embed?x=1"></iframe>
+<iframe src="https://www.youtube-nocookie.com/embed/abc"></iframe>
+<script>fbq('init', '123');</script>
+<form action="https://formspree.io/f/demo"></form>
+<script src="https://js.stripe.com/v3/"></script>
+</main>''')
+        items = legal_review.detect_integrations(self.root)
+        labels = {item['label'] for item in items}
+        self.assertTrue({'Google Analytics', 'Google Tag Manager', 'Google Maps', 'YouTube embed',
+                         'Meta Pixel', 'Formspree', 'Stripe', 'HTML form'}.issubset(labels), labels)
+
+    def test_browser_storage_apis_are_detected(self):
+        self.write('src/static/scripts/site.js', 'document.cookie = "x=1"; localStorage.setItem("a", "b");')
+        items = legal_review.detect_integrations(self.root)
+        self.assertIn('Browser storage / cookie API', {item['label'] for item in items})
+
+    def test_external_css_imports_and_assets_are_detected(self):
+        self.write('src/css/site.css', '''@import url('https://fonts.vendor.example/site.css');
+@font-face { src: url(https://cdn.vendor.example/font.woff2); }''')
+        items = legal_review.detect_integrations(self.root)
+        labels = {item['label'] for item in items}
+        self.assertIn('External CSS import: fonts.vendor.example', labels)
+        self.assertIn('External CSS asset: cdn.vendor.example', labels)
+
+    def test_generic_external_script_and_iframe_are_reported_by_host(self):
+        self.write('src/pages/index.html', '''---
+title: Home
+description: Home page description long enough
+---
+<script src="https://cdn.vendor.example/app.js"></script>
+<iframe src="https://player.vendor.example/widget"></iframe>''')
+        items = legal_review.detect_integrations(self.root)
+        labels = {item['label'] for item in items}
+        self.assertIn('External script: cdn.vendor.example', labels)
+        self.assertIn('External iframe: player.vendor.example', labels)
+
+    def test_javascript_network_requests_are_detected(self):
+        self.write('src/static/scripts/site.js', '''
+fetch('https://api.vendor.example/contact', {method: 'POST'});
+const xhr = new XMLHttpRequest();
+xhr.open('GET', 'https://legacy.vendor.example/data');
+navigator.sendBeacon('https://metrics.vendor.example/hit', 'x');
+const socket = new WebSocket('wss://stream.vendor.example/live');
+axios.post('https://crm.vendor.example/lead', {});
+''')
+        items = legal_review.detect_integrations(self.root)
+        labels = {item['label'] for item in items}
+        self.assertTrue({
+            'External network request: api.vendor.example',
+            'External network request: legacy.vendor.example',
+            'External network request: metrics.vendor.example',
+            'External network request: stream.vendor.example',
+            'External network request: crm.vendor.example',
+        }.issubset(labels), labels)
+
+    def test_external_video_and_srcset_resources_are_detected(self):
+        self.write('src/pages/index.html', '''---
+title: Home
+description: Home page description long enough
+---
+<video src="https://media.vendor.example/video.mp4"></video>
+<img src="/local.jpg" srcset="https://images.vendor.example/large.jpg 2x">''')
+        items = legal_review.detect_integrations(self.root)
+        labels = {item['label'] for item in items}
+        self.assertIn('External media: media.vendor.example', labels)
+        self.assertIn('External responsive media: images.vendor.example', labels)
+
+    def test_unpublished_page_and_legal_template_prose_are_not_scanned_as_integrations(self):
+        self.write('src/pages/draft/index.html', '''---
+title: Draft
+description: Draft page description long enough
+publish: false
+---
+<script src="https://www.googletagmanager.com/gtm.js?id=GTM-ABCD"></script>''')
+        self.write('src/pages/privacy-policy/index.html', '''---
+title: Privacy
+description: Privacy page description long enough
+publish: false
+---
+<p>Google Analytics, Google Tag Manager and cookies are discussed in this draft.</p>''')
+        self.assertEqual(legal_review.detect_integrations(self.root), [])
+
+    def test_published_legal_page_is_scanned_for_real_embedded_providers(self):
+        self.write('src/pages/privacy-policy/index.html', '''---
+title: Privacy
+description: Privacy page description long enough
+publish: true
+legal_review: owner-reviewed
+---
+<script src="https://www.googletagmanager.com/gtag/js?id=G-ABC123"></script>''')
+        self.assertIn('Google Analytics', {item['label'] for item in legal_review.detect_integrations(self.root)})
+
+    def test_plain_external_anchor_is_not_reported_as_embedded_service(self):
+        self.write('src/pages/index.html', '''---
+title: Home
+description: Home page description long enough
+---
+<a href="https://booking.vendor.example/">Book externally</a>''')
+        self.assertEqual(legal_review.detect_integrations(self.root), [])
+
+    def test_plain_link_to_known_provider_is_not_mistaken_for_integration(self):
+        self.write('src/pages/index.html', '''---
+title: Home
+description: Home page description long enough
+---
+<a href="https://www.paypal.com/checkout">Continue to PayPal</a>
+<a href="https://www.google.com/maps">Open Google Maps</a>''')
+        self.assertEqual(legal_review.detect_integrations(self.root), [])
+
+    def test_report_contains_limitations_and_no_compliance_claim(self):
+        _inventory, report = legal_review.legal_review_report(self.root)
+        self.assertIn('not legal advice or a compliance verdict', report)
+        self.assertIn('No source indicators', report)
+        self.assertIn('not proof', report)
+
+
+class TestLegalReviewCLI(LegalReviewFixture):
+    def test_cli_prints_inventory_and_exits_zero_with_pending_items(self):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), mock.patch.object(check_site, 'REPO', self.root):
+            code = check_site.main(['--legal-review'])
+        self.assertEqual(code, 0)
+        # The CLI intentionally uses the repository root, not this fixture; command wording remains pinned.
+        self.assertIn('LEGAL REVIEW INVENTORY', output.getvalue())
+
+
+if __name__ == '__main__':
+    unittest.main()

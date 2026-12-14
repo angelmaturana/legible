@@ -305,6 +305,22 @@ class TestWebpOptimisation(unittest.TestCase):
 
 
 class TestStaticTreeAndBuildIntegration(unittest.TestCase):
+    def test_standalone_cli_requires_an_explicit_output_directory(self):
+        """Never let a no-argument run replace dist/ with a static-only mirror."""
+        import subprocess
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            (project / 'dist').mkdir()
+            sentinel = project / 'dist' / 'index.html'
+            sentinel.write_text('built site', encoding='utf-8')
+            result = subprocess.run(
+                [sys.executable, str(ROOT / 'legible' / 'images.py'), '--source', str(ROOT / 'src' / 'static')],
+                cwd=project, capture_output=True, text=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('--out', result.stderr)
+            self.assertEqual(sentinel.read_text(encoding='utf-8'), 'built site')
+
     def test_tree_is_recursive_keeps_names_and_does_not_modify_sources(self):
         original_png = make_png()
         original_jpeg = fixtures.jpeg_header(32, 16)
@@ -325,6 +341,52 @@ class TestStaticTreeAndBuildIntegration(unittest.TestCase):
             self.assertEqual((source / 'nested' / 'logo.svg').read_bytes(), make_pretty_svg())
             self.assertLessEqual(len((target / 'nested' / 'image.png').read_bytes()), len(original_png))
             self.assertEqual((target / 'nested' / 'photo.jpeg').read_bytes(), original_jpeg)
+
+    def test_tree_replaces_old_output_without_leaving_stale_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / 'src'
+            target = Path(tmp) / 'out'
+            source.mkdir()
+            target.mkdir()
+            (source / 'current.txt').write_text('current', encoding='utf-8')
+            (target / 'stale.txt').write_text('stale', encoding='utf-8')
+            images.optimize_tree(source, target)
+            self.assertTrue((target / 'current.txt').is_file())
+            self.assertFalse((target / 'stale.txt').exists())
+
+    def test_tree_failure_keeps_previous_output_intact(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / 'src'
+            target = Path(tmp) / 'out'
+            source.mkdir()
+            target.mkdir()
+            (source / 'a-current.txt').write_text('current', encoding='utf-8')
+            (target / 'previous.txt').write_text('previous', encoding='utf-8')
+            link = source / 'z-link'
+            try:
+                link.symlink_to(source / 'a-current.txt')
+            except OSError:
+                self.skipTest('symbolic links are unavailable')
+            with self.assertRaises(images.ImageOptimizationError):
+                images.optimize_tree(source, target)
+            self.assertEqual((target / 'previous.txt').read_text(encoding='utf-8'), 'previous')
+            self.assertFalse((target / 'a-current.txt').exists())
+
+    def test_build_rejects_symbolic_links_inside_static_assets(self):
+        from fixtures import make_project
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / 'project'
+            make_project(project)
+            external = Path(tmp) / 'outside.png'
+            external.write_bytes(make_png())
+            link = project / 'src' / 'static' / 'images' / 'linked.png'
+            try:
+                link.symlink_to(external)
+            except OSError:
+                self.skipTest('symbolic links are unavailable')
+            with self.assertRaisesRegex(build.BuildError, r'src/static contains a symbolic link'):
+                build._prepare_output(project, project / 'dist', True)
+            self.assertFalse((project / 'dist' / 'images' / 'linked.png').exists())
 
     def test_build_optimises_only_dist_and_reports_the_result(self):
         from fixtures import make_project
@@ -351,8 +413,7 @@ class TestStaticTreeAndBuildIntegration(unittest.TestCase):
                 self.assertLess(len((out / 'images/logo.svg').read_bytes()), len(make_pretty_svg()))
                 self.assertEqual(logo.read_bytes(), make_pretty_svg())
                 self.assertIn('IMAGE OPTIMIZATION', stream.getvalue())
-                self.assertIn('Images Scanned : 2', stream.getvalue())
-                self.assertIn('Images Scanned', stream.getvalue())
+                self.assertRegex(stream.getvalue(), r'Eligible Images\s*:\s*2')
 
 
 class TestNoThirdPartyImageDependencies(unittest.TestCase):

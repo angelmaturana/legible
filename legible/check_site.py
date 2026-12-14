@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""SEO/integrity validator for the compiled output (dist/).
+"""Site validator and unified project-readiness report for Legible.
 
 Usage:
     python3 legible/check_site.py                 # checks dist/
     python3 legible/check_site.py --dir .dev-dist # another folder
     python3 legible/check_site.py --strict        # warnings also fail
-    python3 legible/check_site.py --prelaunch     # is it ready to publish? (no example data left)
+    python3 legible/check_site.py --prelaunch     # publication-only audit
+    python3 legible/check_site.py --readiness     # build and produce the unified readiness report
 
-Also run by legible/build.py at the end of every build.
-Exit code: 0 = OK, 1 = errors (or warnings with --strict).
+The readiness workflow builds the source once and reuses the validator API for its unified report.
+Exit code: 0 = OK (or development-only --allow-not-ready), 1 = blocking/technical failure.
 """
 import argparse
 import json
@@ -27,6 +28,7 @@ from urllib.parse import urlsplit
 sys.dont_write_bytecode = True  # importing this module must not leave legible/__pycache__/
 from common import BuildError, fail, get_git_info, load_site_config, read_text, report_lines, resolve_site_url
 import accessibility
+import legal_review
 
 REPO = Path(__file__).resolve().parent.parent
 OUT_DEFAULT = REPO / 'dist'
@@ -1152,51 +1154,85 @@ def _check_one_page(rel, p, out, site_url, errors, warnings):
     errors.extend(page_errors)
 
 
-def run_checks(out_dir, site_url=None):
-    """Return (errors, warnings): lists of (file, message) tuples. Without `site_url`, the one of the project."""
+def run_checks_detailed(out_dir, site_url=None):
+    """Return validator results split into SEO/integrity and accessibility without rerunning checks.
+
+    The legacy ``run_checks`` tuple API remains stable for the build and existing callers. Phase 5 uses this
+    richer result so it can report SEO and accessibility separately while invoking each validator only once.
+    """
     if site_url is None:
         site_url = resolve_site_url(load_site_config(REPO))
     out = Path(out_dir)
     errors, warnings = [], []
+    accessibility_errors, accessibility_review_notes = [], []
+
     if not out.is_dir():
-        return [(str(out), 'the output folder does not exist: build first')], []
+        errors.append((str(out), 'the output folder does not exist: build first'))
+        return {
+            'errors': errors, 'warnings': warnings,
+            'seo_errors': list(errors), 'seo_warnings': [],
+            'accessibility_errors': [], 'accessibility_review_notes': [],
+        }
     files = sorted(out.rglob('*.html'))
     # Preserve the validator's empty-build contract: without any generated page there is no
     # site artifact to inspect, so report the primary failure without a cascade of missing files.
     if not files:
         errors.append((str(out), 'no .html page found: the build is empty'))
-        return errors, warnings
+        return {
+            'errors': errors, 'warnings': warnings,
+            'seo_errors': list(errors), 'seo_warnings': [],
+            'accessibility_errors': [], 'accessibility_review_notes': [],
+        }
 
     _check_required_files(out, errors, warnings)
 
-    # Audit the generated stylesheet, not only the source tokens. This is the same engine used by
-    # theme application and the pre-build gate; no second contrast implementation lives here.
+    # Audit the generated stylesheet, not only the source tokens. Keep its blocking errors and
+    # non-blocking visual-review notes separate for the unified readiness report.
     css_file = out / 'css' / 'site.css'
     if not css_file.is_file():
-        errors.append(('css/site.css', 'generated stylesheet is missing; colour accessibility cannot be checked'))
+        accessibility_errors.append(('css/site.css',
+                                      'generated stylesheet is missing; colour accessibility cannot be checked'))
     else:
         try:
             css_text = read_text(css_file)
             accessibility_report = accessibility.audit_stylesheet(css_text, source='css/site.css')
-            errors.extend(('css/site.css', issue.render() if hasattr(issue, 'render') else str(issue))
-                          for issue in accessibility_report.errors)
+            accessibility_errors.extend(('css/site.css', issue.render() if hasattr(issue, 'render') else str(issue))
+                                         for issue in accessibility_report.errors)
+            accessibility_review_notes.extend(str(note) for note in accessibility_report.review_notes)
         except (OSError, UnicodeError) as exc:
-            errors.append(('css/site.css', f'could not read generated stylesheet for accessibility audit: {exc}'))
+            accessibility_errors.append(('css/site.css',
+                                          f'could not read generated stylesheet for accessibility audit: {exc}'))
 
+    errors.extend(accessibility_errors)
     pages = _load_pages(out, files, errors)
-    for rel, p in pages.items():
-        _check_one_page(rel, p, out, site_url, errors, warnings)
+    for rel, page in pages.items():
+        _check_one_page(rel, page, out, site_url, errors, warnings)
     check_duplicates(pages, errors)
     check_links(pages, out, site_url, errors, warnings)
     check_sitemap(pages, out, site_url, errors, warnings)
     check_robots(out, site_url, errors, warnings)
-    return errors, warnings
+
+    seo_errors = [item for item in errors if item not in accessibility_errors]
+    return {
+        'errors': errors,
+        'warnings': warnings,
+        'seo_errors': seo_errors,
+        'seo_warnings': list(warnings),
+        'accessibility_errors': accessibility_errors,
+        'accessibility_review_notes': accessibility_review_notes,
+    }
+
+
+def run_checks(out_dir, site_url=None):
+    """Return the stable legacy (errors, warnings) validator tuple."""
+    result = run_checks_detailed(out_dir, site_url)
+    return result['errors'], result['warnings']
 
 
 # --------------------------------------------------------------------------- --prelaunch
 
-# `site.json` key -> the example value of the template. `--prelaunch` fails while a key still has it. A test checks
-# that this table matches the site.json that ships with the project.
+# `site.json` key -> the canonical example value shipped by the starter project. Tests keep this table aligned
+# with the template; classification and release effects are defined by `_prelaunch_severity()`.
 SAMPLE_VALUES = {
     'site_url': 'https://YOUR-DOMAIN.com',
     'site_name': 'Your Business',
@@ -1211,75 +1247,218 @@ SAMPLE_VALUES = {
     'legal_address': 'Your registered address',
     'legal_jurisdiction': 'Your jurisdiction',
 }
-SAMPLE_STRINGS = ('YOUR-DOMAIN', 'Your Business')  # unmistakable: they can only come from the template
 _NOT_VISIBLE = re.compile(r'<!--.*?-->|<script\b.*?</script>|<style\b.*?</style>', re.DOTALL | re.IGNORECASE)
 _PENDING_TEXT = re.compile(r'\bTODO\b|\[CONFIRM')
 
 
 def _prelaunch_site_json(root, url_given):
+    """Return source-level findings, grouping fields that belong to one business decision."""
     found = []
     config = load_site_config(root)
-    for key, sample in SAMPLE_VALUES.items():
+
+    # These define the public identity and cannot be published as starter values.
+    for key in ('site_url', 'site_name', 'site_description'):
         if key == 'site_url' and url_given:
             continue
-        if config.get(key) == sample:
+        sample = SAMPLE_VALUES[key]
+        value = config.get(key)
+        if value == sample:
             found.append(('src/data/site.json', f'"{key}" still has the example value "{sample}"',
                           f'write the real value of "{key}"'))
+        elif (key == 'site_name' or (key == 'site_description' and key in config)) and not str(value or '').strip():
+            found.append(('src/data/site.json', f'"{key}" is missing or empty',
+                          f'provide a real value for "{key}"'))
+
+    # A configured channel must be real. Blank optional channels are fine; sample values are not.
+    contact_keys = [key for key in ('contact_email', 'phone_e164') if config.get(key) == SAMPLE_VALUES[key]]
+    has_contact = any(str(config.get(key) or '').strip() and config.get(key) != SAMPLE_VALUES[key]
+                      for key in ('contact_email', 'phone_e164'))
+    if contact_keys:
+        labels = ' and '.join(f'"{key}"' for key in contact_keys)
+        found.append(('src/data/site.json', f'{labels} still contain example contact values',
+                      'replace each published sample contact with a real value, or leave that channel empty'))
+    elif not has_contact:
+        found.append(('src/data/site.json',
+                      "no real email or phone is configured; confirm that the project's primary conversion route is real and available",
+                      "confirm the applicable conversion route (for example an existing booking, demo, repository, registration or external order page); add a contact method only when it is part of the project's goal"))
+
+    # Location is conditional: only the business owner can determine whether a physical location applies.
+    location_keys = [key for key in ('city', 'region', 'country_code') if config.get(key) == SAMPLE_VALUES[key]]
+    if location_keys:
+        labels = ', '.join(f'"{key}"' for key in location_keys)
+        found.append(('src/data/site.json', f'location field(s) {labels} still contain example values',
+                      'confirm whether the business has a public location; complete applicable fields or remove unused values'))
+
+    # Legal identity depends on the legal form, jurisdiction and activity; never invent it to silence the audit.
+    legal_keys = [key for key in ('legal_name', 'legal_tax_id', 'legal_address', 'legal_jurisdiction')
+                  if config.get(key) == SAMPLE_VALUES[key]]
+    if legal_keys:
+        labels = ', '.join(f'"{key}"' for key in legal_keys)
+        found.append(('src/data/site.json', f'legal field(s) {labels} still contain example values',
+                      'confirm which legal details apply and complete them; do not invent or publish sample legal data'))
     return found
 
 
-def _prelaunch_pages(root):
+def _prelaunch_pages(root, out=None):
+    """Find sample-copy pages and distinguish public pages from source-only references.
+
+    If the built output is available, a source page absent from it is optional. If publication status
+    cannot be checked, fail closed and keep the sample page blocking until a build is available.
+    """
     found = []
-    for page in sorted((root / 'src' / 'pages').rglob('*.html')):
-        if '<!-- SAMPLE COPY' in read_text(page):
-            found.append((str(page.relative_to(root)), 'it still has the <!-- SAMPLE COPY --> comment',
-                          'replace the sample text with the real one and delete the comment'))
+    root = Path(root)
+    pages_root = root / 'src' / 'pages'
+    output_ready = out is not None and Path(out).is_dir()
+    for page in sorted(pages_root.rglob('*.html')):
+        if '<!-- SAMPLE COPY' not in read_text(page):
+            continue
+        rel = str(page.relative_to(root))
+        output_rel = page.relative_to(pages_root)
+        public_page = output_ready and (Path(out) / output_rel).is_file()
+        if output_ready and not public_page:
+            found.append((rel, 'the page still contains sample copy but is excluded from the built output',
+                          'keep it in source as a reusable reference or remove it when no longer needed'))
+        else:
+            found.append((rel, 'the page still contains the <!-- SAMPLE COPY --> comment and is included in the built output',
+                          'replace the sample text with real content and delete the comment, or exclude the page from publication'))
     return found
 
 
 def _prelaunch_output(out):
     found = []
-    where = {}  # what was found in the output -> the files that have it (one finding each, not one per file)
+    where = {}  # one source key -> every generated file still containing its canonical example value
     for path in sorted(p for p in out.rglob('*') if p.is_file() and p.suffix in ('.html', '.txt', '.xml')):
         text = read_text(path)
         rel = str(path.relative_to(out))
-        for sample in SAMPLE_STRINGS:
-            if sample in text:
-                where.setdefault(('the output contains "%s"' % sample,
-                                  'fix it in src/ (data or page) and rebuild'), []).append(rel)
+        for key, sample in SAMPLE_VALUES.items():
+            if sample and sample in text:
+                where.setdefault((key, sample), []).append(rel)
         if path.suffix == '.html':
             visible = re.sub(r'<[^>]+>', ' ', _NOT_VISIBLE.sub(' ', text))
             for match in sorted(set(_PENDING_TEXT.findall(visible))):
-                where.setdefault(('the visible text contains "%s"' % match,
-                                  'finish the text and rebuild'), []).append(rel)
-    for (finding, action), files in where.items():
+                where.setdefault(('visible:' + match, match), []).append(rel)
+    for (key, sample), files in where.items():
         more = f' and {len(files) - 3} more' if len(files) > 3 else ''
-        found.append((str(out.name) + '/', f'{finding} (in {", ".join(files[:3])}{more})', action))
+        locations = f'in {", ".join(files[:3])}{more}'
+        if key == 'site_url':
+            message = f'the output contains "YOUR-DOMAIN" ({locations})'
+        elif key == 'site_name':
+            message = f'the output contains "Your Business" ({locations})'
+        elif key.startswith('visible:'):
+            message = f'the visible text contains "{sample}" ({locations})'
+        else:
+            message = f'the output contains the example value for "{key}" ({locations})'
+        action = 'fix the source value in src/ and rebuild'
+        found.append((str(out.name) + '/', message, action, key))
     return found
 
 
+def _prelaunch_severity(finding):
+    """Classify a finding without changing the stable public (file, message, action) tuple shape."""
+    file, message, _action = finding
+    if 'excluded from the built output' in message:
+        return 'optional'
+    if file == 'src/data/site.json' and 'no real email or phone is configured' in message:
+        return 'conditional'
+    if file == 'src/data/site.json' and ('location field(s)' in message or 'legal field(s)' in message):
+        # A sample value that is rendered in the public output is fictitious public content, not merely a
+        # question of applicability. It must be removed before publication.
+        return 'blocking' if 'generated occurrences:' in message else 'conditional'
+    return 'blocking'
+
+
 def prelaunch_findings(root, out, site_url_override=None):
-    """What still says "example" in the project `root` and its built folder `out`: a list of
-    `(file, finding, action)`. Empty = ready to publish. Never changes anything. A site whose address comes
-    from `--site-url` or the SITE_URL variable (as on a host that sets it) does not need `site_url` in site.json."""
+    """Return unique `(file, finding, action)` items for the prepublication audit.
+
+    Repeated occurrences of a source placeholder in generated pages are attached to the source finding rather
+    than counted as separate problems. A URL supplied by `--site-url` or `SITE_URL` replaces site.json's URL.
+    """
     root, out = Path(root), Path(out)
     url_given = bool(site_url_override or os.environ.get('SITE_URL'))
-    found = _prelaunch_site_json(root, url_given) + _prelaunch_pages(root)
-    if not out.is_dir():
-        found.append((str(out), 'the built folder does not exist, so the output was not checked',
-                      'run ./legible/build.sh first'))
+    found = _prelaunch_site_json(root, url_given) + _prelaunch_pages(root, out)
+    if not out.is_dir() or not (out / 'index.html').is_file():
+        if not out.is_dir():
+            message = 'the built folder does not exist, so generated output could not be audited'
+        else:
+            message = 'the built folder does not contain index.html, so it is not a complete site output'
+        found.append((str(out), message,
+                      'run python3 legible/check_site.py --readiness to rebuild and recheck'))
         return found
-    return found + _prelaunch_output(out)
+
+    output_findings = _prelaunch_output(out)
+    # Generated occurrences are evidence for their source-level task, not additional tasks.
+    for output_finding in output_findings:
+        _output_file, message, _action, key = output_finding
+        source = None
+        for index, item in enumerate(found):
+            if item[0] != 'src/data/site.json':
+                continue
+            if key == 'site_url' and '"site_url"' in item[1]:
+                source = index
+            elif key == 'site_name' and '"site_name"' in item[1]:
+                source = index
+            elif key in ('contact_email', 'phone_e164') and 'contact' in item[1]:
+                source = index
+            elif key in ('city', 'region', 'country_code') and 'location field(s)' in item[1]:
+                source = index
+            elif key in ('legal_name', 'legal_tax_id', 'legal_address', 'legal_jurisdiction') and 'legal field(s)' in item[1]:
+                source = index
+            elif key == 'site_description' and '"site_description"' in item[1]:
+                source = index
+        if source is not None:
+            item = found[source]
+            found[source] = (item[0], item[1] + '; generated occurrences: ' + message, item[2])
+        else:
+            found.append((output_finding[0], message, _action))
+    return found
+
+
+def prelaunch_summary(findings):
+    """Summarise publication readiness; conditional review never behaves as a blocking exit gate."""
+    groups = {'blocking': [], 'conditional': [], 'optional': []}
+    for finding in findings:
+        groups[_prelaunch_severity(finding)].append(finding)
+    if groups['blocking']:
+        status = 'NOT READY'
+    elif groups['conditional']:
+        status = 'READY WITH REVIEW'
+    else:
+        status = 'READY'
+    return {'status': status, 'groups': groups,
+            'counts': {name: len(items) for name, items in groups.items()}}
 
 
 def print_prelaunch_report(findings):
+    summary = prelaunch_summary(findings)
+    print(f'PREPUBLICATION AUDIT: {summary["status"]}')
     if not findings:
-        print('✓ Ready to publish: no example data left.')
+        print('No blocking or conditional tasks remain; no optional source-only resources were found.')
         return
-    print(f'✗ Not ready to publish: {len(findings)} thing(s) still say "example":\n')
-    for file, finding, action in findings:
-        print(f'  • {file}: {finding}\n      → {action}')
-    print('\nThe base itself is fine (`check_site.py --strict` passes): this list is what to do before going live.')
+
+    print('One finding represents one source-level task; repeated generated occurrences are shown with that task.')
+    labels = (('blocking', 'BLOCKING — must fix before publication'),
+              ('conditional', 'CONDITIONAL — confirm applicability or conversion route'),
+              ('optional', 'OPTIONAL — reusable source content excluded from publication'))
+    for severity, label in labels:
+        items = summary['groups'][severity]
+        if not items:
+            continue
+        print(f'\n{label} ({len(items)}):\n')
+        for file, finding, action in items:
+            print(f'  • {file}: {finding}\n      → {action}')
+
+    total = len(findings)
+    print(f'\nSummary: {summary["counts"]["blocking"]} blocking, '
+          f'{summary["counts"]["conditional"]} conditional, '
+          f'{summary["counts"]["optional"]} optional ({total} unique task(s)).')
+    if summary['status'] == 'NOT READY':
+        print('Publication is not ready. Resolve blocking tasks, rebuild, and run the audit again.')
+    elif summary['status'] == 'READY WITH REVIEW':
+        print('No publication blockers remain. Conditional items need an owner decision; they do not fail this audit.')
+    elif summary['counts']['optional']:
+        print('The site is ready. Optional source-only reference content remains outside the published output.')
+    else:
+        print('The site is ready; the listed non-blocking tasks may be handled separately.')
 
 
 class _Box:
@@ -1339,13 +1518,52 @@ def print_check_report(success, errors, warnings, n_pages, check_time, git_branc
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description='SEO validator for the compiled output.')
+    ap = argparse.ArgumentParser(description='Validate a compiled site or build a unified readiness report.')
     ap.add_argument('--dir', default=str(OUT_DEFAULT), help='compiled folder (default: dist/)')
     ap.add_argument('--site-url', default=None, help='public https URL (default: SITE_URL or site_url in site.json)')
     ap.add_argument('--strict', action='store_true', help='warnings also fail')
     ap.add_argument('--prelaunch', action='store_true',
-                    help='instead of the SEO checks: fail while any example data is left (exit 1)')
+                    help='run the prepublication audit (NOT READY exits 1; READY WITH REVIEW and READY exit 0)')
+    ap.add_argument('--legal-review', action='store_true',
+                    help='inventory legal-page status and source-code indicators for external services; not a compliance verdict')
+    ap.add_argument('--readiness', action='store_true',
+                    help='build the current source and combine build, technical, SEO, accessibility, publication and legal checks')
+    ap.add_argument('--format', choices=('text', 'json'), default='text',
+                    help='readiness report format (default: text; only used with --readiness)')
+    ap.add_argument('--minify', dest='minify', action='store_true', default=None,
+                    help='minify generated CSS during --readiness build')
+    ap.add_argument('--no-minify', dest='minify', action='store_false', default=None,
+                    help='do not minify generated CSS during --readiness build')
+    ap.add_argument('--allow-not-ready', action='store_true',
+                    help='return success for local development when only publication tasks block readiness; technical failures still fail')
     args = ap.parse_args(argv)
+
+    if args.readiness:
+        if args.prelaunch or args.legal_review:
+            return fail(BuildError('--readiness cannot be combined with --prelaunch or --legal-review; it already includes both inventories', label=''))
+        try:
+            import readiness
+            report = readiness.create_readiness_report(
+                REPO, out_dir=args.dir, site_url_override=args.site_url,
+                strict=args.strict, minify=args.minify,
+            )
+            exit_code = readiness.readiness_exit_code(report, allow_not_ready=args.allow_not_ready)
+            readiness.print_readiness_report(
+                report, args.format, exit_code=exit_code, allow_not_ready=args.allow_not_ready)
+            return exit_code
+        except (BuildError, OSError, ValueError, RuntimeError) as exc:
+            return fail(exc)
+
+    if args.format != 'text' or args.minify is not None or args.allow_not_ready:
+        return fail(BuildError('--format, --minify, --no-minify and --allow-not-ready are only available together with --readiness', label=''))
+
+    if args.legal_review:
+        try:
+            _inventory, report = legal_review.legal_review_report(REPO)
+            print(report, end='')
+            return 0
+        except (OSError, ValueError) as exc:
+            return fail(exc)
 
     try:
         site_url = resolve_site_url(load_site_config(REPO), args.site_url)
@@ -1355,7 +1573,8 @@ def main(argv=None):
     if args.prelaunch:
         findings = prelaunch_findings(REPO, out, args.site_url)
         print_prelaunch_report(findings)
-        return 1 if findings else 0
+        summary = prelaunch_summary(findings)
+        return 1 if summary['status'] == 'NOT READY' else 0
     errors, warnings = run_checks(out, site_url)
     css_file = out / 'css' / 'site.css'
     if css_file.is_file():

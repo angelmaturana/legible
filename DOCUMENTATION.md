@@ -17,12 +17,15 @@
 
 ## Architecture and flow
 
+The conversational actions `legible start`, `legible continue` and `legible help` are instructions for an AI assistant, not executable subcommands in this repository. The adaptive intake procedure is documented in [`docs/PROJECT_INTAKE.md`](docs/PROJECT_INTAKE.md) and summarised in [`AGENTS.md`](AGENTS.md). Intake decisions guide which existing blueprint, theme, pages and entity type to use; they do not create a new runtime profile or configuration file.
+
+
 ```text
 legible/
   common.py          MIN_PYTHON, BuildError, site.json loading, read/write (LF), report
   accessibility.py  WCAG colour math, semantic contrast policy and diagnostics
   build.py           src/ -> dist/ ; mandatory accessibility preflight, then build
-  check_site.py      validates dist/ and its generated CSS (--strict, --prelaunch)
+  check_site.py      validates dist/ and runs publication, legal or unified readiness reports
   minify.py          CSS and HTML minifiers
   dev.py             local server that rebuilds
   run_all.py         tests, build and server
@@ -43,15 +46,17 @@ Commands (run from the project root):
 
 | Command | Does |
 |---|---|
-| `python3 legible/build.py --all` | Build, validate and print a notice while example data is left (never a failure for that) |
+| `bash legible/build.sh` | Production-style unified readiness build; exits non-zero when the project is `NOT READY` |
+| `python3 legible/build.py --all` | Low-level build-engine pipeline: build, strict technical validation and a non-blocking prelaunch notice; it does not produce the unified Phase 5 report |
 | `python3 legible/build.py [--out FOLDER] [--minify true\|false] [--no-validate] [--strict]` | Build with those options |
 | `python3 legible/check_site.py [--dir DIR] [--site-url URL] [--strict]` | Validate a built folder, including its generated `css/site.css`; prints separate, non-blocking visual-review notes for unresolved background effects; `--strict` makes validator warnings fail, not visual-review notes |
-| `python3 legible/check_site.py --prelaunch` | List every example value still left; exit 1 while there is any |
+| `python3 legible/check_site.py --prelaunch` | Run the focused publication audit (see [`docs/PRELAUNCH.md`](docs/PRELAUNCH.md)) |
+| `python3 legible/check_site.py --readiness [--format text\|json] [--strict] [--minify\|--no-minify]` | Build once and combine build, validator, SEO, accessibility, publication and legal results (see [`docs/READINESS.md`](docs/READINESS.md)); `--allow-not-ready` is reserved for local development orchestration |
 | `python3 legible/dev.py` | Build into `.dev-dist/` and serve it on `http://localhost:3001/`, rebuilding on changes |
 | `python3 -B -I legible/design.py list \| theme NAME \| add NAME [--page PAGE] [--before ID \| --after ID] \| remove NAME \| blueprint list/show/validate \| plan BLUEPRINT [--theme NAME] [--format text\|json]` | Page blueprints, themes, section compositions and the unified read-only design plan (see "Themes, blueprints and compositions") |
 | `python3 -B -m unittest discover tests` | The test suite |
 
-Environment: `SITE_URL` overrides `site_url`. Under `--all`, minifying and strict validation are on unless `CSS_MINIFY=FALSE` or `CHECK_STRICT=FALSE` say otherwise.
+Environment: `SITE_URL` overrides `site_url`. `build.sh` and `run_all.py` preserve the former `--all` defaults: minification and strict validation are on unless `CSS_MINIFY=FALSE` or `CHECK_STRICT=FALSE` say otherwise. They both call `check_site.py --readiness`; the readiness report performs the build and generated-output validator once.
 
 ## Structure
 
@@ -72,6 +77,10 @@ src/
     README.md                  reserved extension point; no override loader exists yet
 tests/                          fixtures, unit/integration tests and validator golden files
 docs/
+  PROJECT_INTAKE.md            adaptive project interview and quick-start contract
+  PRELAUNCH.md                 focused publication audit policy
+  LEGAL_REVIEW.md              evidence-led legal information workflow
+  READINESS.md                 unified Phase 5 project-readiness report
   design/
     README.md                  catalogue guide and authoring contract
     previews/                  manual static previews; not runtime resources or build inputs
@@ -80,7 +89,7 @@ dist/                           generated output only; never engine source or ca
 
 **Ownership and dependency direction:** engine code in `legible/` consumes its read-only shared resources in `legible/resources/`; those shared resources never depend on a particular site. `src/` is the project-specific input, and `dist/` is generated output only. Tests and documentation remain outside the runtime engine. `src/design/overrides/` is a reserved extension point and currently contains only its explanatory `README.md`: there is no override file schema, resolver, automatic fallback or precedence rule, and neither `design.py` nor `build.py` reads it. Until an explicit override feature is implemented and tested, keep project-specific visual changes in `src/css/site.css`. Theme previews live in `docs/design/previews/` and are excluded from production builds.
 
-A page's URL is its folder: `src/pages/contact/index.html` is `/contact/`, `src/pages/index.html` is `/`, `404.html` is `/404.html`. A new page is a new folder (copy `example/`, or run `legible/new_page.py`, see "Creating pages with `new_page.py`"); a new slug is a renamed folder plus its `nav`/`legal_nav` entry and links.
+A page's URL is its folder: `src/pages/contact/index.html` is `/contact/`, `src/pages/index.html` is `/`, `404.html` is `/404.html`. A new page is a new folder (copy `example/`, or run `legible/new_page.py`, see "Creating pages with `new_page.py`"); a new slug is a renamed folder plus its `nav`/`legal_nav` entry and links. The reusable `example/` page has `publish: false`: it stays in source but is not copied to `dist/` until deliberately enabled.
 
 ## Starter brand asset contract
 
@@ -97,7 +106,7 @@ The theme tool changes CSS tokens and theme metadata only; it never creates, swa
 
 ## Lossless image optimisation
 
-`legible/images.py` is part of the build pipeline. `_prepare_output()` walks **all nested files** under `src/static/`; `.png`, `.jpg`, `.jpeg`, `.webp` and `.svg` are passed to the image optimiser. Text resources with suffixes `.txt`, `.xml`, `.json`, `.html`, `.css`, `.js` and `.webmanifest` are read as UTF-8 and written with LF line endings. Other files (including `favicon.ico`) are copied byte-for-byte. All files keep their original relative path and name; image outputs also keep their original extension, format and dimensions. The optimiser never writes to `src/`: it writes to the matching path in `dist/`, using a smaller validated candidate only when one is available and otherwise copying the original bytes.
+`legible/images.py` is part of the build pipeline. `_prepare_output()` walks **all nested files** under `src/static/`; `.png`, `.jpg`, `.jpeg`, `.webp` and `.svg` are passed to the image optimiser. Text resources with suffixes `.txt`, `.xml`, `.json`, `.html`, `.css`, `.js` and `.webmanifest` are read as UTF-8 and written with LF line endings. Other files (including `favicon.ico`) are copied byte-for-byte. All files keep their original relative path and name; image outputs also keep their original extension, format and dimensions. The optimiser never writes to `src/`: it writes to the matching path in `dist/`, using a smaller validated candidate only when one is available and otherwise copying the original bytes. Symbolic links inside `src/static/` are rejected instead of being followed outside the project.
 
 ### Dependency contract
 
@@ -120,7 +129,7 @@ The implementation uses Python 3.10+ standard-library modules only (including `a
 - The optimiser checks actual file signatures against extensions; mismatched, corrupt, truncated or over-limit files are copied unchanged and reported as skipped. It never renames or converts them.
 - PNG CRCs and decompressed scanline lengths are verified before rebuilding; if any check fails, the original is used. JPEG marker lengths, entropy scan boundaries, SOF/SOS and EOI are checked. WebP RIFF size and chunk lengths are checked.
 - A candidate that is the same size or larger is discarded. No lossy fallback is attempted.
-- The normal build report shows the number of images scanned, optimised, unchanged and skipped, plus the total image bytes before/after. Skipped files include their reason. `--no-validate` does not disable optimisation.
+- The normal build report shows the exact byte size of the complete `dist/` tree. Its separate “Optimised content size” breakdown totals generated HTML, CSS and supported image formats; it does not pretend that this subset is the complete deployment size. The image report shows the number of eligible images scanned, optimised, unchanged and skipped, plus the eligible image bytes before/after. ICO, GIF, AVIF and other unsupported formats are copied unchanged and are not counted as optimiser inputs. Skipped files include their reason. `--no-validate` does not disable optimisation.
 - The image optimiser scans `.png`, `.jpg`, `.jpeg`, `.webp` and `.svg`. `.ico` (including the sole `favicon.ico`), GIF, AVIF and other extensions are not optimised and are copied byte-for-byte. SVG is validated as XML rather than by a binary magic signature; the other supported formats are checked against their file signatures.
 
 Run the standalone optimiser without modifying source files:
@@ -129,7 +138,7 @@ Run the standalone optimiser without modifying source files:
 python3 -B legible/images.py --source src/static --out /tmp/legible-static-optimised
 ```
 
-The regular `python3 legible/build.py --all` invokes the same implementation automatically. The output folder passed to the standalone command must not be the source folder or a parent/child of it. Tests live in `tests/test_images.py` and cover PNG filters/Adam7/pixel equality, JPEG table deduplication, WebP RIFF boundaries, nested static discovery, original preservation and build integration.
+The regular `python3 legible/build.py --all` invokes the same implementation automatically. The standalone command requires an explicit `--out` destination because it replaces that directory with a clean mirror of the static tree; this prevents an accidental default run from overwriting a complete `dist/` site. The output folder must not be the source folder or a parent/child of it. Tests live in `tests/test_images.py` and cover PNG filters/Adam7/pixel equality, JPEG table deduplication, WebP RIFF boundaries, nested static discovery, original preservation and build integration.
 
 ## Data model
 
@@ -146,6 +155,8 @@ The regular `python3 legible/build.py --all` invokes the same implementation aut
 
 A setting the engine used to read under an earlier name is now a build error that names the current one.
 
+The intake does not add `project_type`, `audience`, `goal`, `conversion`, `blueprint` or `theme` fields to this schema. Keep confirmed facts in the existing fields; express the selected blueprint/theme through the actual pages and `src/css/site.css`. See [`docs/PROJECT_INTAKE.md`](docs/PROJECT_INTAKE.md) for the selection rules and the limits that apply to directories and publications.
+
 ### `entity.json`
 
 A list of JSON-LD nodes added to the graph of every page: the main node (`@id` `{{site_url}}/#business`, any Schema.org `@type`: `Organization`, `Restaurant`, `Dentist`, `SoftwareApplication`, `Person`, or a list of types) and `WebSite`. Empty values are dropped. A page that defines a node with an `@id` already in `entity.json` is an error.
@@ -157,7 +168,7 @@ Write `{{name}}` in a page, a partial, `layout.html`, `entity.json`, `src/static
 - **Site texts:** every top-level key of `site.json` whose value is text is a marker. A value that contains `{{` is an error; a key that takes a reserved name or starts with `ui_` is an error.
 - **Derived from the site:** `lang`, `og_locale`, `in_language`, `location` (city and region, only the parts that exist), `whatsapp_link`, `whatsapp_base`, `phone_digits`, `year`, `og_image_width`, `og_image_height`.
 - **Derived from the page:** `page_title`, `page_description`, `page_url` (`site_url` plus the path), `page_updated` (its `updated`; an error naming the page if used and missing).
-- **Generated HTML:** `nav`, `footer_nav`, `legal_nav`, `contact_methods`, `footer_contact`, `whatsapp_float`, `llms_pages`.
+- **Generated HTML:** `nav`, `footer_nav`, `legal_nav`, `legal_footer_nav` (the complete footer legal navigation, omitted when empty), `contact_methods`, `footer_contact`, `whatsapp_float`, `llms_pages`.
 - **Layout:** `title`, `description`, `robots`, `canonical`, `og_url`, `jsonld`, `header`, `content`, `footer`.
 - **Interface:** `ui_<key>` (below).
 
@@ -169,13 +180,49 @@ A page starts with a block between `---` lines of `key: value` pairs, then its H
 
 | Key | Required | Default | Effect |
 |---|---|---|---|
-| `title`, `description` | yes | | `<title>`, meta description, `{{page_title}}`, `{{page_description}}` |
+| `title`, `description` | yes for published pages | | `<title>`, meta description, `{{page_title}}`, `{{page_description}}` |
+| `publish` | no | `true` | `false` keeps the source page reusable but excludes its HTML from `dist/`; default `true` preserves existing projects |
 | `updated` | no | | `YYYY-MM-DD`; feeds `{{page_updated}}`, `dateModified` and the sitemap |
-| `robots` | no | `index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1` | A `noindex` page stays out of the sitemap and `llms.txt` |
+| `robots` | no | `index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1` | A `noindex` page is still public, but stays out of the sitemap and `llms.txt` |
 | `canonical` | no | `auto` | `none` omits the canonical and `og:url` (used by `404.html`) |
 | `active` | no | the page's own menu entry, or its closest parent | Menu link to highlight |
 
 The `updated` date and the JSON-LD `dateModified` must agree; writing `{{page_updated}}` in both makes that automatic.
+
+`publish` accepts only `true` or `false`. It defaults to `true`, so existing sites continue to publish their pages unchanged. Set `publish: false` for a draft or reusable reference that must remain in `src/pages/` but must not be copied to `dist/`. The home page and `404.html` cannot be excluded. This is different from `robots: noindex`: a noindex page is still publicly reachable, while `publish: false` produces no public page at all. The build rejects published navigation, HTML links, canonical/social URLs or JSON-LD page references that point to an excluded route; remove or update those references before building. Excluded pages are omitted from navigation only when the owner removes those entries from `nav`/`legal_nav`; the engine does not silently rewrite menus.
+
+## Guided legal review
+
+The starter legal notice, privacy policy and cookie policy are **unpublished drafts** (`publish: false`) and are intentionally absent from the default footer menu. Their source files remain reusable. This avoids publishing generic statements about data collection, cookies, retention, recipients, security or jurisdiction as if they were confirmed facts.
+
+Run the technical source inventory from the project root:
+
+```bash
+python3 legible/check_site.py --legal-review
+```
+
+The report shows the availability of the existing legal identity fields (`legal_name`, `legal_tax_id`, `legal_address`, `legal_jurisdiction`), the real contact fields, the publication/review state of each legal page, and code indicators for forms, browser storage, analytics, tag managers, maps, video embeds, advertising pixels, marketing email, payment providers, chat widgets and externally loaded resources. It scans published page sources, shared markup and static assets; it excludes unpublished legal-template prose from integration evidence.
+
+The legal information availability label is `full` when all four legal identity fields are configured, `minimal` when a legal name and at least one contact channel are configured, and `pending` otherwise. These labels describe data availability only; they do not determine legal obligations or whether a particular field is required.
+
+Each legal page supports this front-matter marker:
+
+| `legal_review` | Meaning |
+|---|---|
+| `pending` | Not yet reviewed (default for starter drafts). |
+| `owner-reviewed` | The owner has checked the facts and decided what applies; this is not professional legal review. |
+| `professional-reviewed` | A qualified legal professional has reviewed the page. |
+| `not-applicable` | The owner has recorded that this particular page is not applicable; reconsider if the site or law changes. |
+
+To publish a page, complete it from confirmed operations, remove all `SAMPLE COPY` and `[CONFIRM: ...]` markers, set `publish: true`, update its `updated` date and set an accurate `legal_review` state. Add its real route to `legal_nav` only when it is public. Do not set `professional-reviewed` unless that review actually took place. Decide deliberately whether the completed page should be indexable: the starter templates retain `robots: noindex, follow`, which keeps a published page out of search indexes but does not restrict public access. `noindex` does not restrict access to a public page; `publish: false` excludes a draft from the generated site, not from the source repository.
+
+### Evidence the scan cannot establish
+
+The inventory is deliberately conservative. A detected URL or code pattern is an **indicator to verify**, not proof of the precise data flow. No match is not proof that a service is absent. A source scan cannot establish runtime cookies, server-side form handling, hosting/server logs, backups, email providers, CDN/DNS/security services, processor contracts, retention periods, lawful bases, international transfers or sector-specific duties. Plain external links are not treated as embeds merely because they point to another domain. Test deployed pages and obtain owner/provider information.
+
+The privacy notice must match real purposes, data categories and sources, lawful bases, recipients/processors, transfers, retention, rights and security measures actually in place. The cookie notice must match the deployed site's cookies and similar technologies, providers, purpose, duration and consent behaviour. The legal notice must use confirmed publisher identity, activity, terms, intellectual-property ownership and applicable law. Do not copy generic claims such as “we do not use cookies”, “we do not share data” or “we make no international transfers” without evidence.
+
+Legible does not provide legal advice, certify compliance or replace qualified review. When the applicable law or processing is uncertain, keep the page unpublished and obtain suitable professional advice.
 
 ## Creating pages with `new_page.py`
 
@@ -185,7 +232,7 @@ The `updated` date and the JSON-LD `dateModified` must agree; writing `{{page_up
 2. Check it with `--dry-run`. It runs every check of a real run and writes nothing; it prints the word count.
 3. Run it without `--dry-run`. It computes everything first, writes `.tmp` files next to their place and renames them at the end. It never overwrites: an existing slug is an error. If a write fails halfway, it undoes what it had already placed and tells you if anything could not be restored.
 4. Read the `⚠` lines. They do not stop the run: a section that is neither in `nav` nor linked from a page, and a loose page that no page links to, would both be orphans for the validator.
-5. Run `python3 legible/build.py --all` and `python3 legible/check_site.py --prelaunch`.
+5. Run `python3 legible/check_site.py --readiness --minify --strict` (or `bash legible/build.sh`).
 
 | Field | Required | Meaning |
 |---|---|---|
@@ -236,7 +283,7 @@ To add a language: add a row to `LANGUAGES` (html lang, `og:locale`, `inLanguage
 
 ## Sitemap, robots.txt and llms.txt
 
-`sitemap.xml` lists every indexable page (no `noindex`, not the 404), home page first and the rest by URL, with `lastmod` equal to its `dateModified`. `robots.txt` is a static file in `src/static/`: `Allow: /` and `Sitemap: {{site_url}}/sitemap.xml`. `llms.txt` is a plain-text summary for AI assistants: name, description, contact, the pages in menu order and then the rest, and the machine-readable files. It is optional and costs almost nothing to keep honest, so the base ships it, but no major crawler has confirmed it reads these files yet; do not promise otherwise in its text.
+`sitemap.xml` lists every published indexable page (no `publish: false`, no `noindex`, not the 404), home page first and the rest by URL, with `lastmod` equal to its `dateModified`. `robots.txt` is a static file in `src/static/`: `Allow: /` and `Sitemap: {{site_url}}/sitemap.xml`. `llms.txt` is a plain-text summary for AI assistants: name, description, contact, the published indexable pages in menu order and then the rest, and the machine-readable files. It is optional and costs almost nothing to keep honest, so the base ships it, but no major crawler has confirmed it reads these files yet; do not promise otherwise in its text.
 
 ## SEO and HTML contract
 
@@ -248,7 +295,7 @@ Every page the base ships, and every page an adapted site adds by copying `examp
 | Language | `<html lang>` = `language`; `og:locale` and `inLanguage` agree with it |
 | JSON-LD | One `@graph` per page: the main node (`/#business`), `WebSite`, and a `WebPage` or `ContactPage` plus a `BreadcrumbList` for the page itself. URLs and dates come from `{{page_url}}`/`{{page_updated}}`. `@id`s are unique. No `FAQPage` in the base (the validator still checks one if a site adds it: its visible text must match the JSON-LD). No empty field is published |
 | Structure | One `h1`, no skipped heading levels, `<main id="main">`, a skip-to-content link, `alt` and `width`/`height` on every `<img>` |
-| Links | Internal links are absolute with a trailing slash; every page outside the menu/footer gets at least one contextual inbound link from another page's `<main>`; Home, `example/` and `contact/` carry at least 250 words |
+| Links | Internal links are absolute with a trailing slash; every published page outside the menu/footer gets at least one contextual inbound link from another page's `<main>`; Home and `contact/` carry at least 250 words |
 | Crawling | `sitemap.xml` with `loc` and `lastmod`; `robots.txt` declares the sitemap; `404.html` is `noindex, follow` with no canonical |
 | Facts | No invented number, price, hour or address published as real |
 
@@ -282,24 +329,25 @@ Engine mode only (see `AGENTS.md`). Messages are literal strings written where t
 
 A site-wide rule (links, sitemap, duplicates, robots) is a function called from `run_checks`, not part of `PAGE_RULES`; its tests go in `SITE_RULES`.
 
-## Pre-launch sweep
+## Prepublication readiness audit
 
 ```bash
 python3 legible/check_site.py --prelaunch
 ```
 
-Lists what still looks like the template, grouped by finding: a `site.json` key that still holds its sample value (`SAMPLE_VALUES` in `check_site.py`), a page with `<!-- SAMPLE COPY -->`, `YOUR-DOMAIN`/`Your Business` left in `dist/`, or `TODO`/`[CONFIRM` in visible text. Exit code is 1 while anything is left; empty output means ready to publish. `site_url` does not count as example data when `SITE_URL` or `--site-url` is set, because a host usually injects the real domain that way. `build.py --all` prints the same count on success without failing the build.
+The audit classifies unique source-level tasks as **blocking**, **conditional** or **optional** and reports `NOT READY`, `READY WITH REVIEW` or `READY`. Blocking items include starter identity values, configured sample contact data, sample copy on pages included in the public output, visible pending markers and a missing build output. Conditional items identify location/legal facts whose applicability is unknown or ask the owner to confirm a genuine conversion route when no email/phone is configured. A sample value found in generated output is promoted to blocking; a reusable reference page excluded from `dist/` is optional. Repeated occurrences of configured starter values are attached to their source finding rather than counted again. Only `NOT READY` exits 1; `READY WITH REVIEW` and `READY` exit 0. `site_url` is not flagged in `site.json` when `SITE_URL` or `--site-url` supplies it, but generated output is still checked. `build.py --all` prints a non-blocking summary. See [`docs/PRELAUNCH.md`](docs/PRELAUNCH.md) for the full policy, limitations and examples.
 
 ## Commands
 
 | Action | Command |
 |---|---|
-| Tests, build and local server | `python3 legible/run_all.py [--skip-tests] [--no-dev] [--port N]` |
-| Strict build, wrapper | `./legible/build.sh` (same as `python3 legible/build.py --all`) |
+| Tests, readiness build and local server | `python3 legible/run_all.py [--skip-tests] [--no-dev] [--port N]` |
+| Production-style readiness build, wrapper | `./legible/build.sh [--out DIR] [--minify true\|false] [--strict]` |
 | Create a page or article from a JSON file | `python3 -B -I legible/new_page.py page.json [--section blog] [--dry-run] [--date YYYY-MM-DD] [--root DIR]` (an example JSON: `python3 -B -I legible/new_page.py --template`) |
+| Unified readiness report (builds `dist/`) | `python3 legible/check_site.py --readiness [--format json] [--strict] [--minify\|--no-minify]` |
 | Validate an existing build | `python3 legible/check_site.py --dir dist --strict --site-url https://your-domain.com` |
 
-`run_all.py` runs the tests, then `build.py --all`, then `dev.py`, in that order; `--skip-tests` or `--no-dev` drop a step. `build.sh` is a three-line wrapper so a host with no Python-first build step can still call a shell script; it reads the same `SITE_URL`, `CSS_MINIFY` and `CHECK_STRICT` variables as `build.py --all` (unset or anything other than `FALSE` keeps minifying and strict validation on).
+`run_all.py` runs the tests, then `check_site.py --readiness`, then `dev.py`, in that order; `--skip-tests` or `--no-dev` drop a step. In normal development mode it adds `--allow-not-ready`, so publication blockers and non-strict `REVIEW` warnings do not prevent the local server from starting; build/technical `FAIL` results and warnings promoted to failures by strict mode still stop the workflow. With `--no-dev`, it omits `--allow-not-ready` and acts as a release-readiness gate. The final `dev.py` step builds the separate `.dev-dist/` tree for the live-reloading server; it does not rebuild `dist/`. `build.sh` runs the same readiness pipeline without tests or a server, and does not allow publication blockers. Both entry points preserve `SITE_URL`, `CSS_MINIFY` and `CHECK_STRICT` behaviour: unset or anything other than `FALSE` keeps minifying and strict validation on.
 
 ## Schema.org type by kind of site
 
@@ -325,12 +373,12 @@ Reference for people; an AI building a site does not handle this (`AGENTS.md`).
 Publish `dist/` on any static host (Cloudflare Pages, GitHub Pages, Netlify, Render, S3 behind a CDN, Nginx):
 
 ```text
-Build command:      python3 legible/build.py --all
+Build command:      bash legible/build.sh
 Publish directory:  dist
 Environment:        SITE_URL=https://your-domain.com
 ```
 
-A failed validation exits non-zero, so the host will not publish a broken build. `./legible/build.sh` is the same command for a host that expects a shell script.
+The readiness command exits non-zero for `NOT READY`, so the host will not publish a project with blocking publication tasks. `build.sh` is the recommended deployment entry point; `python3 legible/check_site.py --readiness --minify --strict` is its Python-only equivalent.
 
 `wrangler.toml` at the root serves `dist/` as static assets on Cloudflare Workers: build, then run `npx wrangler deploy`. Change its `name` to your own project, or delete the file if you deploy elsewhere; the engine does not read it.
 
@@ -390,7 +438,7 @@ Other gradient syntaxes, CSS background images and effects that do not match thi
 python3 legible/check_site.py --dir dist
 ```
 
-`check_site.py --prelaunch` is a separate sample-data sweep; it does not run the generated-CSS audit. The regular `check_site.py` validation path does.
+`check_site.py --prelaunch` is the focused prepublication audit; it does not run the generated-CSS audit. `check_site.py --readiness` builds the current source and combines build, generated-output validation, SEO/site integrity, automated accessibility, publication, commercial and legal review in one report, reusing the existing checks. See [`docs/READINESS.md`](docs/READINESS.md) for the report contract and [`docs/PRELAUNCH.md`](docs/PRELAUNCH.md) for publication finding rules.
 
 #### Mandatory enforcement points
 
@@ -448,5 +496,6 @@ This audit guarantees only the known colour relationships represented in the des
 | Strict mode | Validator warnings also fail the build (`--strict`, or `--all` unless `CHECK_STRICT=FALSE`) |
 | `llms.txt` | Plain-text summary of the site for AI assistants; optional |
 | Sample copy | Short descriptive text written where the user gave no wording; marked `<!-- SAMPLE COPY -->` and found by `--prelaunch` |
-| Pre-launch sweep | `check_site.py --prelaunch`: what still looks like the template |
+| Prepublication audit | `check_site.py --prelaunch`: focused blocking/conditional/optional tasks; see `docs/PRELAUNCH.md` |
+| Unified readiness report | `check_site.py --readiness`: combines build, validator, SEO, accessibility, content, conversion and legal review; see `docs/READINESS.md` |
 | Engine mode | The session in which an AI may change `legible/` or `tests/`, only after the user confirms (`AGENTS.md`) |

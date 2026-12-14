@@ -77,7 +77,7 @@ HEADER = ('<header><a href="/" aria-label="{{site_name}}, {{ui_home_aria}}">logo
 FOOTER = ('<footer><p><strong>{{site_name}}</strong> {{ui_footer_based_in}} <strong>{{location}}</strong>.</p>'
           '{{footer_contact}}'
           '<nav aria-label="{{ui_footer_site}}">{{footer_nav}}</nav>'
-          '<nav aria-label="{{ui_footer_legal}}">{{legal_nav}}</nav>'
+          '{{legal_footer_nav}}'
           '<p>&copy; {{year}} {{site_name}}. {{ui_rights_reserved}}</p></footer>')
 
 HOME = (
