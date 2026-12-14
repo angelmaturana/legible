@@ -3,27 +3,32 @@ import difflib
 import html
 import json
 import os
+import posixpath
 import re
 import shutil
 import struct
 import sys
-import textwrap
-sys.dont_write_bytecode = True  # importing check_site must not leave legible/__pycache__/
-from pathlib import Path
 from dataclasses import dataclass, field
 from datetime import datetime
+from html.parser import HTMLParser
+from pathlib import Path
 from types import SimpleNamespace
-from urllib.parse import quote
+from urllib.parse import quote, unquote, urljoin, urlsplit
+
+sys.dont_write_bytecode = True  # importing check_site must not leave legible/__pycache__/
 
 from common import (__version__, BuildError, fail, get_git_commit_message, get_git_info, load_site_config, read_text,
                     report_lines, resolve_site_url, write_text)
 import check_site
+import accessibility
+import images as image_optimizer
 from minify import minify_css, minify_html
+from reporting import Box as _Box
 
 
 # --------------------------------------------------------------------------- 1. configuration: languages, interface texts and the Site object
 
-TEXT_STATIC_SUFFIXES = {'.txt', '.svg', '.xml', '.json', '.html', '.css', '.js', '.webmanifest'}
+TEXT_STATIC_SUFFIXES = {'.txt', '.xml', '.json', '.html', '.css', '.js', '.webmanifest'}
 
 # language -> (html lang, og:locale, inLanguage); add a row here and an entry in UI below to support another language.
 LANGUAGES = {'en': ('en', 'en_US', 'en-US'), 'es': ('es', 'es_ES', 'es-ES')}
@@ -133,7 +138,7 @@ def load_site(root, site_url_override=None):
         raise BuildError('src/data/entity.json must contain a JSON list [...]')
     return Site(root=root, config=config, site_url=site_url, language=language, lang=lang, og_locale=og_locale,
                 in_language=in_language, ui=ui, entity=entity, business=_main_node(entity),
-                nav_markers=render_nav_markers(config))
+                nav_markers=render_nav_markers(config, ui))
 
 
 def _main_node(entity):
@@ -205,7 +210,7 @@ def replace_placeholders_in_content(content, html_replacements, json_replacement
 RESERVED_MARKERS = frozenset((
     'lang og_locale in_language location whatsapp_link whatsapp_base phone_digits year og_image_width og_image_height '
     'page_title page_description page_url page_updated '
-    'nav footer_nav legal_nav contact_methods footer_contact whatsapp_float llms_pages '
+    'nav footer_nav legal_nav legal_footer_nav contact_methods footer_contact whatsapp_float llms_pages '
     'title description robots canonical og_url jsonld header content footer').split())
 
 
@@ -232,7 +237,7 @@ def _site_values(site):
     city = str(config.get('city', '')).strip()
     region = str(config.get('region', '')).strip()
     location = ', '.join(part for part in (city, region) if part)  # only the parts that exist
-    og_width, og_height, og_problem = read_png_size(site.root / 'src' / 'static' / 'images' / 'og-image.png')
+    og_width, og_height, og_problem = read_jpeg_size(site.root / 'src' / 'static' / 'images' / 'og-image.jpg')
     derived = {
         '{{site_name}}': site_name,
         '{{site_url}}': site.site_url,
@@ -369,10 +374,10 @@ def _link(entry, cls=''):
     return f'<a{attrs}>{html.escape(entry["label"].strip(), quote=False)}</a>'
 
 
-def render_nav_markers(config):
+def render_nav_markers(config, ui=None):
     """Validate `nav` and `legal_nav` of site.json and return the HTML of the markers `{{nav}}` (the whole <ul> of
     the main menu: the <nav aria-label> stays in the partial), `{{footer_nav}}` (the same pages, submenus
-    flattened) and `{{legal_nav}}`."""
+    flattened), `{{legal_nav}}` and the optional complete `{{legal_footer_nav}}` block."""
     nav = _nav_items(config, 'nav', allow_children=True, allow_action=True)
     legal = _nav_items(config, 'legal_nav', allow_children=False, allow_action=False)
 
@@ -392,6 +397,12 @@ def render_nav_markers(config):
         '{{nav}}': '\n'.join(lines),
         '{{footer_nav}}': '<ul>' + ''.join(f'<li>{_link(e)}</li>' for e in flat) + '</ul>',
         '{{legal_nav}}': '<ul>' + ''.join(f'<li>{_link(e)}</li>' for e in legal) + '</ul>',
+        '{{legal_footer_nav}}': (
+            f'<nav class="footer-nav" aria-label="{html.escape(str((ui or {}).get("footer_legal", "Legal")), quote=True)}">'
+            f'<p class="footer-nav-title">{html.escape(str((ui or {}).get("footer_legal", "Legal")))}</p>'
+            + '<ul>' + ''.join(f'<li>{_link(e)}</li>' for e in legal) + '</ul></nav>'
+            if legal else ''
+        ),
     }
 
 
@@ -448,19 +459,51 @@ def render_contact_markers(email, phone_digits, whatsapp_link, ui):
     return {'{{contact_methods}}': methods, '{{footer_contact}}': footer, '{{whatsapp_float}}': float_button}
 
 
-def read_png_size(path):
-    """`(width, height, problem)` from the header of a PNG file (stdlib `struct`, nothing else is read). When the
-    file is missing or is not a PNG, the size is `None` and `problem` says what to do."""
+def read_jpeg_size(path):
+    """Read JPEG dimensions from a Start Of Frame marker using only marker parsing.
+
+    The function does not decode pixels. It skips length-delimited markers and stops at the first valid SOF;
+    malformed, truncated or non-JPEG files return a useful warning instead of guessed dimensions.
+    """
     try:
-        with open(path, 'rb') as handle:
-            head = handle.read(24)
+        data = Path(path).read_bytes()
     except OSError:
-        return None, None, 'the image does not exist: add a PNG of 1200×630 px'
-    if len(head) < 24 or head[:8] != b'\x89PNG\r\n\x1a\n' or head[12:16] != b'IHDR':
-        return None, None, ('the image is not a PNG (og:image:type is image/png), so its size cannot be published: '
-                            'save it as a PNG of 1200×630 px')
-    width, height = struct.unpack('>II', head[16:24])
-    return width, height, None
+        return None, None, 'the image does not exist: add a JPEG of 1200×630 px'
+    if not data.startswith(b'\xff\xd8'):
+        return None, None, ('the image is not a JPEG (og:image:type is image/jpeg), so its size cannot be published: '
+                            'save it as a JPEG of 1200×630 px')
+    pos = 2
+    sof_markers = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
+    try:
+        while pos < len(data):
+            if data[pos] != 0xFF:
+                raise ValueError('invalid marker stream')
+            while pos < len(data) and data[pos] == 0xFF:
+                pos += 1
+            if pos >= len(data):
+                break
+            marker = data[pos]
+            pos += 1
+            if marker == 0xD9 or marker == 0xDA:
+                break
+            if marker == 0x01 or 0xD0 <= marker <= 0xD7:
+                continue
+            if pos + 2 > len(data):
+                break
+            length = struct.unpack_from('>H', data, pos)[0]
+            if length < 2 or pos + length > len(data):
+                break
+            if marker in sof_markers:
+                if length < 8:
+                    break
+                height, width = struct.unpack_from('>HH', data, pos + 3)
+                if width and height:
+                    return width, height, None
+                break
+            pos += length
+    except (IndexError, struct.error, ValueError):
+        pass
+    return None, None, 'the JPEG dimensions could not be read: use a valid JPEG of 1200×630 px'
 
 
 # --------------------------------------------------------------------------- 5. page composition and writing
@@ -625,7 +668,6 @@ class _PageWriter:
         self.html_replacements = html_replacements
         self.json_replacements = json_replacements
         self.generated = 0
-        self.total_bytes = 0
         self.html_before = 0
         self.html_after = 0
         self.pages_data = []
@@ -646,28 +688,185 @@ class _PageWriter:
         out_path.parent.mkdir(parents=True, exist_ok=True)
         write_text(out_path, composed)
         self.generated += 1
-        self.total_bytes += out_path.stat().st_size
         self.pages_data.append((page_rel, front, str(out_path)))
 
 
-def _write_pages(writer, errors, root):
-    """Write every page of src/pages/. A page with no title or description is an error and is skipped."""
-    pages_dir = root / 'src' / 'pages'
+def _page_route(page_path, pages_dir):
+    """Return the public route represented by one page source file."""
+    rel_parts = list(Path(page_path).relative_to(pages_dir).parts)
+    if rel_parts == ['404.html']:
+        return '/404.html'
+    if rel_parts[-1] == 'index.html':
+        rel_parts.pop()  # only the final file name: a folder such as "my-index.html-x" stays intact
+    route = '/' + '/'.join(rel_parts)
+    return route if route == '/' else route + '/'
+
+
+def _front_publish(front, page_path):
+    """Read the optional `publish` front-matter switch. Unset means published for backwards compatibility."""
+    if 'publish' not in front:
+        return True
+    raw = str(front['publish']).strip().lower()
+    if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in ('"', "'"):
+        raw = raw[1:-1].strip().lower()
+    if raw not in ('true', 'false'):
+        raise BuildError(f'{page_path}: "publish" must be true or false (found {front["publish"]!r}).')
+    publish = raw == 'true'
+    route = _page_route(page_path, _pages_root(page_path))
+    if not publish and route in ('/', '/404.html'):
+        raise BuildError(f'{page_path}: the {route} page cannot be excluded from publication.')
+    return publish
+
+
+def _pages_root(page_path):
+    """Find the src/pages root for a path ending in its page file."""
+    parts = list(Path(page_path).parents)
+    for parent in parts:
+        if parent.name == 'pages':
+            return parent
+    raise BuildError(f'{page_path}: page is not inside src/pages/.')
+
+
+def _discover_pages(root):
+    """Read all page sources once and return published pages plus their private/reference routes."""
+    pages_dir = Path(root) / 'src' / 'pages'
+    discovered, routes = [], {}
     for page_path in sorted(pages_dir.rglob('*.html')):
+        if page_path.is_symlink():
+            raise BuildError(f'{page_path.relative_to(root)}: symbolic links are not allowed inside src/pages/.')
         front, content = parse_front_matter(read_text(page_path))
+        page_rel = _page_route(page_path, pages_dir)
+        publish = _front_publish(front, page_path)
+        if page_rel in routes:
+            raise BuildError(f'src/pages contains two files for the same route {page_rel}: '
+                             f'{routes[page_rel]} and {page_path.relative_to(root)}.')
+        routes[page_rel] = page_path
+        discovered.append((page_path, page_rel, front, content, publish))
+    return discovered
+
+
+class _PublishedReferenceParser(HTMLParser):
+    """Collect navigational/canonical URLs and the JSON-LD blocks from one generated HTML page."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.urls = []
+        self.jsonld = []
+        self._in_jsonld = False
+        self._jsonld_parts = []
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag in ('a', 'link') and attrs.get('href'):
+            self.urls.append(attrs['href'])
+        if tag == 'meta' and (attrs.get('property') == 'og:url' or attrs.get('name') == 'twitter:url'):
+            if attrs.get('content'):
+                self.urls.append(attrs['content'])
+        if tag == 'script' and attrs.get('type', '').lower() == 'application/ld+json':
+            self._in_jsonld = True
+            self._jsonld_parts = []
+
+    def handle_data(self, data):
+        if self._in_jsonld:
+            self._jsonld_parts.append(data)
+
+    def handle_endtag(self, tag):
+        if tag == 'script' and self._in_jsonld:
+            self.jsonld.append(''.join(self._jsonld_parts))
+            self._jsonld_parts = []
+            self._in_jsonld = False
+
+
+def _same_site_route(value, site_url, page_rel='/'):
+    """Extract a normalized route from absolute, root-relative or page-relative URLs."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    value = value.strip()
+    base = urlsplit(site_url)
+    if not value.startswith('/') and not urlsplit(value).scheme and not urlsplit(value).netloc:
+        page_url = site_url.rstrip('/') + (page_rel if page_rel.startswith('/') else '/' + page_rel)
+        value = urljoin(page_url, value)
+    parts = urlsplit(value)
+    if parts.netloc:
+        # Protocol-relative links to this site are internal too; they must not bypass the exclusion check.
+        if parts.netloc.lower() != base.netloc.lower() or (parts.scheme and parts.scheme.lower() not in ('http', 'https')):
+            return None
+        path = parts.path or '/'
+    elif parts.scheme:
+        return None
+    else:
+        path = parts.path
+        if not path.startswith('/'):
+            return None
+    path = unquote(path)
+    path = posixpath.normpath(path)
+    if not path.startswith('/'):
+        path = '/' + path
+    # A direct index.html URL maps to the same route as its directory index page.
+    if path == '/index.html':
+        path = '/'
+    elif path.endswith('/index.html'):
+        path = path[:-len('index.html')]
+    if path != '/' and not path.endswith('/') and not Path(path).suffix:
+        path += '/'
+    return path or '/'
+
+
+def _jsonld_page_urls(value, key=None):
+    """Yield URL-valued JSON-LD strings that can identify pages or breadcrumb entries."""
+    if isinstance(value, dict):
+        for name, child in value.items():
+            if name in ('url', '@id', 'item', 'mainEntityOfPage', 'contentUrl', 'sameAs'):
+                yield from _jsonld_page_urls(child, name)
+            elif isinstance(child, (dict, list)):
+                yield from _jsonld_page_urls(child, name)
+    elif isinstance(value, list):
+        for child in value:
+            yield from _jsonld_page_urls(child, key)
+    elif isinstance(value, str) and key in ('url', '@id', 'item', 'mainEntityOfPage', 'contentUrl', 'sameAs'):
+        yield value
+
+
+def _excluded_reference_errors(pages_data, excluded_routes, site_url):
+    """A published page must never link to an excluded page or retain a structured-data reference to it."""
+    if not excluded_routes:
+        return []
+    errors, seen = [], set()
+    for page_rel, _front, out_path in pages_data:
+        parser = _PublishedReferenceParser()
+        parser.feed(read_text(out_path))
+        references = list(parser.urls)
+        for block in parser.jsonld:
+            try:
+                references.extend(_jsonld_page_urls(json.loads(block)))
+            except ValueError:
+                # The normal page composer/validator reports malformed JSON-LD; this check only handles valid data.
+                continue
+        for reference in references:
+            route = _same_site_route(reference, site_url, page_rel)
+            if route in excluded_routes:
+                finding = (page_rel, route)
+                if finding not in seen:
+                    seen.add(finding)
+                    errors.append((page_rel, f'published content references excluded page {route}; remove or update '
+                                             'the internal link, canonical/social URL or JSON-LD reference'))
+    return errors
+
+
+def _write_pages(writer, errors, root, discovered=None):
+    """Write only pages with `publish: true` (or no publish switch); retain excluded sources in src/."""
+    discovered = discovered if discovered is not None else _discover_pages(root)
+    excluded_routes = set()
+    for page_path, page_rel, front, content, publish in discovered:
+        if not publish:
+            excluded_routes.add(page_rel)
+            continue
         if 'title' not in front or 'description' not in front:
             errors.append((str(page_path.relative_to(root)), 'missing title or description'))
             continue
-        rel_parts = list(page_path.relative_to(pages_dir).parts)
-        if rel_parts == ['404.html']:
-            page_rel = '/404.html'
-        else:
-            if rel_parts[-1] == 'index.html':
-                rel_parts.pop()  # only the final file name: a folder such as "my-index.html-x" stays intact
-            page_rel = '/' + '/'.join(rel_parts)
-            if page_rel != '/':
-                page_rel += '/'
+        pages_dir = Path(root) / 'src' / 'pages'
         writer.emit(writer.out / page_path.relative_to(pages_dir), page_rel, front, content)
+    return excluded_routes
 
 
 # --------------------------------------------------------------------------- 6. sitemap, robots.txt and llms.txt
@@ -776,31 +975,6 @@ def _write_site_files(out, pages_data, replacements, site):
 REPORT_BANNER = 'Legible • Static site generator'
 
 
-class _Box:
-    """The framed console report: draws the rules, rows and centered lines of the box."""
-    COL = 50
-    LBL = 15
-    W = 2 + LBL + 2 + COL  # interior width
-
-    def hr(self): print('╠' + '═' * self.W + '╣')
-    def row(self, label, value): print(f'║  {label:<{self.LBL}}: {str(value):<{self.COL}}║')
-
-    def wrapped_row(self, label, value):
-        """Print a row whose value may span lines without changing the box width."""
-        lines = textwrap.wrap(str(value), width=self.COL, break_long_words=True, break_on_hyphens=False) or ['']
-        self.row(label, lines[0])
-        for line in lines[1:]:
-            print(f'║  {"":<{self.LBL}}  {line:<{self.COL}}║')
-
-    def centered(self, text): print(f'║{text.center(self.W)}║')
-    def empty(self): print(f'║{" " * self.W}║')
-
-    def lines(self, items):
-        """The findings of a section, wrapped to the box."""
-        for line in report_lines(items, self.W - 2):
-            print(f'║  {line:<{self.W - 2}}║')
-
-
 def _size_rows(box, name, before, after):
     """The Before / After / Saved rows of one line of the size breakdown."""
     saved = before - after
@@ -810,13 +984,39 @@ def _size_rows(box, name, before, after):
     box.row(f'{name} Saved', f'{saved:,} bytes ({pct})')
 
 
-def _report_sizes(box, html_before, html_after, css_before, css_after):
+def _report_sizes(box, html_before, html_after, css_before, css_after, image_before=0, image_after=0):
     box.hr()
-    box.centered('SIZE BREAKDOWN')
+    box.centered('OPTIMISED CONTENT SIZE')
     box.hr()
     _size_rows(box, 'HTML', html_before, html_after)
     _size_rows(box, 'CSS', css_before, css_after)
-    _size_rows(box, 'TOTAL', html_before + css_before, html_after + css_after)
+    if image_before or image_after:
+        _size_rows(box, 'IMAGES', image_before, image_after)
+    _size_rows(box, 'CONTENT', html_before + css_before + image_before,
+               html_after + css_after + image_after)
+
+
+def _directory_size(directory):
+    """Return the bytes of every regular, non-symlink file in the published output tree."""
+    directory = Path(directory)
+    return sum(path.stat().st_size for path in directory.rglob('*')
+               if path.is_file() and not path.is_symlink())
+
+
+def _report_images(box, report):
+    if report is None or not report.files:
+        return
+    box.hr()
+    box.centered('IMAGE OPTIMIZATION (LOSSLESS)')
+    box.hr()
+    box.row('Eligible Images', str(report.files))
+    box.row('Optimized', str(report.optimized))
+    box.row('Unchanged', str(report.unchanged))
+    box.row('Skipped', str(report.skipped))
+    if report.skipped:
+        for item in report.results:
+            if item.status == 'skipped':
+                box.wrapped_row('Skip detail', f'{item.path}: {item.detail}')
 
 
 def _report_findings(box, success, errors, warnings, strict):
@@ -827,13 +1027,13 @@ def _report_findings(box, success, errors, warnings, strict):
         box.centered('⚠  Warnings (treated as errors)' if strict else '⚠  Warnings')
         box.lines(warnings)
     elif success:
-        box.centered('✓  No warnings')
+        box.centered('✓  No build warnings')
 
 
 def print_report(banner, success, errors, warnings, generated, total_bytes, out, minify,
                  git_branch, git_commit, build_time,
                  total_html_before, total_html_after, css_size_before, css_size_after, strict=False,
-                 git_commit_message='unknown'):
+                 git_commit_message='unknown', image_report=None):
     box = _Box()
     print('╔' + '═' * box.W + '╗')
     box.empty()
@@ -855,11 +1055,13 @@ def print_report(banner, success, errors, warnings, generated, total_bytes, out,
     box.row('Output Dir', str(out))
     box.row('Minify', str(minify))
     if success:
-        _report_sizes(box, total_html_before, total_html_after, css_size_before, css_size_after)
+        _report_images(box, image_report)
+        _report_sizes(box, total_html_before, total_html_after, css_size_before, css_size_after,
+                      image_report.before if image_report else 0, image_report.after if image_report else 0)
     box.hr()
     _report_findings(box, success, errors, warnings, strict)
     box.empty()
-    box.centered('Site ready for deployment' if success else 'Build aborted — fix errors above')
+    box.centered('Build completed successfully' if success else 'Build aborted — fix errors above')
     box.empty()
     print('╚' + '═' * box.W + '╝')
 
@@ -887,8 +1089,11 @@ def _read_required(root, rel_path):
 
 
 def _prepare_output(root, out, minify):
-    """Empty the output folder, copy src/static/ and write the (optionally minified) CSS.
-    Returns the size of the CSS before and after minifying."""
+    """Empty the output folder, copy src/static/ (optimising PNG/JPEG/WebP/SVG) and write CSS.
+
+    Source assets are read-only: only files in the destination tree are optimised. Returns CSS sizes and the
+    image optimisation report.
+    """
     check_out_dir(out, root)
     if out.exists():
         for p in out.iterdir():
@@ -898,12 +1103,19 @@ def _prepare_output(root, out, minify):
                 p.unlink()
     out.mkdir(parents=True, exist_ok=True)
     static_src = root / 'src' / 'static'
+    image_report = image_optimizer.ImageReport()
     for p in static_src.rglob('*'):
+        if p.is_symlink():
+            raise BuildError(f'src/static contains a symbolic link ({p.relative_to(root)}); '
+                             'copy the asset into src/static/ instead of linking outside the project')
         if p.is_file():
-            target = out / p.relative_to(static_src)
+            relative = p.relative_to(static_src)
+            target = out / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             if p.suffix.lower() in TEXT_STATIC_SUFFIXES:
                 write_text(target, read_text(p))  # text files leave with LF even if the source has CRLF
+            elif p.suffix.lower() in image_optimizer.IMAGE_SUFFIXES:
+                image_optimizer.optimize_static_file(p, target, image_report, relative.as_posix())
             else:
                 target.write_bytes(p.read_bytes())
     css_dst = out / 'css' / 'site.css'
@@ -914,7 +1126,7 @@ def _prepare_output(root, out, minify):
         css_text = minify_css(css_text)
     css_size_after = len(css_text.encode('utf-8'))
     write_text(css_dst, css_text)
-    return css_size_before, css_size_after
+    return css_size_before, css_size_after, image_report
 
 
 # --------------------------------------------------------------------------- 8. build() and the command line
@@ -937,16 +1149,29 @@ def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site
     git_commit_message = get_git_commit_message(root)
     build_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     out = Path(out_dir or root / 'dist')
-    css_size_before, css_size_after = _prepare_output(root, out, minify)
+    # Discover and validate publication switches before clearing the previous output. Excluded pages remain
+    # available in src/pages/ as reusable references but are absent from every public artifact.
+    discovered_pages = _discover_pages(root)
+
+    # Accessibility is a non-optional preflight. It runs before _prepare_output(), which clears the
+    # destination directory, and cannot be bypassed with --no-validate.
+    source_css = _read_required(root, 'src/css/site.css')
+    accessibility_report = accessibility.audit_stylesheet(source_css, source='src/css/site.css')
+    if not accessibility_report.passed:
+        print(accessibility.format_failures(accessibility_report, source='src/css/site.css'), file=sys.stderr)
+        return False
+
+    css_size_before, css_size_after, image_report = _prepare_output(root, out, minify)
 
     layout = _read_required(root, 'src/layout.html')
     header = _read_required(root, 'src/partials/header.html')
     footer = _read_required(root, 'src/partials/footer.html')
     errors = []
-    warnings = []
+    warnings = [(f'src/static/{item.path}', f'image optimization skipped: {item.detail}')
+                for item in image_report.results if item.status == 'skipped']
     values = _site_values(site)
     if values.og_problem:
-        warnings.append(('src/static/images/og-image.png', values.og_problem))
+        warnings.append(('src/static/images/og-image.jpg', values.og_problem))
     replacements, html_replacements = _marker_tables(site, values.derived)
     layout, header, footer, entity_nodes = _shared_parts(
         layout, header, footer, site.entity, replacements, html_replacements)
@@ -954,17 +1179,19 @@ def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site
     shared = dict(layout_text=layout, header_text=header, footer_text=footer, entity_nodes=entity_nodes,
                   site_url=site.site_url, jsonld_replacements=replacements)
     writer = _PageWriter(out, minify, shared, html_replacements, {k: _json_str(v) for k, v in replacements.items()})
-    _write_pages(writer, errors, root)
+    excluded_routes = _write_pages(writer, errors, root, discovered_pages)
+    errors.extend(_excluded_reference_errors(writer.pages_data, excluded_routes, site.site_url))
     _write_site_files(out, writer.pages_data, replacements, site)
     _final_checks(out, no_validate, site, errors, warnings)
     success = len(errors) == 0 and not (strict and warnings)
+    total_output_bytes = _directory_size(out) if out.is_dir() else 0
     print_report(
         banner=REPORT_BANNER,
         success=success,
         errors=errors,
         warnings=warnings,
         generated=writer.generated,
-        total_bytes=writer.total_bytes,
+        total_bytes=total_output_bytes,
         out=out,
         minify=minify,
         git_branch=git_branch,
@@ -976,6 +1203,7 @@ def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site
         css_size_before=css_size_before,
         css_size_after=css_size_after,
         strict=strict,
+        image_report=image_report,
     )
 
     return success
@@ -988,7 +1216,7 @@ Build src/ into dist/ and validate the result.
 
 options:
   -h, --help            show this help and exit
-  --all                 the whole pipeline: build, strict validation and pre-launch notice
+  --all                 the whole pipeline: build, strict validation and prepublication notice
                         (minifies and is strict unless CSS_MINIFY=FALSE / CHECK_STRICT=FALSE)
   --out FOLDER          write the site to FOLDER instead of dist/
   --minify true|false   minify the CSS (default: false; with --all: true)
@@ -1068,11 +1296,15 @@ def parse_args(args, environ=None):
 
 
 def _prelaunch_notice(root, out):
-    """After `--all`: say, without failing, that example data is left (the list: check_site.py --prelaunch)."""
+    """After `--all`: print a non-blocking summary of prepublication tasks (details: check_site.py --prelaunch)."""
     found = check_site.prelaunch_findings(root, out)
     if found:
-        print(f'WARNING: not ready to publish: {len(found)} thing(s) still say "example". '
-              'List and what to do: python3 legible/check_site.py --prelaunch', file=sys.stderr)
+        summary = check_site.prelaunch_summary(found)
+        counts = summary['counts']
+        print(f'PRELAUNCH NOTICE: {summary["status"].lower()}; '
+              f'{counts["blocking"]} blocking, {counts["conditional"]} conditional, '
+              f'{counts["optional"]} optional task(s). '
+              'Details: python3 legible/check_site.py --prelaunch', file=sys.stderr)
 
 
 def run(root, argv, environ=None):

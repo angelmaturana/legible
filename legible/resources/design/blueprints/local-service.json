@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "name": "local-service",
+  "summary": "A local service website that turns a nearby need into a qualified call or enquiry.",
+  "for": [
+    "local service business",
+    "plumber",
+    "electrician",
+    "HVAC contractor",
+    "repair service",
+    "cleaning service",
+    "pool maintenance",
+    "gardener",
+    "home improvement"
+  ],
+  "primary_goal": "Help a nearby visitor understand the service, establish trust and make a qualified enquiry.",
+  "primary_action": {
+    "kind": "quote",
+    "label": "Call or request a quote",
+    "placement": "hero-and-end",
+    "description": "Use a real phone number or contact route supplied by the owner. Never fabricate availability or response times."
+  },
+  "theme_suggestions": [
+    "desk",
+    "coast",
+    "estate",
+    "swiss",
+    "orchard",
+    "terminal"
+  ],
+  "sections": [
+    {
+      "id": "hero",
+      "kind": "hero",
+      "required": true,
+      "purpose": "State the service, service area when confirmed, and the most useful next action."
+    },
+    {
+      "id": "services",
+      "kind": "composition",
+      "composition": "link-list",
+      "required": false,
+      "purpose": "Make the main services easy to scan and link each one only to a real page.",
+      "include_if": [
+        "The owner has confirmed at least two distinct services or service pages."
+      ],
+      "omit_if": [
+        "The business offers one clearly described service only."
+      ]
+    },
+    {
+      "id": "differentiator",
+      "kind": "composition",
+      "composition": "statement",
+      "required": false,
+      "purpose": "Express one meaningful differentiator, backed by a verifiable fact.",
+      "include_if": [
+        "The owner has supplied a specific, supportable differentiator."
+      ],
+      "omit_if": [
+        "The statement would be generic advertising without evidence."
+      ]
+    },
+    {
+      "id": "process",
+      "kind": "composition",
+      "composition": "steps",
+      "required": false,
+      "purpose": "Explain the real sequence from first contact to completed work.",
+      "include_if": [
+        "The business has a confirmed, repeatable service process."
+      ],
+      "omit_if": [
+        "The work varies too much to describe as a fixed sequence."
+      ]
+    },
+    {
+      "id": "practical-details",
+      "kind": "composition",
+      "composition": "facts",
+      "required": false,
+      "purpose": "Show confirmed contact channels, service area, address or opening hours.",
+      "include_if": [
+        "At least two useful practical details have been confirmed."
+      ],
+      "omit_if": [
+        "Details are unknown or would need to be guessed."
+      ]
+    },
+    {
+      "id": "proof",
+      "kind": "composition",
+      "composition": "quote",
+      "required": false,
+      "purpose": "Show one genuine customer statement with permission and attribution.",
+      "include_if": [
+        "A real quotation and permission to publish it are available."
+      ],
+      "omit_if": [
+        "There is no approved, attributable quotation."
+      ]
+    },
+    {
+      "id": "service-features",
+      "kind": "composition",
+      "composition": "features",
+      "required": false,
+      "purpose": "Explain the concrete tasks included in the service.",
+      "include_if": [
+        "The service scope and deliverables are confirmed."
+      ],
+      "omit_if": [
+        "Benefits would be generic or unsubstantiated."
+      ]
+    },
+    {
+      "id": "service-area",
+      "kind": "composition",
+      "composition": "location",
+      "required": false,
+      "purpose": "Clarify the confirmed area served and practical contact or visit details.",
+      "include_if": [
+        "The service area or address is confirmed."
+      ],
+      "omit_if": [
+        "Coverage would have to be guessed."
+      ]
+    },
+    {
+      "id": "completed-work",
+      "kind": "composition",
+      "composition": "before-after",
+      "required": false,
+      "purpose": "Show a real completed job with comparable approved photographs.",
+      "include_if": [
+        "Authentic before/after photos and permission are available."
+      ],
+      "omit_if": [
+        "Images are unrelated or the result cannot be substantiated."
+      ]
+    },
+    {
+      "id": "conversion",
+      "kind": "conversion",
+      "required": true,
+      "purpose": "Close with one clear route to call or request a quote."
+    }
+  ],
+  "avoid": [
+    "Invented response times, guarantees, years in business, licences or customer ratings.",
+    "A testimonial without a real source and permission.",
+    "A long service list when the owner has only confirmed one service."
+  ]
+}

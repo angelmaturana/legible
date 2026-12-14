@@ -1,51 +1,248 @@
 #!/usr/bin/env python3
-"""legible: run in order tests -> build + validation -> local server.
+"""Run Legible tests, unified readiness checks, then the local development server.
 
-    python3 legible/run_all.py              # tests, build.py --all (builds and validates) and, if all goes well, dev.py
-    python3 legible/run_all.py --no-dev     # same, but without starting the server (useful before publishing)
-    python3 legible/run_all.py --skip-tests # without tests (when you only touched src/)
+    python3 legible/run_all.py              # tests, readiness, then dev server
+    python3 legible/run_all.py --no-dev     # tests + release-gated readiness
+    python3 legible/run_all.py --skip-tests # readiness + server, without tests
 
-Stops at the first step that fails. `build.py --all` already validates, so check_site.py is not called separately.
-Honours the environment variables of `build.py --all` (SITE_URL, CSS_MINIFY, CHECK_STRICT). Needs no bash.
+Test progress remains visible in real time using unittest's standard dot
+reporter. Successful test stdout is suppressed because it contains temporary
+fixture-build reports, not the current project's build. The real source-build
+report is printed by the readiness step, with its configured CSS minification.
+On test failure, captured test stdout and diagnostics are preserved.
+
+The readiness build runs once and writes dist/. During local development,
+publication blockers do not prevent the server from starting: --allow-not-ready
+permits publication-only blockers, but never masks technical failures or
+warnings promoted to failures by strict mode. The server creates its separate
+.dev-dist/ output and rebuilds it on source changes.
+
+Honours SITE_URL, CSS_MINIFY and CHECK_STRICT. Needs no bash.
 """
 import argparse
+import os
+import re
 import subprocess
 import sys
+import tempfile
+import threading
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 
 
+def _env_enabled(name):
+    """Match build.py --all: enabled unless the value is FALSE."""
+    return os.environ.get(name, 'TRUE').strip().upper() != 'FALSE'
+
+
+def readiness_command(allow_not_ready=False):
+    """Return the one build-and-validation command shared with build.sh."""
+    command = [sys.executable, str(REPO / 'legible' / 'check_site.py'), '--readiness']
+    if allow_not_ready:
+        command.append('--allow-not-ready')
+    if _env_enabled('CSS_MINIFY'):
+        command.append('--minify')
+    if _env_enabled('CHECK_STRICT'):
+        command.append('--strict')
+    return command
+
+
+def _unittest_command(test_dir=None):
+    """Build a standard unittest discovery command with visible progress dots.
+
+    Do not use ``-q`` or ``-b``: the dot stream is useful live progress
+    feedback. The parent streams unittest stderr while capturing test stdout.
+    """
+    if test_dir is None:
+        # Preserve the project's established discovery root/module semantics.
+        return [sys.executable, '-B', '-m', 'unittest', 'discover', 'tests']
+    discovery_dir = Path(test_dir).resolve()
+    return [sys.executable, '-B', '-m', 'unittest', 'discover',
+            '-s', str(discovery_dir)]
+
+
+def _parse_unittest_summary(stdout, stderr):
+    """Parse the real summary emitted by unittest; return None if incomplete."""
+    output = str(stdout or '') + '\n' + str(stderr or '')
+    run_matches = list(re.finditer(r'Ran\s+(\d+)\s+tests?\s+in\s+([0-9.]+)s', output))
+    status_matches = list(re.finditer(r'^\s*(OK|FAILED)(?:\s*\(([^)]*)\))?\s*$', output, re.MULTILINE))
+    if not run_matches or not status_matches:
+        return None
+    # Use the final summary in case a test or child process printed summary-like text.
+    run_match = run_matches[-1]
+    status_match = status_matches[-1]
+
+    counts = {}
+    details = status_match.group(2) or ''
+    for key, value in re.findall(r'([a-z][a-z ]*)\s*=\s*(\d+)', details):
+        counts[key.strip().replace(' ', '_')] = int(value)
+
+    total = int(run_match.group(1))
+    skipped = counts.get('skipped', 0)
+    failures = counts.get('failures', 0)
+    errors = counts.get('errors', 0)
+    expected_failures = counts.get('expected_failures', 0)
+    unexpected_successes = counts.get('unexpected_successes', 0)
+    passed = max(0, total - skipped - failures - errors - expected_failures - unexpected_successes)
+
+    return {
+        'total': total,
+        'seconds': float(run_match.group(2)),
+        'passed': passed,
+        'failures': failures,
+        'errors': errors,
+        'skipped': skipped,
+        'expected_failures': expected_failures,
+        'unexpected_successes': unexpected_successes,
+        'status': status_match.group(1),
+    }
+
+
+def _save_test_stdout(stdout):
+    """Keep noisy fixture stdout available for diagnosis without polluting the terminal."""
+    output = str(stdout or '')
+    if not output:
+        return None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode='w', encoding='utf-8', newline='\n', prefix='legible-test-output-',
+            suffix='.log', delete=False,
+        ) as log_file:
+            log_file.write(output)
+            return Path(log_file.name)
+    except OSError as exc:
+        print(f'Warning: could not save captured test stdout: {exc}', file=sys.stderr)
+        return None
+
+
+def _report_saved_test_stdout(stdout):
+    """Mention the diagnostic log; never replay fixture build reports into the main output."""
+    log_path = _save_test_stdout(stdout)
+    if log_path is not None:
+        print(f'Captured test stdout saved to: {log_path}', file=sys.stderr)
+
+
+def run_test_suite(test_dir=None):
+    """Run unittest with live progress and isolate successful fixture output.
+
+    Unittest writes its dots and final summary to stderr. That stream is copied
+    to the user's terminal as it arrives, preserving live progress. Test stdout
+    is captured because it may contain reports for temporary fixture projects;
+    it is suppressed after a successful suite and replayed on failure. The
+    actual project build report is emitted by the following readiness phase.
+    A missing unittest summary is an orchestration error.
+    """
+    command = _unittest_command(test_dir)
+    stderr_parts = []
+    with subprocess.Popen(
+        command,
+        cwd=REPO,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        errors='replace',
+        bufsize=1,
+    ) as process:
+        def forward_progress():
+            while True:
+                chunk = process.stderr.read(1)
+                if not chunk:
+                    break
+                stderr_parts.append(chunk)
+                sys.stderr.write(chunk)
+                sys.stderr.flush()
+
+        progress_thread = threading.Thread(
+            target=forward_progress,
+            name='legible-test-progress',
+            daemon=True,
+        )
+        progress_thread.start()
+        test_reports = process.stdout.read()
+        return_code = process.wait()
+        progress_thread.join()
+
+    progress_output = ''.join(stderr_parts)
+    summary = _parse_unittest_summary('', progress_output)
+
+    if summary is None:
+        _report_saved_test_stdout(test_reports)
+        print('\n✗ Could not read a complete unittest summary. Tests are not considered passed.',
+              file=sys.stderr)
+        return return_code or 2
+
+    if return_code != 0 or summary['status'] != 'OK':
+        _report_saved_test_stdout(test_reports)
+        print(
+            '\n✗ Tests failed: {total} run | {passed} passed | {failures} failed | '
+            '{errors} errors | {skipped} skipped'.format(**summary),
+            file=sys.stderr,
+        )
+        return return_code or 1
+
+    return 0
+
+
 def step(title, cmd):
+    """Run a visible non-test phase and stop immediately on failure."""
     print(f'\n━━━ {title} ━━━', flush=True)
-    code = subprocess.run(cmd, cwd=REPO).returncode
+    env = None
+    # Preserve the established check_site CLI contract. run_all asks for the
+    # report of the real source build through a private environment switch,
+    # rather than adding a new command-line argument to readiness_command().
+    if (len(cmd) >= 2 and Path(cmd[1]).name == 'check_site.py'
+            and '--readiness' in cmd):
+        env = os.environ.copy()
+        env['LEGIBLE_SHOW_BUILD_REPORT'] = '1'
+    code = subprocess.run(cmd, cwd=REPO, env=env).returncode
     if code != 0:
         print(f'\n✗ "{title}" failed (exit code {code}). Stopping here.', file=sys.stderr)
-        sys.exit(code)
+        raise SystemExit(code)
     print(f'✓ {title}', flush=True)
 
 
 def main():
-    ap = argparse.ArgumentParser(description='Tests, build + validation and local server, in that order.')
+    ap = argparse.ArgumentParser(description='Tests, unified readiness build and local server, in that order.')
     ap.add_argument('--no-dev', action='store_true', help='do not start the local server at the end')
     ap.add_argument('--skip-tests', action='store_true', help='skip the tests')
     ap.add_argument('--port', type=int, default=3001, help='local server port (default: 3001)')
     args = ap.parse_args()
 
-    if not args.skip_tests:
-        step('1/3 Tests', [sys.executable, '-B', '-m', 'unittest', 'discover', 'tests'])
+    total_steps = (0 if args.skip_tests else 1) + 1 + (0 if args.no_dev else 1)
+    current_step = 0
 
-    step('2/3 Build + validation (build.py --all)', [sys.executable, str(REPO / 'legible' / 'build.py'), '--all'])
+    if args.skip_tests:
+        print('\nTests skipped (--skip-tests).', flush=True)
+    else:
+        current_step += 1
+        print(f'\n━━━ {current_step}/{total_steps} Tests ━━━', flush=True)
+        test_code = run_test_suite()
+        if test_code != 0:
+            print(f'\n✗ Tests failed (exit code {test_code}). Stopping before build/readiness.',
+                  file=sys.stderr)
+            raise SystemExit(test_code)
+        print(f'✓ {current_step}/{total_steps} Tests', flush=True)
+
+    current_step += 1
+    step(f'{current_step}/{total_steps} Build + unified readiness (check_site.py --readiness)',
+         readiness_command(allow_not_ready=not args.no_dev))
 
     if args.no_dev:
-        print('\nDone. No server (--no-dev). The site is in dist/.')
+        print('\nDone. No server (--no-dev). The site is in dist/.', flush=True)
         return
-    print('\n━━━ 3/3 Local server (Ctrl+C to quit) ━━━', flush=True)
+
+    current_step += 1
+    print(f'\n━━━ {current_step}/{total_steps} Local server (Ctrl+C to quit) ━━━', flush=True)
     try:
-        sys.exit(subprocess.run([sys.executable, str(REPO / 'legible' / 'dev.py'), '--port', str(args.port)],
-                                cwd=REPO).returncode)
+        code = subprocess.run(
+            [sys.executable, str(REPO / 'legible' / 'dev.py'), '--port', str(args.port)],
+            cwd=REPO,
+        ).returncode
     except KeyboardInterrupt:
-        pass
+        print('\nServer interrupted by user.', file=sys.stderr, flush=True)
+        raise SystemExit(130)
+    raise SystemExit(code)
 
 
 if __name__ == '__main__':

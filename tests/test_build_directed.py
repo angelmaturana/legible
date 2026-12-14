@@ -306,8 +306,6 @@ class TestPrintReport(unittest.TestCase):
 
     def test_every_line_has_the_same_width(self):
         for case in G.CONSOLE_CASES:
-            if case == 'LONG_PATH':
-                continue  # a value longer than its column is not cut: the box widens (fixed by the golden)
             with self.subTest(case=case):
                 widths = {len(line) for line in self.report(case).splitlines()}
                 self.assertEqual(widths, {71})
@@ -320,8 +318,21 @@ class TestPrintReport(unittest.TestCase):
                 self.assertEqual(lines[-1], '╚' + '═' * 69 + '╝')
 
     def test_a_long_value_is_not_cut(self):
-        self.assertIn(G.LONG_OUT, self.report('LONG_PATH'))
-        self.assertIn('feature/' + 'b' * 40, self.report('LONG_PATH'))
+        report = self.report('LONG_PATH')
+
+        def value_for(label):
+            lines = report.splitlines()
+            start = next(i for i, line in enumerate(lines) if line[3:18].strip() == label)
+            pieces = [lines[start][20:70].strip()]
+            for line in lines[start + 1:]:
+                if line.startswith('║  ') and not line[3:18].strip() and line[18:20] == '  ':
+                    pieces.append(line[20:70].strip())
+                else:
+                    break
+            return ''.join(pieces)
+
+        self.assertEqual(value_for('Output Dir'), G.LONG_OUT)
+        self.assertEqual(value_for('Branch'), 'feature/' + 'b' * 40)
 
     def test_a_long_commit_message_wraps_without_widening_the_box(self):
         report = self.report('LONG_COMMIT_MESSAGE')
@@ -338,14 +349,14 @@ class TestPrintReport(unittest.TestCase):
 
     def test_success_and_failure_headers(self):
         self.assertIn('✓  BUILD SUCCESS', self.report('SUCCESS_CLEAN'))
-        self.assertIn('Site ready for deployment', self.report('SUCCESS_CLEAN'))
+        self.assertIn('Build completed successfully', self.report('SUCCESS_CLEAN'))
         self.assertNotIn('BUILD FAILED', self.report('SUCCESS_CLEAN'))
         for case in ('FAILED_ERRORS', 'STRICT_WARNINGS'):
             text = self.report(case)
             self.assertIn('✗  BUILD FAILED', text)
             self.assertIn('Build aborted — fix errors above', text)
             self.assertNotIn('SIZE BREAKDOWN', text)
-            self.assertNotIn('Site ready for deployment', text)
+            self.assertNotIn('Build completed successfully', text)
         self.assertEqual(self.rows('FAILED_ERRORS')['Status'], '✗  FAILED')
         self.assertEqual(self.rows('SUCCESS_CLEAN')['Status'], '✓  SUCCESS')
 
@@ -375,22 +386,22 @@ class TestPrintReport(unittest.TestCase):
         rows = self.rows('SUCCESS_CLEAN')
         self.assertEqual(rows['HTML Saved'], '2,000 bytes (20.0%)')
         self.assertEqual(rows['CSS Saved'], '1,000 bytes (25.0%)')
-        self.assertEqual(rows['TOTAL Before'], '14,000 bytes')
-        self.assertEqual(rows['TOTAL After'], '11,000 bytes')
-        self.assertEqual(rows['TOTAL Saved'], '3,000 bytes (21.4%)')
+        self.assertEqual(rows['CONTENT Before'], '14,000 bytes')
+        self.assertEqual(rows['CONTENT After'], '11,000 bytes')
+        self.assertEqual(rows['CONTENT Saved'], '3,000 bytes (21.4%)')
         empty = self.rows('EMPTY_SIZES')
-        self.assertEqual((empty['HTML Saved'], empty['CSS Saved'], empty['TOTAL Saved']),
+        self.assertEqual((empty['HTML Saved'], empty['CSS Saved'], empty['CONTENT Saved']),
                          ('0 bytes (0%)', '0 bytes (0%)', '0 bytes (0%)'))
         self.assertEqual(self.rows('EMPTY_SIZES')['Minify'], 'False')
         grew = self.rows('GREW')
         self.assertEqual(grew['HTML Saved'], '-1,000 bytes (-10.0%)')
 
     def test_warnings_and_errors_sections(self):
-        self.assertIn('✓  No warnings', self.report('SUCCESS_CLEAN'))
+        self.assertIn('✓  No build warnings', self.report('SUCCESS_CLEAN'))
         warned = self.report('SUCCESS_WARNINGS')
         self.assertIn('⚠  Warnings', warned)
         self.assertNotIn('treated as errors', warned)
-        self.assertNotIn('✓  No warnings', warned)
+        self.assertNotIn('✓  No build warnings', warned)
         self.assertNotIn('✗  Errors', warned)
         self.assertIn('• index.html → title is short', warned)
         strict = self.report('STRICT_WARNINGS')
@@ -398,9 +409,29 @@ class TestPrintReport(unittest.TestCase):
         failed = self.report('FAILED_ERRORS')
         self.assertIn('✗  Errors', failed)
         self.assertIn('• index.html → broken link /nowhere/', failed)
-        self.assertNotIn('No warnings', failed)  # a failed build never says "No warnings"
+        self.assertNotIn('No build warnings', failed)  # a failed build never says "No warnings"
         both = self.report('FAILED_ERRORS_AND_WARNINGS')
         self.assertLess(both.index('✗  Errors'), both.index('⚠  Warnings'))
+
+    def test_skipped_image_is_reported_as_warning_not_no_warnings(self):
+        image_report = build.image_optimizer.ImageReport()
+        image_report.add(build.image_optimizer.ImageResult(
+            path='images/broken.png', image_format='png', before=33, after=33,
+            status='skipped', method='copy-original', detail='PNG IHDR chunk has an invalid CRC',
+        ))
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            build.print_report(
+                banner=build.REPORT_BANNER,
+                **{**G.REPORT_ARGS, 'success': True, 'errors': [],
+                   'warnings': [('src/static/images/broken.png',
+                                 'image optimization skipped: PNG IHDR chunk has an invalid CRC')],
+                   'image_report': image_report},
+            )
+        rendered = output.getvalue()
+        self.assertIn('⚠  Warnings', rendered)
+        self.assertIn('src/static/images/broken.png → image optimization skipped', rendered)
+        self.assertNotIn('✓  No build warnings', rendered)
 
     def test_it_prints_to_stdout_only_and_returns_nothing(self):
         err = io.StringIO()

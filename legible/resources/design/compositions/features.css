@@ -1,0 +1,5 @@
+.features-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: var(--gap); margin-top: 24px; }
+.features-item { min-width: 0; padding: 20px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); }
+.features-index { display: inline-block; margin-bottom: 18px; color: var(--accent); font: 700 .875rem/1 var(--font-label); }
+.features-item h3 { margin-bottom: 8px; }
+.features-item p { color: var(--text-soft); }

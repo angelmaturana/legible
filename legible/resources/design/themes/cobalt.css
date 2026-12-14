@@ -1,0 +1,55 @@
+/* theme: cobalt
+   summary: Bold digital and technical. Midnight blue surfaces, electric blue actions, crisp borders and compact labels.
+   for: software, digital products, engineering, technology services, modern B2B companies
+   origin: legible original design; palette, typography and component character created for this catalogue
+   fonts: Segoe UI Variable or system-ui for headings and text; ui-monospace for labels and figures.
+*/
+:root {
+  color-scheme: dark;
+  --bg: #0C1424;
+  --bg-header: #08101D;
+  --surface-2: #14243A;
+  --line: #263B59;
+  --edge: #7893B9;
+  --text: #F5F8FF;
+  --text-soft: #D8E3F5;
+  --text-muted: #B6C7E0;
+  --accent: #78A8FF;
+  --accent-hi: #A9C6FF;
+  --accent-text: #081426;
+  --info-soft: #9DC7FF;
+  --success: #8BE0BD;
+  --warn: #FFD27A;
+  --glow-1: #142B4C;
+  --glow-2: #211D43;
+  --bg-alt: #101F33;
+  --nav-line: #263B59;
+  --overlay-1: #F5F8FF08;
+  --overlay-2: #F5F8FF12;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", "Arial", system-ui, sans-serif;
+  --font-text: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-label: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 8px;
+}
+
+/* ---- Character ---- */
+body { background: var(--bg); }
+h1, h2 { font-family: var(--font-display); font-weight: 750; letter-spacing: -.04em; }
+h1 { line-height: 1.02; }
+h3 { font-weight: 650; letter-spacing: -.015em; }
+.eyebrow { gap: 9px; color: var(--info-soft); font: 650 .6875rem/1.2 var(--font-label); letter-spacing: .14em; text-transform: uppercase; }
+.eyebrow::before { content: "//"; color: var(--success); font-size: .875rem; }
+.hero .lead { color: var(--text-soft); font-family: var(--font-text); max-width: 48rem; }
+.section > h2 + .lead { padding-left: 14px; border-left: 2px solid var(--accent); }
+.card { background: var(--bg-alt); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 4px; }
+.card-number { color: var(--accent); font: 650 1.75rem/1 var(--font-label); letter-spacing: -.04em; }
+.dark-band { background: var(--surface-2); border: 1px solid var(--edge); border-left: 4px solid var(--accent); border-radius: 6px; }
+.button { border-radius: 4px; font-weight: 750; letter-spacing: .01em; }
+.button.secondary { border-color: var(--edge); background: var(--overlay-1); }
+.gallery-item img, .split-media img { border: 1px solid var(--edge); border-radius: 4px; }
+.price-list-price { color: var(--accent); font-family: var(--font-label); }
+.steps-item { border-top: 1px solid var(--line); }
+.footer-nav-title { color: var(--warn); font: 650 .6875rem/1.2 var(--font-label); letter-spacing: .12em; text-transform: uppercase; }
+.footer-contact-item { color: var(--accent); }

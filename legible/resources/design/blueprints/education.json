@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "name": "education",
+  "summary": "An education or training website that helps learners understand the programme, teaching approach and enrolment route.",
+  "for": [
+    "school",
+    "academy",
+    "training provider",
+    "language school",
+    "course provider",
+    "workshop organiser",
+    "tutoring service"
+  ],
+  "primary_goal": "Explain what learners will study, how teaching works and how to ask about or join a programme.",
+  "primary_action": {
+    "kind": "contact",
+    "label": "Make a qualified enquiry",
+    "placement": "hero-and-end",
+    "description": "Use a real contact page, email or telephone channel supplied by the organisation."
+  },
+  "theme_suggestions": [
+    "play",
+    "swiss",
+    "atelier",
+    "desk"
+  ],
+  "sections": [
+    {
+      "id": "hero",
+      "kind": "hero",
+      "required": true,
+      "purpose": "Identify the organisation or offer, explain who it serves and state the most useful next action."
+    },
+    {
+      "id": "learning-features",
+      "kind": "composition",
+      "composition": "features",
+      "required": false,
+      "purpose": "Summarise the confirmed learning format, support and resources.",
+      "include_if": [
+        "Each described feature is included in the actual programme."
+      ],
+      "omit_if": [
+        "The feature, resource or support commitment is not confirmed."
+      ]
+    },
+    {
+      "id": "programme-timeline",
+      "kind": "composition",
+      "composition": "timeline",
+      "required": false,
+      "purpose": "Show the actual programme dates, stages or application milestones.",
+      "include_if": [
+        "Dates and milestones are confirmed and current."
+      ],
+      "omit_if": [
+        "Dates are tentative or the course has no meaningful chronological structure."
+      ]
+    },
+    {
+      "id": "teaching-team",
+      "kind": "composition",
+      "composition": "team",
+      "required": false,
+      "purpose": "Introduce the educators and their approved experience.",
+      "include_if": [
+        "Educators approved their biographies and the stated qualifications are verified."
+      ],
+      "omit_if": [
+        "A biography or qualification cannot be substantiated."
+      ]
+    },
+    {
+      "id": "programme-facts",
+      "kind": "composition",
+      "composition": "facts",
+      "required": false,
+      "purpose": "Give the practical details: duration, format, location, prerequisites and fees.",
+      "include_if": [
+        "The relevant programme facts are confirmed."
+      ],
+      "omit_if": [
+        "Fees, schedule, prerequisites or format are unknown."
+      ]
+    },
+    {
+      "id": "learner-voices",
+      "kind": "composition",
+      "composition": "testimonials",
+      "required": false,
+      "purpose": "Share genuine learner feedback with permission and context.",
+      "include_if": [
+        "Exact statements and publication permission are available."
+      ],
+      "omit_if": [
+        "There are no approved and attributable statements."
+      ]
+    },
+    {
+      "id": "conversion",
+      "kind": "conversion",
+      "required": true,
+      "purpose": "Finish with one clear next step supported by the real contact, booking or registration route."
+    }
+  ],
+  "avoid": [
+    "Do not invent accreditation, qualifications, job placement rates, pass rates or salary outcomes.",
+    "Do not promise admission or employment.",
+    "Do not publish learner testimonials or images without permission."
+  ]
+}

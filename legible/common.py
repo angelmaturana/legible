@@ -9,12 +9,11 @@ import os
 import re
 import subprocess
 import sys
-import textwrap
 from pathlib import Path
 
 # The version of legible: the single source of the number. A release changes it here and in the heading of
 # CHANGELOG.md in the same commit (a test checks that they agree); the Git tag is `v` + this value.
-__version__ = '1.0.2'
+__version__ = '2.0.0'
 
 # Single place that says which Python the project supports. Raising it (for example to 3.11 when 3.10
 # stops being supported) means changing this tuple.
@@ -137,12 +136,9 @@ def get_git_info(root):
 
 
 def report_lines(items, width):
-    """Lines of a boxed report: each message is wrapped to `width` columns (not truncated) so the whole error is readable."""
-    out = []
-    for where, msg in items:
-        out.extend(textwrap.wrap(f'• {where} → {msg}', width=width, subsequent_indent='  ',
-                                 break_long_words=True, break_on_hyphens=False) or [''])
-    return out
+    """Compatibility wrapper for the shared, Unicode-aware report formatter."""
+    from reporting import report_lines as _report_lines
+    return _report_lines(items, width)
 
 
 def fail(error):

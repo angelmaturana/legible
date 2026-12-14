@@ -6,6 +6,14 @@ This file is for people who change `legible` itself: the engine, the tests, the 
 
 `legible/` and `tests/` are deliberately fixed. A change there needs a named need that `src/` cannot meet, the smallest possible diff, no new dependency, and the suite and the strict validator green. Never weaken or skip a test or a validator rule. The standard expected for engine work is in [`SKILLS.md`](SKILLS.md) (sections 5 to 7).
 
+### Architecture ownership
+
+- `legible/` owns executable engine code; `legible/resources/design/` owns the shared read-only catalogue. Do not edit shared themes, blueprints or compositions to customise one site. Keep the four starter brand assets at their canonical paths: one `favicon.ico`, `images/logo.svg` (SVG vectorial, minificación XML lossless en build), `images/og-image.jpg` and `images/apple-touch-icon.png`.
+- `legible/images.py` owns lossless PNG/JPEG/WebP/SVG processing. Keep it standard-library-only; do not introduce Pillow, external binaries or services. It must not resize, transcode, mutate source assets or claim JPEG/WebP pixel recompression. SVG minification may remove only indentation-only XML text nodes outside text-bearing contexts; it must preserve attributes, path geometry, textual content, inherited `xml:space="preserve"`, CSS, comments and metadata.
+- `src/` owns one project's facts, pages, CSS and published assets. A page with `publish: false` remains a source-only draft/reference and is not copied into `dist/`; published pages must not link to excluded routes. Site-specific styling currently belongs in `src/css/site.css`. `src/design/overrides/` contains only an explanatory README: it is reserved, not loaded, and has no schema or precedence contract.
+- `docs/design/` owns the catalogue guide and manual previews; these are not runtime inputs and must not enter `dist/`. `tests/` verifies the boundaries; `dist/` is generated output only.
+- Do not implement or document an override precedence as if it already exists. A future resolver is a separate engine capability and must define its schema, collision/precedence policy and project-isolation tests before the directory becomes functional.
+
 ## Branches
 
 - `main` always builds and passes the suite. Nobody commits to it directly: every change arrives through a pull request.
@@ -35,7 +43,7 @@ Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), in E
 | `style` | CSS or formatting with no change in behaviour |
 | `chore` | Maintenance: tooling, `.gitignore`, release commits |
 
-Scopes in use: `build`, `validator`, `new-page`, `dev`, `css`, `site` (the sample site in `src/`), `agents`. A breaking change adds `!` after the type (`feat(build)!: …`) and a `BREAKING CHANGE:` footer.
+Scopes in use: `build`, `validator`, `new-page`, `design`, `dev`, `css`, `site` (the sample site in `src/`), `agents`. A breaking change adds `!` after the type (`feat(build)!: …`) and a `BREAKING CHANGE:` footer.
 
 Examples:
 
@@ -55,17 +63,30 @@ python3 -B -m unittest discover tests
 ```
 
 ```bash
-python3 legible/build.py --all
+python3 legible/check_site.py --readiness --minify --strict
 ```
 
-Add a line to `[Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) for any change a user of `legible` would notice, and update `README.md`, `DOCUMENTATION.md`, `AGENTS.md` or `SKILLS.md` when the change touches what they describe.
+`build.py --all` remains available as a low-level build-engine command, but the unified readiness command is the release check. Add a line to `[Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) for any change a user of `legible` would notice, and update `README.md`, `DOCUMENTATION.md`, `AGENTS.md` or `SKILLS.md` when the change touches what they describe. For catalogue work, keep `legible/resources/design/`, [`docs/design/README.md`](docs/design/README.md), the counts and names in the other references, and `docs/design/previews/` in sync. For repository-structure changes, update the ownership map in `DOCUMENTATION.md`, the `AGENTS.md` map, this file and the override-status README; never leave an old root-level `design/` path in active instructions. A new composition needs its HTML/CSS pair, documented `use` and `avoid` guidance, at least one blueprint use case, and coverage under the theme/composition and strict-build tests. Run the focused catalogue suite with `python3 -B -m unittest discover -s tests -p test_design.py` before the full suite and strict build.
+
+**For a colour-accessibility or theme-policy change**, treat these as one coordinated contract: `legible/accessibility.py`, `tests/test_accessibility.py`, the build/generated-CSS integration tests in `tests/test_site.py`, and the 12-theme/20-composition coverage in `tests/test_design.py`. Add only a semantic pair tied to a real component or state; specify its WCAG criterion, threshold, component and rationale in `CONTRAST_RULES`. Do not duplicate calculations or maintain a second matrix in tests. Verify the focused groups and the built output:
+
+```bash
+python3 -B -m unittest discover -s tests -p test_accessibility.py
+python3 -B -m unittest discover -s tests -p test_images.py
+python3 -B -m unittest discover -s tests -p test_site.py
+python3 -B -m unittest discover -s tests -p test_design.py
+python3 legible/check_site.py --readiness --minify --strict
+python3 legible/check_site.py --dir dist
+```
+
+The final `check_site.py` command matters: it independently audits the CSS that was actually generated. The documented two-layer body radial glow is checked with a conservative luminance envelope; unsupported gradients and background images remain separate, non-blocking visual-review notes. `AuditReport.passed` means no blocking contrast errors; it does not erase review notes, and `--strict` escalates validator warnings rather than these notes. Never describe a note as a pass. Add regression tests for any change to the gradient tokens or supported CSS contract. Update the accessibility sections in `README.md`, `DOCUMENTATION.md`, `AGENTS.md`, `SKILLS.md` and `docs/design/README.md` when their described guarantees or limits change.
 
 ## What the version number protects
 
 `legible` follows [Semantic Versioning](https://semver.org/). The public contract is:
 
 - the files and keys a site writes: `src/data/site.json`, `src/data/entity.json`, the front matter of a page, the markers (`{{…}}`), the layout and partial slots, and the generated menu classes;
-- the command-line interface of `build.py`, `check_site.py`, `new_page.py`, `dev.py` and `run_all.py`, and the environment variables `SITE_URL`, `CSS_MINIFY` and `CHECK_STRICT`;
+- the command-line interface of `build.py`, `check_site.py`, `new_page.py`, `design.py`, `dev.py` and `run_all.py`, and the environment variables `SITE_URL`, `CSS_MINIFY` and `CHECK_STRICT`;
 - the shape of the output in `dist/` (URLs, `sitemap.xml`, `robots.txt`, `llms.txt`, JSON-LD) and the rules of the validator.
 
 | Change | Version |
@@ -78,27 +99,67 @@ The text of console messages and the internal Python functions are not part of t
 
 ## Releasing a version
 
-The version number lives in one place, `__version__` in `legible/common.py`; the build report prints it. The heading in `CHANGELOG.md` and the Git tag `vX.Y.Z` repeat it, and a test fails if `__version__` and the latest release of the changelog disagree.
+The version number lives in one place, `__version__` in `legible/common.py`; the build report prints it. The heading in `CHANGELOG.md`, the README badge and the Git tag `vX.Y.Z` repeat it. A regression test fails if `__version__` and the latest released changelog heading disagree.
 
-1. From an up-to-date `main`, create `release/X.Y.Z`.
-2. In `CHANGELOG.md`, rename `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD`, add an empty `## [Unreleased]` above it, and update the link references at the bottom of the file.
-3. Write `X.Y.Z` in `__version__` in `legible/common.py` and in the version badge at the top of `README.md`.
-4. Run the two checks above on the release branch; both must pass.
-5. Commit with `chore(release): X.Y.Z`, open a pull request to `main` and merge it.
-6. Tag the merge commit on `main` with an annotated tag and push the tag:
+### Release procedure
 
-   ```bash
-   git switch main && git pull --ff-only
-   ```
+1. Start from an up-to-date `main` and confirm the working tree is clean.
+2. Create `release/X.Y.Z` from `main`.
+3. Move the complete, reviewed `[Unreleased]` notes to `## [X.Y.Z] - YYYY-MM-DD`; leave a new empty `## [Unreleased]` above them. Update the comparison links at the bottom of `CHANGELOG.md`.
+4. Update the single source of truth in `legible/common.py` and the version badge in `README.md`.
+5. Run the complete test suite and the release/readiness checks. Inspect the diff, confirm that no generated output, credentials, local configuration or unrelated files are included, and verify that the version is consistent in all three locations.
+6. Commit the release preparation as `chore(release): X.Y.Z`, push the branch and open a pull request to `main`. Merge only after review and green checks.
+7. On the updated `main`, verify that the merge commit contains the release preparation and that the working tree is clean. Create an annotated tag on that exact commit and push it.
+8. Create the GitHub Release from the pushed tag. Use the corresponding `CHANGELOG.md` section as the release notes; do not write notes that claim changes absent from the changelog.
+9. Verify the tag and release page, then verify that the deployment/build report identifies the expected version.
 
-   ```bash
-   git tag -a vX.Y.Z -m "legible X.Y.Z"
-   ```
+### Commands for the 2.0.0 release
 
-   ```bash
-   git push origin vX.Y.Z
-   ```
+Run these from the repository root. The ZIP preparation itself does not create or alter your local Git history; these commands assume the project is already a Git clone with `origin` configured.
 
-7. Create the GitHub release from the tag, with the `CHANGELOG.md` section of that version as its notes.
+```bash
+# 1. Check repository and synchronize main
+git status --short
+git switch main
+git pull --ff-only origin main
 
-A tag that was pushed is never moved or deleted: a mistake is fixed with a new PATCH version.
+# 2. Create the release branch
+git switch -c release/2.0.0
+
+# 3. After reviewing the prepared files, run the checks
+python3 -m unittest discover -s tests -v
+python3 legible/run_all.py --no-dev
+
+# 4. Review and commit the release preparation
+git diff --check
+git diff --stat
+git status --short
+git add legible/common.py README.md CHANGELOG.md CONTRIBUTING.md
+git commit -m "chore(release): 2.0.0"
+git push -u origin release/2.0.0
+```
+
+Open and merge the pull request `release/2.0.0` → `main` in GitHub. Then run:
+
+```bash
+# 5. Tag the exact, reviewed merge commit on main
+git switch main
+git pull --ff-only origin main
+git status --short
+git log -1 --oneline
+
+git tag -a v2.0.0 -m "legible 2.0.0"
+git show --show-signature --format=fuller v2.0.0
+git push origin v2.0.0
+
+# 6. Verify the remote tag
+git ls-remote --tags origin "v2.0.0"
+```
+
+After pushing the tag, publish the GitHub Release for `v2.0.0` and paste the `2.0.0` changelog section into its notes. Do not tag the release branch before the pull request is merged: the tag must point to the final commit on `main`.
+
+A tag that was pushed is immutable: never move or delete it. If the published release contains a mistake, correct it in a new PATCH release.
+
+### Semantic Versioning decision
+
+A `2.0.0` release is a MAJOR release under Semantic Versioning only when the release intentionally changes or removes part of the documented public contract in an incompatible way. A broad feature milestone, larger catalogue or substantial internal refactor does not by itself justify a MAJOR number. Before publishing `2.0.0`, the maintainer must identify and document the incompatible change(s) under `### Changed` or `### Removed`, each explicitly marked **Breaking:**, and explain the migration required. If this release preserves compatibility, the correct next version after `1.1.0` is `1.2.0`; do not claim a breaking change merely to justify `2.0.0`.

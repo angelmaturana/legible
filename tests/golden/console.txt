@@ -50,17 +50,22 @@
 ╚═════════════════════════════════════════════════════════════════════╝
 
 ### PRELAUNCH_CLEAN
-✓ Ready to publish: no example data left.
+PREPUBLICATION AUDIT: READY
+No blocking or conditional tasks remain; no optional source-only resources were found.
 
 ### PRELAUNCH_FINDINGS
-✗ Not ready to publish: 2 thing(s) still say "example":
+PREPUBLICATION AUDIT: NOT READY
+One finding represents one source-level task; repeated generated occurrences are shown with that task.
+
+BLOCKING — must fix before publication (2):
 
   • src/data/site.json: "site_name" still has the example value "Your Business"
       → write the real value of "site_name"
   • dist/: the output contains "YOUR-DOMAIN" (in index.html, about/index.html and 1 more)
       → fix it in src/ (data or page) and rebuild
 
-The base itself is fine (`check_site.py --strict` passes): this list is what to do before going live.
+Summary: 2 blocking, 0 conditional, 0 optional (2 unique task(s)).
+Publication is not ready. Resolve blocking tasks, rebuild, and run the audit again.
 
 ### WARNING_ONLY_NOT_STRICT
 ╔═════════════════════════════════════════════════════════════════════╗

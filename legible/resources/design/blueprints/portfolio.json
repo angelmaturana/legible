@@ -1,0 +1,153 @@
+{
+  "version": 1,
+  "name": "portfolio",
+  "summary": "A person or studio portfolio that lets selected work demonstrate capability and leads to a relevant conversation.",
+  "for": [
+    "designer",
+    "photographer",
+    "developer",
+    "artist",
+    "creative studio",
+    "architect portfolio",
+    "consultant portfolio",
+    "independent professional"
+  ],
+  "primary_goal": "Show the quality and character of real work, explain the person or studio and invite a relevant enquiry.",
+  "primary_action": {
+    "kind": "contact",
+    "label": "Discuss a project",
+    "placement": "hero-and-end",
+    "description": "Use the supplied contact details or a real contact page."
+  },
+  "theme_suggestions": [
+    "atelier",
+    "swiss",
+    "noir",
+    "play",
+    "desk",
+    "cobalt"
+  ],
+  "sections": [
+    {
+      "id": "hero",
+      "kind": "hero",
+      "required": true,
+      "purpose": "Identify the person or studio, their discipline and the kind of work they want to be contacted about."
+    },
+    {
+      "id": "selected-work",
+      "kind": "composition",
+      "composition": "gallery",
+      "required": false,
+      "purpose": "Let genuine selected projects do the visual proof.",
+      "include_if": [
+        "There are real projects and images the owner can publish."
+      ],
+      "omit_if": [
+        "There is no permission to publish the work or no authentic material."
+      ]
+    },
+    {
+      "id": "approach",
+      "kind": "composition",
+      "composition": "statement",
+      "required": false,
+      "purpose": "Express a distinctive approach to the work, not a generic personal slogan.",
+      "include_if": [
+        "The person can describe a specific and defensible approach."
+      ],
+      "omit_if": [
+        "It would be generic self-praise."
+      ]
+    },
+    {
+      "id": "case-study",
+      "kind": "composition",
+      "composition": "split",
+      "required": false,
+      "purpose": "Explain one project, the brief and the outcome beside a supporting image.",
+      "include_if": [
+        "The project details and any outcome claims are confirmed and publishable."
+      ],
+      "omit_if": [
+        "Client confidentiality or missing evidence prevents a useful explanation."
+      ]
+    },
+    {
+      "id": "about",
+      "kind": "composition",
+      "composition": "letter",
+      "required": false,
+      "purpose": "Give a signed first-person introduction in the subject’s own approved words.",
+      "include_if": [
+        "The named person has supplied or approved the note."
+      ],
+      "omit_if": [
+        "The note would be invented in someone else’s voice."
+      ]
+    },
+    {
+      "id": "references",
+      "kind": "composition",
+      "composition": "quote",
+      "required": false,
+      "purpose": "Show a real reference or customer statement with permission.",
+      "include_if": [
+        "A real, approved quotation and attribution are available."
+      ],
+      "omit_if": [
+        "No real quotation or permission exists."
+      ]
+    },
+    {
+      "id": "capabilities",
+      "kind": "composition",
+      "composition": "features",
+      "required": false,
+      "purpose": "Summarise the real disciplines or deliverables offered.",
+      "include_if": [
+        "The person or studio confirms each capability."
+      ],
+      "omit_if": [
+        "The list would overstate skills or services."
+      ]
+    },
+    {
+      "id": "selected-results",
+      "kind": "composition",
+      "composition": "before-after",
+      "required": false,
+      "purpose": "Show an authentic transformation or iteration from a real project.",
+      "include_if": [
+        "Both images and the context are genuine and publishable."
+      ],
+      "omit_if": [
+        "There is no comparable material or permission."
+      ]
+    },
+    {
+      "id": "project-scope",
+      "kind": "composition",
+      "composition": "metrics",
+      "required": false,
+      "purpose": "Use a few verified facts that explain the scale or scope of selected work.",
+      "include_if": [
+        "Each figure is current, contextualised and approved."
+      ],
+      "omit_if": [
+        "Numbers are unavailable or would imply unsupported results."
+      ]
+    },
+    {
+      "id": "conversion",
+      "kind": "conversion",
+      "required": true,
+      "purpose": "Invite a relevant project enquiry using a genuine contact route."
+    }
+  ],
+  "avoid": [
+    "Invented projects, clients, awards, quotations, metrics or outcomes.",
+    "Publishing client-confidential material without permission.",
+    "A gallery made entirely of placeholder or unrelated images."
+  ]
+}

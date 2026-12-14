@@ -154,6 +154,21 @@ class TestMainRunChecks(_CleanBuild):
             code = check_site.main(argv)
         return code, out.getvalue(), err.getvalue()
 
+    def test_prelaunch_optional_only_exits_0(self):
+        finding = ('src/pages/example/index.html', 'the page still contains sample copy but is excluded from the built output', 'keep it private')
+        with mock.patch.object(check_site, 'prelaunch_findings', return_value=[finding]):
+            code, out, _err = self.run_main(['--prelaunch'])
+        self.assertEqual(code, 0)
+        self.assertIn('PREPUBLICATION AUDIT: READY', out)
+
+    def test_prelaunch_conditional_exits_0_with_review_status(self):
+        finding = ('src/data/site.json', 'legal field(s) "legal_name" still contain example values', 'confirm applicability')
+        with mock.patch.object(check_site, 'prelaunch_findings', return_value=[finding]):
+            code, out, _err = self.run_main(['--prelaunch'])
+        self.assertEqual(code, 0)
+        self.assertIn('PREPUBLICATION AUDIT: READY WITH REVIEW', out)
+        self.assertIn('CONDITIONAL', out)
+
     def test_clean_project_exits_0(self):
         code, out, err = self.run_main(['--dir', str(self.clean_out), '--site-url', URL])
         self.assertEqual(code, 0)
@@ -195,13 +210,13 @@ class TestMainPrelaunch(unittest.TestCase):
     def test_no_findings_exits_0_and_says_ready(self):
         code, out = self.run_prelaunch([])
         self.assertEqual(code, 0)
-        self.assertIn('Ready to publish', out)
-        self.assertNotIn('Not ready', out)
+        self.assertIn('PREPUBLICATION AUDIT: READY', out)
+        self.assertNotIn('BLOCKED', out)
 
     def test_findings_exit_1_and_list_them(self):
         code, out = self.run_prelaunch([('a.html', 'still says "example"', 'fix it')])
         self.assertEqual(code, 1)
-        self.assertIn('Not ready to publish', out)
+        self.assertIn('PREPUBLICATION AUDIT: NOT READY', out)
         self.assertIn('a.html', out)
 
 

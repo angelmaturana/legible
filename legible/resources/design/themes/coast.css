@@ -1,0 +1,57 @@
+/* theme: coast
+   summary: Calm and open. Cool sea-glass surfaces, deep teal actions, soft rounded cards and spacious humanist typography.
+   for: wellness, coastal hospitality, travel services, health practices, sustainable local businesses
+   origin: legible original design; palette, typography and component character created for this catalogue
+   fonts: Avenir Next, Segoe UI or Trebuchet MS for headings and text; system sans-serif for labels.
+*/
+:root {
+  color-scheme: light;
+  --bg: #EEF4F3;
+  --bg-header: #EEF4F3;
+  --surface-2: #E1ECEA;
+  --line: #C7D9D5;
+  --edge: #55716D;
+  --text: #17302D;
+  --text-soft: #2D4844;
+  --text-muted: #536A66;
+  --accent: #176D70;
+  --accent-hi: #11585C;
+  --accent-text: #F4FBFA;
+  --info-soft: #456B6B;
+  --success: #286047;
+  --warn: #805016;
+  --glow-1: #DCEAE7;
+  --glow-2: #EEF4F3;
+  --bg-alt: #E1ECEA;
+  --nav-line: #C7D9D5;
+  --overlay-1: #17302D08;
+  --overlay-2: #17302D10;
+  --font-display: "Avenir Next", Avenir, "Segoe UI", "Trebuchet MS", system-ui, sans-serif;
+  --font-text: "Avenir Next", Avenir, "Segoe UI", "Trebuchet MS", system-ui, sans-serif;
+  --font-label: "Segoe UI", system-ui, sans-serif;
+  --r-sm: 999px;
+  --r-md: 18px;
+  --r-lg: 24px;
+}
+
+/* ---- Character ---- */
+body { background: var(--bg); }
+h1, h2 { font-family: var(--font-display); font-weight: 650; letter-spacing: -.035em; }
+h1 { line-height: 1.06; }
+h3 { font-weight: 650; letter-spacing: -.015em; }
+.eyebrow { gap: 0; color: var(--info-soft); font: 650 .8125rem/1.3 var(--font-text); letter-spacing: .025em; text-transform: none; }
+.eyebrow::before { content: none; }
+.hero .lead { color: var(--text-soft); font-family: var(--font-text); max-width: 49rem; }
+.section > h2 + .lead { padding-left: 0; border-left: 0; }
+.card { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 28px; }
+.card-number { color: var(--accent); font: 650 2rem/1 var(--font-display); letter-spacing: -.03em; }
+.dark-band { color: var(--bg); background: var(--text); border: 0; border-radius: var(--r-lg); }
+.dark-band .lead { color: var(--bg-alt); }
+.button { border-radius: var(--r-sm); padding-inline: 25px; }
+.button.secondary { border-color: var(--edge); background: transparent; }
+.gallery-item img, .split-media img { border: 0; border-radius: var(--r-lg); }
+.facts-item { border-top-color: var(--line); }
+.faq-list { border-top-color: var(--line); }
+.faq-item { border-bottom-color: var(--line); }
+.footer-nav-title { color: var(--text); font: 650 .875rem/1.2 var(--font-text); letter-spacing: 0; text-transform: none; }
+.footer-contact-item { color: var(--accent); }

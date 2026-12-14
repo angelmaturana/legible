@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "name": "real-estate",
+  "summary": "A property website that helps buyers or renters assess a listing and arrange a qualified viewing.",
+  "for": [
+    "estate agency",
+    "real estate agent",
+    "property developer",
+    "property management",
+    "residential property",
+    "commercial property"
+  ],
+  "primary_goal": "Present an accurate property offer, answer the key due-diligence questions and arrange a viewing.",
+  "primary_action": {
+    "kind": "visit",
+    "label": "Arrange a property viewing",
+    "placement": "hero-and-end",
+    "description": "Use the real enquiry or viewing request route; never imply that a property is available without confirmation."
+  },
+  "theme_suggestions": [
+    "estate",
+    "atelier",
+    "mediterranean",
+    "desk"
+  ],
+  "sections": [
+    {
+      "id": "hero",
+      "kind": "hero",
+      "required": true,
+      "purpose": "Identify the organisation or offer, explain who it serves and state the most useful next action."
+    },
+    {
+      "id": "property-gallery",
+      "kind": "composition",
+      "composition": "gallery",
+      "required": false,
+      "purpose": "Show genuine photographs of the actual property.",
+      "include_if": [
+        "Approved current photographs of this property are available."
+      ],
+      "omit_if": [
+        "Only stock, staged or unrelated photographs are available."
+      ]
+    },
+    {
+      "id": "property-specifications",
+      "kind": "composition",
+      "composition": "specifications",
+      "required": false,
+      "purpose": "Present the verified property characteristics buyers need to compare.",
+      "include_if": [
+        "Measurements, room counts, condition and included features are confirmed."
+      ],
+      "omit_if": [
+        "Any material specification remains unknown or disputed."
+      ]
+    },
+    {
+      "id": "property-location",
+      "kind": "composition",
+      "composition": "location",
+      "required": false,
+      "purpose": "Explain the confirmed address, area and practical viewing information.",
+      "include_if": [
+        "The owner or agent has confirmed what location details may be published."
+      ],
+      "omit_if": [
+        "The exact address is confidential and no useful public area description is approved."
+      ]
+    },
+    {
+      "id": "property-details",
+      "kind": "composition",
+      "composition": "facts",
+      "required": false,
+      "purpose": "Show confirmed price, availability status, fees or viewing arrangements.",
+      "include_if": [
+        "The currently applicable commercial and viewing details are supplied."
+      ],
+      "omit_if": [
+        "Price, availability or terms have not been confirmed."
+      ]
+    },
+    {
+      "id": "buyer-questions",
+      "kind": "composition",
+      "composition": "faq",
+      "required": false,
+      "purpose": "Answer real questions about the property and viewing process.",
+      "include_if": [
+        "Answers are confirmed by the agent or property owner."
+      ],
+      "omit_if": [
+        "Answers would require assumptions or legal interpretation."
+      ]
+    },
+    {
+      "id": "conversion",
+      "kind": "conversion",
+      "required": true,
+      "purpose": "Finish with one clear next step supported by the real contact, booking or registration route."
+    }
+  ],
+  "avoid": [
+    "Do not invent prices, square metres, room counts, energy ratings, fees, availability or ownership details.",
+    "Do not publish an address or interior photograph without permission.",
+    "Do not imply investment returns or guaranteed appreciation."
+  ]
+}
