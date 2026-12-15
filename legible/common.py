@@ -15,6 +15,11 @@ from pathlib import Path
 # CHANGELOG.md in the same commit (a test checks that they agree); the Git tag is `v` + this value.
 __version__ = '2.0.0'
 
+# Reserved non-public origin used only while the real project has no deployment domain.
+# The starter build also marks pages noindex; publication requires a real HTTPS URL and production mode.
+STARTER_PREVIEW_URL = 'https://legible.invalid'
+PROJECT_MODES = frozenset(('starter', 'production'))
+
 # Single place that says which Python the project supports. Raising it (for example to 3.11 when 3.10
 # stops being supported) means changing this tuple.
 MIN_PYTHON = (3, 10)
@@ -65,6 +70,10 @@ def load_site_config(root):
     for key, why in REMOVED_SETTINGS.items():
         if key in config:
             raise BuildError(f'src/data/site.json: "{key}" was removed: {why}. Delete it.')
+    mode = str(config.get('project_mode', 'production')).strip().lower()
+    if mode not in PROJECT_MODES:
+        raise BuildError('src/data/site.json: project_mode must be \"starter\" or \"production\"')
+    config['project_mode'] = mode
     return config
 
 
@@ -74,7 +83,9 @@ def resolve_site_url(config, override=None):
     Precedence: `override` (a command-line option), the SITE_URL environment variable, `site_url` in
     site.json. An empty value counts as not set. Raises BuildError if the result is not an https URL.
     """
-    url = (override or os.environ.get('SITE_URL') or config.get('site_url', '')).strip().rstrip('/')
+    url = (override or os.environ.get('SITE_URL') or config.get('site_url', '') or '').strip().rstrip('/')
+    if not url and config.get('project_mode', 'production') == 'starter':
+        return STARTER_PREVIEW_URL
     if not re.fullmatch(r'https://[^\s/]+(?::\d+)?(?:/[^\s]*)?', url):
         raise BuildError(f'SITE_URL must start with https:// (current value: {url!r}); check src/data/site.json', label='')
     return url

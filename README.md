@@ -19,7 +19,7 @@ https://github.com/user-attachments/assets/4c84735e-574e-425b-b4a7-dbc89330c266
 
 `legible` turns the files in `src/` into a static website for one main entity: a business, a project or a person. It generates page metadata, Schema.org JSON-LD, a sitemap, `robots.txt` and `llms.txt`, then validates the compiled output against a built-in checklist.
 
-The aim is predictable, inspectable output — not guaranteed rankings, indexing, rich results, traffic or AI citations. The included site is generic sample content; replace it with your real facts before publishing (see [Before launch](#before-launch)).
+The aim is predictable, inspectable output — not guaranteed rankings, indexing, rich results, traffic or AI citations. The included website is the Legible project itself, with product information and documentation. It starts in local-preview mode without a public domain; configure an owner-controlled HTTPS domain and switch to production only after the release and legal reviews.
 
 The technical reference — architecture, data model, marker catalogue, validator rules — lives in [`DOCUMENTATION.md`](DOCUMENTATION.md). The procedure an AI assistant follows to adapt the base is [`AGENTS.md`](AGENTS.md). For audits, distinctive design and engine changes, [`SKILLS.md`](SKILLS.md) sets the level of rigour expected (in Spanish).
 
@@ -42,11 +42,11 @@ bash legible/build.sh
 
 Open `http://localhost:3001/` while the server runs (not with `file://`: internal links are absolute paths). Stop it with `Ctrl+C`.
 
-Set `site_url` in `src/data/site.json` to the real HTTPS origin before deploying; `SITE_URL` overrides it (for CI and previews).
+The included Legible website starts with `project_mode: starter` and no public `site_url`. Local builds use the reserved `https://legible.invalid` origin and mark pages `noindex`. Before publishing, set the real HTTPS `site_url`, change `project_mode` to `production` and complete the prepublication review. `SITE_URL` overrides the configured URL for CI/previews but does not switch the mode.
 
 ## Build a site with an AI
 
-The repository (or a zip of it) is a generic base. Attach it to an AI assistant and give one command, always in English whatever language you speak:
+The repository (or a ZIP of it) contains the Legible project website as its default site. To adapt it for another project, attach it to an AI assistant and give one command, always in English whatever language you speak:
 
 | Command | What happens |
 |---|---|
@@ -109,6 +109,14 @@ The catalogue is a set of adaptable starting points, not a collection of rigid t
 
 
 Run `python3 legible/check_site.py --legal-review` for a source-code inventory of legal-page status and possible forms, cookies/storage, analytics, tag managers, embeds and third-party resources. The inventory is not a compliance verdict; verify deployed behaviour and provider-side processing. The starter legal pages are unpublished drafts until completed and reviewed. See [`docs/LEGAL_REVIEW.md`](docs/LEGAL_REVIEW.md).
+
+## First run: the Legible project website
+
+The included site is the real Legible project website, with product information, documentation, getting-started instructions, design catalogue, architecture and scope pages. It is not a fictional business and does not ask you to invent a company name, domain, phone number, postal address or legal identity.
+
+The default configuration uses `project_mode: starter` and leaves `site_url` empty. For local metadata only, the build resolves the reserved `https://legible.invalid` origin; this is not a real domain and must never be deployed. Starter pages receive `noindex, follow`, and the local readiness report distinguishes a successful technical preview from a publication that is still pending. The site can be viewed locally without buying or configuring a domain.
+
+When the owner is ready to publish, they must set the real HTTPS `site_url`, switch `project_mode` to `production`, and complete the full prepublication and legal-applicability review. A domain is an owner decision; Legible does not register or assign one.
 
 ## Configure a site
 

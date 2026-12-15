@@ -23,7 +23,7 @@ import check_site
 import accessibility
 import images as image_optimizer
 from minify import minify_css, minify_html
-from reporting import Box as _Box
+from reporting import Box as _Box, REPORT_BANNER
 
 
 # --------------------------------------------------------------------------- 1. configuration: languages, interface texts and the Site object
@@ -116,6 +116,7 @@ class Site:
     entity: list
     business: dict
     nav_markers: dict = field(default_factory=dict)
+    project_mode: str = 'production'
 
 
 def load_site(root, site_url_override=None):
@@ -138,7 +139,7 @@ def load_site(root, site_url_override=None):
         raise BuildError('src/data/entity.json must contain a JSON list [...]')
     return Site(root=root, config=config, site_url=site_url, language=language, lang=lang, og_locale=og_locale,
                 in_language=in_language, ui=ui, entity=entity, business=_main_node(entity),
-                nav_markers=render_nav_markers(config, ui))
+                nav_markers=render_nav_markers(config, ui), project_mode=config.get('project_mode', 'production'))
 
 
 def _main_node(entity):
@@ -613,13 +614,13 @@ def check_unrendered(html_text, path):
                  f'src/data/entity.json or src/data/site.json instead.')
 
 def compose_page(front, content, layout_text, header_text, footer_text, entity_nodes, page_rel, site_url,
-                 jsonld_replacements):
+                 jsonld_replacements, default_robots):
     """Compose one page: its front matter, content and JSON-LD inside the layout. The layout, the partials and the
     content arrive with the site's markers already resolved; here the page's own markers are filled, in ONE pass
     over the layout (a value is never expanded again), and any marker left over is a build error."""
     title_raw = _apply_markers(front.get('title', ''), jsonld_replacements)
     description_raw = _apply_markers(front.get('description', ''), jsonld_replacements)
-    robots = front.get('robots', 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1')
+    robots = front.get('robots', default_robots)
     canonical_mode = front.get('canonical', 'auto')
     header_text = apply_active(header_text, *compute_active(page_rel, front, menu_hrefs(header_text)))
     # {{page_url}} and {{page_updated}}: the page's own URL and `updated` date, so a page never types them.
@@ -972,8 +973,6 @@ def _write_site_files(out, pages_data, replacements, site):
 
 # --------------------------------------------------------------------------- 7. report and output folder
 
-REPORT_BANNER = 'Legible • Static site generator'
-
 
 def _size_rows(box, name, before, after):
     """The Before / After / Saved rows of one line of the size breakdown."""
@@ -1035,7 +1034,7 @@ def print_report(banner, success, errors, warnings, generated, total_bytes, out,
                  total_html_before, total_html_after, css_size_before, css_size_after, strict=False,
                  git_commit_message='unknown', image_report=None):
     box = _Box()
-    print('╔' + '═' * box.W + '╗')
+    box.top()
     box.empty()
     box.centered(banner)
     box.empty()
@@ -1063,7 +1062,7 @@ def print_report(banner, success, errors, warnings, generated, total_bytes, out,
     box.empty()
     box.centered('Build completed successfully' if success else 'Build aborted — fix errors above')
     box.empty()
-    print('╚' + '═' * box.W + '╝')
+    box.bottom()
 
 def check_out_dir(out, root):
     """Abort if the output folder would put the project at risk (the build empties it entirely)."""
@@ -1176,8 +1175,10 @@ def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site
     layout, header, footer, entity_nodes = _shared_parts(
         layout, header, footer, site.entity, replacements, html_replacements)
 
+    default_robots = ('noindex, follow' if site.project_mode == 'starter' else
+                      'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1')
     shared = dict(layout_text=layout, header_text=header, footer_text=footer, entity_nodes=entity_nodes,
-                  site_url=site.site_url, jsonld_replacements=replacements)
+                  site_url=site.site_url, jsonld_replacements=replacements, default_robots=default_robots)
     writer = _PageWriter(out, minify, shared, html_replacements, {k: _json_str(v) for k, v in replacements.items()})
     excluded_routes = _write_pages(writer, errors, root, discovered_pages)
     errors.extend(_excluded_reference_errors(writer.pages_data, excluded_routes, site.site_url))

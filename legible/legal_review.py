@@ -11,6 +11,7 @@ import json
 import re
 
 from common import read_text
+from reporting import Box, REPORT_BANNER
 
 LEGAL_PAGES = {
     'legal-notice': 'Legal notice',
@@ -348,49 +349,58 @@ def legal_inventory(root):
 
 
 def format_legal_report(inventory):
-    lines = [
-        'LEGAL REVIEW INVENTORY',
-        'Technical inventory only — not legal advice or a compliance verdict.',
-        '',
-        f"Legal information availability: {inventory['legal_data_level'].upper()}",
-        '(Availability label only; it does not determine which details are legally required.)',
-        '',
-        'OWNER / CONTROLLER INFORMATION',
-    ]
+    from io import StringIO
+
+    output = StringIO()
+    box = Box(stream=output)
+    box.top()
+    box.empty()
+    box.centered(REPORT_BANNER)
+    box.empty()
+    box.section('LEGAL REVIEW INVENTORY')
+    box.paragraph('Technical inventory only — not legal advice or a compliance verdict.')
+    box.row('Legal data availability', inventory['legal_data_level'].upper())
+    box.paragraph('(Availability label only; it does not determine which details are legally required.)')
+    box.section('OWNER / CONTROLLER INFORMATION')
     for key, state in inventory['identity'].items():
-        lines.append(f'  {key}: {state}')
-    lines += ['', 'LEGAL PAGES']
+        box.row(key, state)
+    box.section('LEGAL PAGES')
     for page in inventory['pages']:
         publication = 'PUBLIC' if page['published'] else 'EXCLUDED FROM BUILD' if page['exists'] else 'MISSING'
-        lines.append(f"  {page['label']}: {publication}; review={page['review']} ({page['file']})")
+        box.lines([(page['label'], f'{publication}; review={page["review"]} ({page["file"]})')])
         if page['exists'] and (page['review'] in ('pending', 'not recorded', 'missing page') or page['review'].startswith('invalid status:')):
-            lines.append('    → Confirm applicability, complete from real practices and review before publication.')
+            box.lines([('Action', 'Confirm applicability, complete from real practices and review before publication.')])
         elif page['exists'] and page['review'] == 'not-applicable':
-            lines.append('    → Owner has marked this disclosure as not applicable; retain the decision for human review.')
+            box.lines([('Action', 'Owner has marked this disclosure as not applicable; retain the decision for human review.')])
         elif page['exists'] and page['review'] == 'owner-reviewed':
-            lines.append('    → Owner review recorded; this is not a legal-professional review.')
-    lines += ['', 'SOURCE INDICATORS (PUBLISHED PAGES AND SHARED ASSETS)']
+            box.lines([('Action', 'Owner review recorded; this is not a legal-professional review.')])
+    box.section('SOURCE INDICATORS (PUBLISHED PAGES AND SHARED ASSETS)')
     if inventory['integrations']:
         for item in inventory['integrations']:
             files = ', '.join(item['files'])
-            lines.append(f"  {item['category']}: {item['label']} — {files}")
-            lines.append('    → Confirm what data is collected, who receives it, purpose, retention, cookies/storage and any transfers.')
+            box.lines([(item['category'], f'{item["label"]} — {files}')])
+            box.lines([('Action', 'Confirm what data is collected, who receives it, purpose, retention, cookies/storage and any transfers.')])
     else:
-        lines.append('  No source indicators for the tracked features/providers were detected.')
-        lines.append('  This is not proof that none are used; check deployed behaviour and service providers.')
-    lines += ['', 'LIMITATIONS']
-    lines.extend(f'  • {item}' for item in inventory['limitations'])
-    lines += ['', 'OWNER CONFIRMATIONS STILL REQUIRED',
-              '  • Identify the real controller/publisher and the applicable legal form and jurisdiction.',
-              '  • Document actual purposes, data categories, collection sources, legal bases, recipients/processors and retention.',
-              '  • Check forms, cookies, analytics, embeds, advertising, external tools and server-side services.',
-              '  • Verify international transfers, contact routes, rights handling and any sector-specific requirements.',
-              '  • Decide which legal pages apply; publish only pages completed from confirmed facts.',
-              '  • Obtain qualified legal review where the situation or applicable law requires it.',
-              '',
-              'Review states in page front matter: pending | owner-reviewed | professional-reviewed | not-applicable.',
-              'A review marker records a human decision; it does not certify legal compliance.']
-    return '\n'.join(lines) + '\n'
+        box.paragraph('No source indicators for the tracked features/providers were detected.')
+        box.paragraph('This is not proof that none are used; check deployed behaviour and service providers.')
+    box.section('LIMITATIONS')
+    for item in inventory['limitations']:
+        box.lines([('Scope', item)])
+    box.section('OWNER CONFIRMATIONS STILL REQUIRED')
+    for item in (
+            'Identify the real controller/publisher and the applicable legal form and jurisdiction.',
+            'Document actual purposes, data categories, collection sources, legal bases, recipients/processors and retention.',
+            'Check forms, cookies, analytics, embeds, advertising, external tools and server-side services.',
+            'Verify international transfers, contact routes, rights handling and any sector-specific requirements.',
+            'Decide which legal pages apply; publish only pages completed from confirmed facts.',
+            'Obtain qualified legal review where the situation or applicable law requires it.'):
+        box.lines([('Owner action', item)])
+    box.hr()
+    box.paragraph('Review states in page front matter: pending | owner-reviewed | professional-reviewed | not-applicable.')
+    box.paragraph('A review marker records a human decision; it does not certify legal compliance.')
+    box.empty()
+    box.bottom()
+    return output.getvalue()
 
 
 def legal_review_report(root):

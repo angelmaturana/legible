@@ -13,6 +13,8 @@ import sys
 import unicodedata
 from typing import Iterable, Optional, TextIO
 
+REPORT_BANNER = 'Legible • Static site generator'
+
 
 # CSI (colours, cursor controls) and OSC (e.g. terminal hyperlinks) sequences.
 _ANSI_RE = re.compile(
@@ -240,13 +242,14 @@ def _pad_visible(text: object, width: int, align: str = 'left') -> str:
 class Box:
     """Draw a consistent fixed-width terminal report.
 
-    The historical 69-column interior is retained for non-interactive output,
-    preserving existing report snapshots.  Interactive narrow terminals use a
-    smaller interior width and values are wrapped to fit.
+    The shared report frame uses a 77-column interior (79 columns including
+    borders). This gives paths and finding descriptions a little more room
+    while still fitting an ordinary 80-column terminal. Interactive narrower
+    terminals automatically reduce the interior width and wrap values.
     """
 
-    DEFAULT_W = 69
-    DEFAULT_LBL = 15
+    DEFAULT_W = 77
+    DEFAULT_LBL = 21
     DEFAULT_COL = 50
     W = DEFAULT_W
     LBL = DEFAULT_LBL
@@ -299,6 +302,12 @@ class Box:
     def hr(self) -> None:
         self._write(self.middle_left + self.rule * self.W + self.middle_right)
 
+    def section(self, title: object) -> None:
+        """Render a section heading using the shared report separator style."""
+        self.hr()
+        self.centered(title)
+        self.hr()
+
     def empty(self) -> None:
         self._write(self.left + (' ' * self.W) + self.right)
 
@@ -306,6 +315,14 @@ class Box:
         value = text if self.unicode else _ascii_safe(text)
         for line in wrap_text(value, self.W):
             self._write(self.left + _pad_visible(line, self.W, 'center') + self.right)
+
+    def paragraph(self, text: object, indent: int = 2) -> None:
+        """Render wrapped free text inside the frame without changing its width."""
+        value = str(text) if self.unicode else _ascii_safe(text)
+        indent = min(max(0, int(indent)), max(0, self.W - 1))
+        available = max(1, self.W - indent)
+        for line in wrap_text(value, available):
+            self._write(self.left + (' ' * indent) + _pad_visible(line, available) + self.right)
 
     def _emit_row(self, label: str, value: str, continuation: bool = False) -> None:
         if not self.unicode:

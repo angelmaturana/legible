@@ -192,7 +192,7 @@ class TestMainRunChecks(_CleanBuild):
     def test_n_pages_counts_the_html_files_of_the_output(self):
         code, out, _err = self.run_main(['--dir', str(self.clean_out), '--site-url', URL])
         self.assertEqual(code, 0)
-        self.assertIn(f'Pages Checked  : {self.n_pages}', out)
+        self.assertIn(f'Pages Checked        : {self.n_pages}', out)
 
 
 class TestMainPrelaunch(unittest.TestCase):

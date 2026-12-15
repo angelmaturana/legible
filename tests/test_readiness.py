@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fixtures  # noqa: E402
 import check_site  # noqa: E402
 import readiness  # noqa: E402
+from reporting import Box, display_width  # noqa: E402
 
 
 class ReadinessFixture(unittest.TestCase):
@@ -36,6 +37,17 @@ class ReadinessFixture(unittest.TestCase):
 
 
 class TestReadinessStates(ReadinessFixture):
+    def test_text_readiness_report_uses_the_shared_box_and_wraps_every_line(self):
+        report = self.report()
+        rendered = readiness.format_readiness_report(report)
+        box = Box()
+        lines = rendered.splitlines()
+        self.assertTrue(lines[0].startswith('╔'))
+        self.assertTrue(lines[-1].startswith('╚'))
+        self.assertTrue(all(display_width(line) == box.W + 2 for line in lines), rendered)
+        self.assertIn('LEGIBLE PROJECT READINESS', rendered)
+        self.assertIn('Overall status: READY', rendered)
+
     def test_clean_project_can_reach_ready(self):
         report = self.report()
         self.assertEqual(report['status'], 'READY')

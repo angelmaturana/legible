@@ -1,29 +1,26 @@
 [
-    {
-        "@type": "Organization",
-        "@id": "{{site_url}}/#business",
-        "name": "{{site_name}}",
-        "description": "{{site_description}}",
-        "url": "{{site_url}}",
-        "email": "{{contact_email}}",
-        "telephone": "{{phone_e164}}",
-        "logo": "{{site_url}}/images/logo.svg",
-        "image": "{{site_url}}/images/og-image.jpg",
-        "address": {
-            "@type": "PostalAddress",
-            "addressLocality": "{{city}}",
-            "addressRegion": "{{region}}",
-            "addressCountry": "{{country_code}}"
-        }
-    },
-    {
-        "@type": "WebSite",
-        "@id": "{{site_url}}/#website",
-        "url": "{{site_url}}/",
-        "name": "{{site_name}}",
-        "inLanguage": "{{in_language}}",
-        "publisher": {
-            "@id": "{{site_url}}/#business"
-        }
+  {
+    "@type": "SoftwareApplication",
+    "@id": "{{site_url}}/#business",
+    "name": "{{site_name}}",
+    "description": "{{site_description}}",
+    "url": "{{site_url}}",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Linux, macOS, Windows",
+    "softwareVersion": "2.0.0",
+    "programmingLanguage": "Python",
+    "license": "https://opensource.org/license/mit",
+    "logo": "{{site_url}}/images/logo.svg",
+    "image": "{{site_url}}/images/og-image.jpg"
+  },
+  {
+    "@type": "WebSite",
+    "@id": "{{site_url}}/#website",
+    "url": "{{site_url}}/",
+    "name": "{{site_name}}",
+    "inLanguage": "{{in_language}}",
+    "publisher": {
+      "@id": "{{site_url}}/#business"
     }
+  }
 ]

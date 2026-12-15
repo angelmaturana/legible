@@ -300,22 +300,31 @@ class TestPrintReport(unittest.TestCase):
     def report(self, case):
         return G.console_of(case)
 
+    def row_offsets(self):
+        box = build._Box()
+        label_start = 3
+        label_end = label_start + box.LBL
+        value_start = label_end + 2
+        return label_start, label_end, value_start
+
     def rows(self, case):
-        return {line[3:18].strip(): line[20:70].strip() for line in self.report(case).splitlines()
-                if line.startswith('║  ') and line[18:20] == ': '}
+        label_start, label_end, value_start = self.row_offsets()
+        return {line[label_start:label_end].strip(): line[value_start:-1].strip()
+                for line in self.report(case).splitlines()
+                if line.startswith('║  ') and line[label_end:label_end + 2] == ': '}
 
     def test_every_line_has_the_same_width(self):
         for case in G.CONSOLE_CASES:
             with self.subTest(case=case):
                 widths = {len(line) for line in self.report(case).splitlines()}
-                self.assertEqual(widths, {71})
+                self.assertEqual(widths, {79})
 
     def test_the_box_is_closed_by_its_corners(self):
         for case in ('SUCCESS_CLEAN', 'FAILED_ERRORS'):
             with self.subTest(case=case):
                 lines = self.report(case).splitlines()
-                self.assertEqual(lines[0], '╔' + '═' * 69 + '╗')
-                self.assertEqual(lines[-1], '╚' + '═' * 69 + '╝')
+                self.assertEqual(lines[0], '╔' + '═' * 77 + '╗')
+                self.assertEqual(lines[-1], '╚' + '═' * 77 + '╝')
 
     def test_a_long_value_is_not_cut(self):
         report = self.report('LONG_PATH')
@@ -323,10 +332,11 @@ class TestPrintReport(unittest.TestCase):
         def value_for(label):
             lines = report.splitlines()
             start = next(i for i, line in enumerate(lines) if line[3:18].strip() == label)
-            pieces = [lines[start][20:70].strip()]
+            _label_start, label_end, value_start = self.row_offsets()
+            pieces = [lines[start][value_start:-1].strip()]
             for line in lines[start + 1:]:
-                if line.startswith('║  ') and not line[3:18].strip() and line[18:20] == '  ':
-                    pieces.append(line[20:70].strip())
+                if line.startswith('║  ') and not line[3:label_end].strip() and line[label_end:label_end + 2] == '  ':
+                    pieces.append(line[value_start:-1].strip())
                 else:
                     break
             return ''.join(pieces)
@@ -338,14 +348,15 @@ class TestPrintReport(unittest.TestCase):
         report = self.report('LONG_COMMIT_MESSAGE')
         lines = report.splitlines()
         start = next(i for i, line in enumerate(lines) if line[3:18].strip() == 'Commit Message')
-        parts = [lines[start][20:70].strip()]
+        _label_start, label_end, value_start = self.row_offsets()
+        parts = [lines[start][value_start:-1].strip()]
         for line in lines[start + 1:]:
-            if line.startswith('║  ') and not line[3:18].strip() and line[18:20] == '  ':
-                parts.append(line[20:70].strip())
+            if line.startswith('║  ') and not line[3:label_end].strip() and line[label_end:label_end + 2] == '  ':
+                parts.append(line[value_start:-1].strip())
             else:
                 break
         self.assertEqual(' '.join(parts), G.LONG_COMMIT_MESSAGE.strip())
-        self.assertTrue(all(len(line) == 71 for line in lines))
+        self.assertTrue(all(len(line) == 79 for line in lines))
 
     def test_success_and_failure_headers(self):
         self.assertIn('✓  BUILD SUCCESS', self.report('SUCCESS_CLEAN'))

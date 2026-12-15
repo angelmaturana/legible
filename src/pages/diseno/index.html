@@ -1,0 +1,59 @@
+---
+title: Temas, blueprints y composiciones | Legible
+description: El sistema de diseño de Legible combina temas visuales, blueprints de página y composiciones HTML y CSS reutilizables.
+updated: 2026-12-15
+---
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [{
+    "@type": "WebPage",
+    "@id": "{{page_url}}#webpage",
+    "url": "{{page_url}}",
+    "name": "{{page_title}}",
+    "description": "{{page_description}}",
+    "inLanguage": "{{in_language}}",
+    "isPartOf": {"@id": "{{site_url}}/#website"},
+    "about": {"@id": "{{site_url}}/#business"},
+    "dateModified": "{{page_updated}}"
+  }]
+}
+</script>
+
+<main id="main">
+  <section class="inner-hero page-width">
+    <p class="eyebrow">Sistema de diseño</p>
+    <h1>Diseño con tres decisiones independientes</h1>
+    <p class="lead">La identidad visual, la estrategia de la página y la forma de cada sección no tienen por qué estar atadas a una sola plantilla.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="themes-title">
+    <h2 id="themes-title">12 temas visuales</h2>
+    <p>Un tema define colores, tipografía del sistema, superficies, bordes y detalles visuales de todo el sitio. El catálogo incluye Terminal, Orchard, Desk, Sticker, Atelier, Cobalt, Coast, Noir, Swiss, Mediterranean, Estate y Play.</p>
+    <pre class="code-panel"><code>python3 -B -I legible/design.py list
+python3 -B -I legible/design.py theme orchard</code></pre>
+  </section>
+  <section class="section page-width" aria-labelledby="blueprints-title">
+    <h2 id="blueprints-title">10 blueprints de página</h2>
+    <p>Un blueprint propone el orden de secciones, el público, el objetivo y la acción principal de una página. Hay estructuras para servicios profesionales, hostelería, salud, educación, eventos, portfolio, SaaS, inmobiliaria y catálogos de producto.</p>
+    <p>Los blueprints son contratos de planificación, no páginas HTML cerradas. Las secciones condicionales solo se incorporan cuando existen datos o recursos reales que las justifiquen.</p>
+    <p><strong>Blueprints disponibles:</strong> <code>professional</code>, <code>local-service</code>, <code>hospitality</code>, <code>clinic</code>, <code>education</code>, <code>events</code>, <code>portfolio</code>, <code>saas</code>, <code>real-estate</code> y <code>product-showcase</code>.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="compositions-title">
+    <h2 id="compositions-title">20 composiciones reutilizables</h2>
+    <p>Las composiciones proporcionan patrones de sección como características, especificaciones, listas de precios, equipos, testimonios, comparaciones, cronologías, galerías y llamadas a la acción. Se pueden colocar en puntos concretos de una página mediante su identificador HTML.</p>
+    <p><strong>Composiciones disponibles:</strong> <code>before-after</code>, <code>comparison</code>, <code>cta-band</code>, <code>facts</code>, <code>faq</code>, <code>features</code>, <code>gallery</code>, <code>letter</code>, <code>link-list</code>, <code>location</code>, <code>metrics</code>, <code>price-list</code>, <code>quote</code>, <code>specifications</code>, <code>split</code>, <code>statement</code>, <code>steps</code>, <code>team</code>, <code>testimonials</code> y <code>timeline</code>. Cada composición tiene una pieza HTML y otra CSS que se incorporan al proyecto cuando se solicitan.</p>
+    <pre class="code-panel"><code>python3 -B -I legible/design.py blueprint list
+python3 -B -I legible/design.py plan saas --format json
+python3 -B -I legible/design.py add features --page src/pages/index.html --after what-title</code></pre>
+    <p>Los recursos compartidos del motor están en <code>legible/resources/design/</code>; las guías y las vistas previas están en <code>docs/design/</code>.</p>
+  </section>
+
+  <section class="section page-width" aria-labelledby="selection-title">
+    <h2 id="selection-title">Cómo elegir sin perder coherencia</h2>
+    <p>Empieza por el propósito de la página, no por el nombre del tema. Una página de documentación necesita jerarquía, lectura cómoda, enlaces internos y ejemplos reproducibles. Una página de servicio necesita explicar qué se ofrece, a quién va dirigido y cuál es el siguiente paso. Un catálogo necesita describir elementos comparables sin inventar precios, disponibilidad ni características. El blueprint ayuda a ordenar esas necesidades antes de editar el HTML.</p>
+    <p>Después selecciona un tema que facilite esa lectura. Los temas comparten los requisitos técnicos del motor: no descargan fuentes, no necesitan JavaScript de cliente y no pueden rebajar los controles de contraste. El catálogo ofrece diferentes tratamientos visuales, pero el contenido debe seguir siendo comprensible sin depender del color, de una animación o de una imagen decorativa.</p>
+    <p>Por último, incorpora solo composiciones que respondan a una necesidad real. Un testimonio requiere una fuente auténtica y autorización para publicarlo; una tabla de precios necesita importes vigentes; una galería necesita imágenes con derechos y textos alternativos adecuados. Cuando no existe ese material, es preferible omitir la sección a rellenarla con contenido ficticio. Esta regla mantiene la diferencia entre una demostración de diseño y una afirmación pública.</p>
+    <p>La combinación elegida se puede revisar con <code>design.py plan</code> antes de modificar las páginas. El comando produce una guía de estructura, no genera automáticamente datos verificados ni sustituye la revisión editorial. Consulta también <a href="/arquitectura/">cómo se organizan los recursos</a> y <a href="/alcance/">los límites funcionales del motor</a>.</p>
+  </section>
+</main>

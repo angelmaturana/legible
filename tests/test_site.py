@@ -163,7 +163,9 @@ class TestStarterLegalDrafts(TemplateCopy):
             source = re.sub(r'\[CONFIRM:.*?\]', 'Reviewed test content.', source, flags=re.S)
             path.write_text(source, encoding='utf-8')
             links.append({'label': label, 'url': f'/{slug}/'})
-        self.site(legal_nav=links)
+        self.site(legal_nav=links, contact_email='legal-contact@example.test',
+                  legal_name='Legible Test Project', legal_tax_id='TEST-000',
+                  legal_address='Test address, not a real location', legal_jurisdiction='Test jurisdiction')
         ok, stdout = self.build()
         self.assertTrue(ok, stdout)
         for slug in ('legal-notice', 'privacy-policy', 'cookie-policy'):
@@ -174,7 +176,14 @@ class TestStarterLegalDrafts(TemplateCopy):
         self.assertEqual(self.strict_checks(), [])
 
 class TestTemplateContactIsOptional(TemplateCopy):
-    """Phone, WhatsApp and email are optional; unpublished legal drafts do not force a contact channel."""
+    """Phone, WhatsApp and email are optional; this test opts into the reusable contact page."""
+
+    def setUp(self):
+        super().setUp()
+        contact = self.root / 'src' / 'pages' / 'contact' / 'index.html'
+        source = contact.read_text(encoding='utf-8').replace('publish: false', 'publish: true', 1)
+        contact.write_text(source, encoding='utf-8')
+        self.site(contact_email='project-contact@example.test', phone_e164='+34600111222')
 
     CASES = {
         'both': {},
@@ -353,9 +362,12 @@ class TestPrelaunchCommand(TemplateCopy):
         self.assertIn('CONDITIONAL — confirm applicability or conversion route (1)', result.stdout)
         self.assertIn('OPTIONAL — reusable source content excluded from publication (4)', result.stdout)
         self.assertIn('src/pages/example/index.html', result.stdout)
-        self.assertEqual(result.stdout.count('the output contains "YOUR-DOMAIN"'), 1)
-        self.assertEqual(result.stdout.count('the output contains "Your Business"'), 1)
-        self.assertIn('12 unique task(s)', result.stdout)
+        report_content = ' '.join(line.strip().strip('║').strip() for line in result.stdout.splitlines()
+                                  if line.startswith('║'))
+        normalized_output = ' '.join(report_content.split())
+        self.assertEqual(normalized_output.count('the output contains "YOUR-DOMAIN"'), 1)
+        self.assertEqual(normalized_output.count('the output contains "Your Business"'), 1)
+        self.assertIn('12 unique task(s)', normalized_output)
 
     def test_the_base_fails_and_names_its_keys_and_a_copy_with_real_data_passes(self):
         self.assertEqual(self.run_py('legible/build.py').returncode, 0)
@@ -631,15 +643,12 @@ class TestSmoke(TemplateCopy):
         errors, _ = check_site.run_checks(out, build.load_site(self.root).site_url)
         self.assertTrue(errors)
 
-    def test_whatsapp_links_well_formed(self):
-        """Regression: duplicated "?text=" and unencoded spaces in wa.me links."""
+    def test_default_project_does_not_invent_whatsapp_links(self):
+        """The Legible project website has no phone number, so it must not fabricate a WhatsApp route."""
         out = self.build_to(True)
-        links = [h for f in out.rglob('*.html')
-                 for h in re.findall(r'href="(https://wa\.me/[^"]*)"', f.read_text(encoding='utf-8'))]
-        self.assertTrue(links, 'the template should have WhatsApp links')
-        for h in links:
-            self.assertEqual(h.count('?'), 1, f'repeated "?" in {h}')
-            self.assertNotIn(' ', h, f'unencoded spaces in {h}')
+        pages = '\n'.join(path.read_text(encoding='utf-8') for path in out.rglob('*.html'))
+        self.assertNotIn('wa.me/', pages)
+        self.assertNotIn('whatsapp-float', pages)
 
     def test_no_validate_with_out_does_not_touch_the_projects_dist(self):
         self.build_to(True)
@@ -741,15 +750,17 @@ class TestCommandLine(unittest.TestCase):
         """The wrapper builds once, reports NOT READY and keeps the generated dist for inspection."""
         r = self._run_build_script()
         self.assertEqual(r.returncode, 1, f'{r.stdout}\n{r.stderr}')
-        self.assertIn('Overall status: NOT READY', r.stdout)
-        self.assertIn('Build: PASS', r.stdout)
+        self.assertIn('LEGIBLE STARTER PROJECT', r.stdout)
+        self.assertIn('LEGIBLE PREVIEW READY — PUBLICATION PENDING', r.stdout)
+        self.assertIn('Build                : PASS', r.stdout)
         self.assertIn('Exit code: 1', r.stdout)
 
     def test_build_script_honours_environment_and_explicit_legacy_minify_argument(self):
         r = self._run_build_script(env_overrides={'CSS_MINIFY': 'TRUE', 'CHECK_STRICT': 'FALSE'},
                                   extra_args=('--minify', 'false'))
         self.assertEqual(r.returncode, 1, f'{r.stdout}\n{r.stderr}')
-        self.assertIn('Overall status: NOT READY', r.stdout)
+        self.assertIn('LEGIBLE STARTER PROJECT', r.stdout)
+        self.assertIn('PUBLICATION PENDING', r.stdout)
 
     def test_build_script_maps_legacy_out_to_readiness_dir(self):
         with tempfile.TemporaryDirectory() as tmp:

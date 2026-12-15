@@ -46,6 +46,12 @@ class Designed(test_site.TemplateCopy):
 
     def setUp(self):
         super().setUp()
+        # The catalogue contains generic conversion compositions that link to /contact/.
+        # The real Legible project keeps that reusable page unpublished; enable it only in
+        # this isolated all-themes fixture so the examples have a valid destination.
+        contact = self.root / 'src' / 'pages' / 'contact' / 'index.html'
+        source = contact.read_text(encoding='utf-8').replace('publish: false', 'publish: true', 1)
+        contact.write_text(source, encoding='utf-8')
         design.apply_theme(self.root, self.THEME)
         for slug in COMPOSITIONS:
             design.add_composition(self.root, slug, HOME)
@@ -460,7 +466,7 @@ class TestCompositionTool(test_site.TemplateCopy):
         changed, html = design.add_composition(self.root, 'quote', HOME)
         self.assertEqual(len(changed), 2)
         page = (self.root / HOME).read_text(encoding='utf-8')
-        self.assertRegex(page, r'</section>\n    </main>')
+        self.assertRegex(page, r'</section>\s*</main>')
         self.assertLess(page.index('id="quote-title"'), page.index('</main>'))
 
     def test_the_same_composition_twice_on_one_page_is_refused(self):
@@ -481,12 +487,12 @@ class TestCompositionTool(test_site.TemplateCopy):
         design.add_composition(self.root, 'gallery', HOME, after='what-title')
         page = (self.root / HOME).read_text(encoding='utf-8')
         self.assertLess(page.index('aria-labelledby="what-title"'), page.index('id="gallery-title"'))
-        self.assertLess(page.index('id="gallery-title"'), page.index('aria-labelledby="who-title"'))
+        self.assertLess(page.index('id="gallery-title"'), page.index('aria-labelledby="pipeline-title"'))
 
     def test_composition_can_be_inserted_before_a_section_containing_a_heading_id(self):
-        design.add_composition(self.root, 'statement', HOME, before='who-title')
+        design.add_composition(self.root, 'statement', HOME, before='pipeline-title')
         page = (self.root / HOME).read_text(encoding='utf-8')
-        self.assertLess(page.index('id="statement-title"'), page.index('aria-labelledby="who-title"'))
+        self.assertLess(page.index('id="statement-title"'), page.index('aria-labelledby="pipeline-title"'))
 
     def test_duplicate_or_missing_position_anchor_is_refused_without_writing(self):
         before = snapshot(self.root)
@@ -494,11 +500,11 @@ class TestCompositionTool(test_site.TemplateCopy):
             design.add_composition(self.root, 'gallery', HOME, after='missing-anchor')
         self.assertEqual(snapshot(self.root), before)
         page = (self.root / HOME).read_text(encoding='utf-8')
-        page = page.replace('id="what-title"', 'id="who-title"', 1)
+        page = page.replace('</main>', '<section><h2 id="what-title">Duplicated anchor</h2></section>\n</main>', 1)
         (self.root / HOME).write_text(page, encoding='utf-8')
         after_edit = snapshot(self.root)
         with self.assertRaises(design.Problem):
-            design.add_composition(self.root, 'gallery', HOME, before='who-title')
+            design.add_composition(self.root, 'gallery', HOME, before='what-title')
         self.assertEqual(snapshot(self.root), after_edit)
 
     def test_composition_target_must_be_inside_src_pages(self):
@@ -514,7 +520,7 @@ class TestCompositionTool(test_site.TemplateCopy):
         with self.assertRaises(design.Problem):
             design.add_composition(self.root, 'gallery', after='what-title')
         with self.assertRaises(design.Problem):
-            design.add_composition(self.root, 'gallery', HOME, before='what-title', after='who-title')
+            design.add_composition(self.root, 'gallery', HOME, before='what-title', after='pipeline-title')
 
     def test_remove_names_the_pages_that_still_use_it(self):
         design.add_composition(self.root, 'letter', HOME)
@@ -527,6 +533,12 @@ class TestCompositionTool(test_site.TemplateCopy):
             with self.subTest(composition=slug):
                 shutil.rmtree(self.root / 'src')
                 shutil.copytree(REPO / 'src', self.root / 'src')
+                # CTA and link-list compositions use /contact/ as a generic conversion route.
+                # Opt into the reusable page in this isolated catalogue fixture; the actual Legible
+                # website keeps its contact draft unpublished and invents no contact details.
+                contact = self.root / 'src' / 'pages' / 'contact' / 'index.html'
+                contact_source = contact.read_text(encoding='utf-8').replace('publish: false', 'publish: true', 1)
+                contact.write_text(contact_source, encoding='utf-8')
                 design.add_composition(self.root, slug, HOME)
                 ok, out = self.build()
                 self.assertTrue(ok, out)
@@ -564,7 +576,7 @@ class TestCommandLine(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             html = page.read_text(encoding='utf-8')
             self.assertLess(html.index('id="what-title"'), html.index('id="gallery-title"'))
-            self.assertLess(html.index('id="gallery-title"'), html.index('id="who-title"'))
+            self.assertLess(html.index('id="gallery-title"'), html.index('aria-labelledby="pipeline-title"'))
 
     def test_an_unknown_name_fails_with_a_clear_message(self):
         with tempfile.TemporaryDirectory() as tmp:

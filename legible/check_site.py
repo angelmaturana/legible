@@ -27,7 +27,7 @@ from urllib.parse import urlsplit
 
 sys.dont_write_bytecode = True  # importing this module must not leave legible/__pycache__/
 from common import BuildError, fail, get_git_info, load_site_config, read_text, report_lines, resolve_site_url
-from reporting import Box as _Box
+from reporting import Box as _Box, REPORT_BANNER
 import accessibility
 import legal_review
 
@@ -1252,10 +1252,36 @@ _NOT_VISIBLE = re.compile(r'<!--.*?-->|<script\b.*?</script>|<style\b.*?</style>
 _PENDING_TEXT = re.compile(r'\bTODO\b|\[CONFIRM')
 
 
+def _main_entity_type(root):
+    """Return the Schema.org type of the project's main entity, if it can be read."""
+    try:
+        nodes = json.loads(read_text(Path(root) / 'src' / 'data' / 'entity.json'))
+    except (OSError, ValueError):
+        return ''
+    if not isinstance(nodes, list):
+        return ''
+    for node in nodes:
+        if isinstance(node, dict) and str(node.get('@id', '')).endswith('/#business'):
+            value = node.get('@type', '')
+            return value[0] if isinstance(value, list) and value else str(value)
+    return ''
+
+
 def _prelaunch_site_json(root, url_given):
     """Return source-level findings, grouping fields that belong to one business decision."""
     found = []
     config = load_site_config(root)
+    project_mode = config.get('project_mode', 'production')
+    configured_url = bool(config.get('site_url') or url_given)
+    if project_mode == 'starter':
+        if not configured_url:
+            found.append(('src/data/site.json',
+                          'the public domain is not configured; local preview uses the reserved .invalid origin',
+                          'set the real HTTPS site_url and switch project_mode to "production" before deployment'))
+        else:
+            found.append(('src/data/site.json',
+                          'project_mode is still "starter"; public pages remain noindex',
+                          'after confirming the domain and release content, switch project_mode to "production"'))
 
     # These define the public identity and cannot be published as starter values.
     for key in ('site_url', 'site_name', 'site_description'):
@@ -1278,7 +1304,7 @@ def _prelaunch_site_json(root, url_given):
         labels = ' and '.join(f'"{key}"' for key in contact_keys)
         found.append(('src/data/site.json', f'{labels} still contain example contact values',
                       'replace each published sample contact with a real value, or leave that channel empty'))
-    elif not has_contact:
+    elif not has_contact and _main_entity_type(root) not in ('SoftwareApplication', 'SoftwareSourceCode'):
         found.append(('src/data/site.json',
                       "no real email or phone is configured; confirm that the project's primary conversion route is real and available",
                       "confirm the applicable conversion route (for example an existing booking, demo, repository, registration or external order page); add a contact method only when it is part of the project's goal"))
@@ -1431,12 +1457,21 @@ def prelaunch_summary(findings):
 
 def print_prelaunch_report(findings):
     summary = prelaunch_summary(findings)
-    print(f'PREPUBLICATION AUDIT: {summary["status"]}')
+    box = _Box()
+    box.top()
+    box.empty()
+    box.centered(REPORT_BANNER)
+    box.empty()
+    box.hr()
+    box.centered(f'PREPUBLICATION AUDIT: {summary["status"]}')
+    box.hr()
     if not findings:
-        print('No blocking or conditional tasks remain; no optional source-only resources were found.')
+        box.paragraph('No blocking or conditional tasks remain; no optional source-only resources were found.')
+        box.empty()
+        box.bottom()
         return
 
-    print('One finding represents one source-level task; repeated generated occurrences are shown with that task.')
+    box.paragraph('One finding represents one source-level task; repeated generated occurrences are shown with that task.')
     labels = (('blocking', 'BLOCKING — must fix before publication'),
               ('conditional', 'CONDITIONAL — confirm applicability or conversion route'),
               ('optional', 'OPTIONAL — reusable source content excluded from publication'))
@@ -1444,22 +1479,26 @@ def print_prelaunch_report(findings):
         items = summary['groups'][severity]
         if not items:
             continue
-        print(f'\n{label} ({len(items)}):\n')
+        box.section(f'{label} ({len(items)})')
         for file, finding, action in items:
-            print(f'  • {file}: {finding}\n      → {action}')
+            box.lines([(file, finding)])
+            box.lines([('Action', action)])
 
     total = len(findings)
-    print(f'\nSummary: {summary["counts"]["blocking"]} blocking, '
-          f'{summary["counts"]["conditional"]} conditional, '
-          f'{summary["counts"]["optional"]} optional ({total} unique task(s)).')
+    box.hr()
+    box.row('Summary', f'{summary["counts"]["blocking"]} blocking, '
+                       f'{summary["counts"]["conditional"]} conditional, '
+                       f'{summary["counts"]["optional"]} optional ({total} unique task(s))')
     if summary['status'] == 'NOT READY':
-        print('Publication is not ready. Resolve blocking tasks, rebuild, and run the audit again.')
+        box.paragraph('Publication is not ready. Resolve blocking tasks, rebuild, and run the audit again.')
     elif summary['status'] == 'READY WITH REVIEW':
-        print('No publication blockers remain. Conditional items need an owner decision; they do not fail this audit.')
+        box.paragraph('No publication blockers remain. Conditional items need an owner decision; they do not fail this audit.')
     elif summary['counts']['optional']:
-        print('The site is ready. Optional source-only reference content remains outside the published output.')
+        box.paragraph('The site is ready. Optional source-only reference content remains outside the published output.')
     else:
-        print('The site is ready; the listed non-blocking tasks may be handled separately.')
+        box.paragraph('The site is ready; the listed non-blocking tasks may be handled separately.')
+    box.empty()
+    box.bottom()
 
 
 def _report_issues(box, success, errors, warnings, strict):
@@ -1479,7 +1518,7 @@ def print_check_report(success, errors, warnings, n_pages, check_time, git_branc
     box = _Box()
     box.top()
     box.empty()
-    box.centered('Legible • Site validator')
+    box.centered(REPORT_BANNER)
     box.empty()
     box.hr()
     box.centered('✓  CHECK PASSED' if success else '✗  CHECK FAILED')

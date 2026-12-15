@@ -1,0 +1,65 @@
+---
+title: Primeros pasos con Legible | Legible
+description: Instala los requisitos, ejecuta las pruebas y genera tu primera vista local del proyecto Legible.
+updated: 2026-12-15
+---
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [{
+    "@type": "WebPage",
+    "@id": "{{page_url}}#webpage",
+    "url": "{{page_url}}",
+    "name": "{{page_title}}",
+    "description": "{{page_description}}",
+    "inLanguage": "{{in_language}}",
+    "isPartOf": {"@id": "{{site_url}}/#website"},
+    "about": {"@id": "{{site_url}}/#business"},
+    "dateModified": "{{page_updated}}"
+  }]
+}
+</script>
+
+<main id="main">
+  <section class="inner-hero page-width">
+    <p class="eyebrow">Guía de inicio</p>
+    <h1>Primeros pasos</h1>
+    <p class="lead">Legible se ejecuta con Python y genera archivos estáticos. No necesitas instalar paquetes de terceros para compilar, validar o probar el motor.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="requirements-title">
+    <h2 id="requirements-title">1. Requisitos</h2>
+    <ul>
+      <li>Python 3.10 o superior.</li>
+      <li>El repositorio o el ZIP completo del proyecto.</li>
+      <li>Un terminal para ejecutar los comandos.</li>
+    </ul>
+    <p>No hay dependencias de ejecución de terceros. Bash solo es necesario para utilizar el wrapper <code>legible/build.sh</code>.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="tests-title">
+    <h2 id="tests-title">2. Ejecuta las pruebas y abre la vista local</h2>
+    <pre class="code-panel"><code>python3 --version
+python3 legible/run_all.py</code></pre>
+    <p>El comando ejecuta la batería de pruebas, genera el sitio y presenta el informe de readiness. Si las comprobaciones técnicas permiten continuar, inicia el servidor local en <code>http://localhost:3001/</code>. Detén el servidor con <code>Ctrl+C</code>.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="build-title">
+    <h2 id="build-title">3. Genera el sitio</h2>
+    <pre class="code-panel"><code>python3 legible/build.py --all</code></pre>
+    <p>El resultado se escribe en <code>dist/</code>. Es una carpeta de archivos estáticos que puedes desplegar en un alojamiento compatible con sitios estáticos. Legible no registra dominios ni publica el contenido por sí mismo.</p>
+  </section>
+  <section class="section page-width dark-band" aria-labelledby="starter-title">
+    <h2 id="starter-title">Esta copia es el proyecto Legible</h2>
+    <p>El sitio que ves es la web de documentación del propio generador. Está configurado en modo <code>starter</code> y utiliza una dirección reservada solo para construir la vista previa local. No tiene dominio público configurado y sus páginas se generan con <code>noindex</code>.</p>
+    <p>Cuando el responsable asigne un dominio HTTPS y revise el contenido y las obligaciones aplicables, deberá introducir la URL real en <code>src/data/site.json</code> y cambiar <code>project_mode</code> a <code>production</code>. La auditoría de publicación comprobará entonces los requisitos de producción.</p>
+  </section>
+
+  <section class="section page-width" aria-labelledby="project-config-title">
+    <h2 id="project-config-title">4. Entiende la configuración inicial</h2>
+    <p>El ZIP incluye el propio sitio de Legible como proyecto de referencia. No es una empresa ficticia ni necesita que introduzcas un teléfono, una dirección o un correo inventados. El archivo <code>src/data/site.json</code> identifica el proyecto, configura el idioma y define el modo de trabajo. En esta copia, <code>project_mode</code> vale <code>starter</code> y <code>site_url</code> permanece vacío porque el dominio todavía pertenece a quien mantiene el proyecto.</p>
+    <p>Para poder generar metadatos coherentes durante la vista previa local, Legible utiliza internamente el origen reservado <code>https://legible.invalid</code>. Ese nombre termina en el dominio especial <code>.invalid</code>: no es un dominio registrable, no se debe comprar, no representa una web pública y no se debe utilizar como dirección de despliegue. Todas las páginas del modo inicial llevan <code>noindex, follow</code>.</p>
+    <p>Cuando adaptes Legible a otro proyecto, cambia el nombre, la descripción, la entidad Schema.org, la navegación, las páginas y los estilos a partir de hechos confirmados. No basta con cambiar el título: revisa también los metadatos sociales, los enlaces, las imágenes y las rutas de conversión que hayas decidido incluir.</p>
+    <h2>5. Preparar una publicación real</h2>
+    <p>La publicación es una decisión explícita. Cuando tengas un dominio HTTPS bajo tu control, escribe su URL en <code>site_url</code> y cambia <code>project_mode</code> a <code>production</code>. Antes de desplegar, ejecuta la auditoría completa y resuelve las tareas aplicables. No elimines una advertencia legal solo para obtener un resultado verde: determina si la página o la información es necesaria según el sitio, su alojamiento y los servicios que utilice.</p>
+    <p>La carpeta <code>dist/</code> es el resultado de compilación. Puedes inspeccionarla localmente, pero no publiques la salida del modo inicial como si fuera el sitio definitivo. Para comprender cada control y sus límites, sigue la <a href="/documentacion/">documentación general</a> y consulta <a href="/alcance/">qué capacidades incluye Legible</a>.</p>
+  </section>
+</main>

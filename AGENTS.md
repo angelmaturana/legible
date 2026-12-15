@@ -46,7 +46,7 @@ The detailed guide defines all 23 types, sector examples, functional-support bou
 
 ## What you change
 
-- `src/data/site.json`: name, domain, language, description, contact, place, legal data, `nav` and `legal_nav`.
+- `src/data/site.json`: project lifecycle mode (`starter`/`production`), name, optional domain, language, description, applicable contact/place/legal facts, `nav` and `legal_nav`. The repository ships the real Legible project website in starter mode; never invent owner details.
 - `src/data/entity.json`: the real Schema.org `@type` of the main node (`#business`).
 - `src/pages/`: one folder per page. Copy `example/` for a new page; that reference has `publish: false`, so keep it excluded while drafting and change it to `publish: true` only when the content is ready. Remove its old menu/link references or update them before exclusion. Source-only drafts remain in `src/` and do not enter `dist/`.
 - `src/css/site.css`: the active project stylesheet; colour values belong in `:root` only. Never duplicate contrast math or policy: `legible/accessibility.py` is the single source of truth. Text roles must meet 4.5:1; functional graphics, icons and control boundaries must meet 3:1. Respect transparent overlays by composing them over their real opaque backdrop. Do not waive or weaken a failing rule to make a theme pass.
@@ -86,7 +86,7 @@ python3 legible/check_site.py --prelaunch                  # focused publication
 
 `bash legible/build.sh` is the deployment wrapper for the same readiness pipeline. `python3 legible/run_all.py` is the development orchestrator: tests, readiness, then local server; it tolerates publication blockers and non-strict `REVIEW` warnings, but preserves technical `FAIL` results and strict-mode failures. `python3 legible/build.py --all` remains available as a lower-level build-engine command, but do not run it before `--readiness`: that would build `dist/` twice.
 
-Do not set `SITE_URL` to a sample domain. Report each check as PASS, FAIL, NOT RUN or BLOCKED with its real output; "verified" without a command that ran does not exist. If you cannot run commands, mark them `NOT RUN` and list the exact commands for the user. To look at the site, run `python3 legible/dev.py` in the background and open `http://localhost:3001/` (never with `file://`); if you cannot open a browser, mark the visual check `NOT RUN`.
+Do not set `SITE_URL` to a sample domain. The reserved `https://legible.invalid` origin is used only by the built-in starter preview and is never a deployment URL. Report each check as PASS, FAIL, NOT RUN or BLOCKED with its real output; "verified" without a command that ran does not exist. If you cannot run commands, mark them `NOT RUN` and list the exact commands for the user. To look at the site, run `python3 legible/dev.py` in the background and open `http://localhost:3001/` (never with `file://`); if you cannot open a browser, mark the visual check `NOT RUN`.
 
 If a test fails on the adapted site, first check whether your change caused it. If the test itself seems wrong, do not touch it: report its name and the output and let the user decide.
 

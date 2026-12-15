@@ -22,7 +22,8 @@ The conversational actions `legible start`, `legible continue` and `legible help
 
 ```text
 legible/
-  common.py          MIN_PYTHON, BuildError, site.json loading, read/write (LF), report
+  common.py          MIN_PYTHON, BuildError, site.json loading, read/write (LF)
+  reporting.py       shared width-aware terminal reports and Unicode-safe box layout
   accessibility.py  WCAG colour math, semantic contrast policy and diagnostics
   build.py           src/ -> dist/ ; mandatory accessibility preflight, then build
   check_site.py      validates dist/ and runs publication, legal or unified readiness reports
@@ -58,6 +59,8 @@ Commands (run from the project root):
 
 Environment: `SITE_URL` overrides `site_url`. `build.sh` and `run_all.py` preserve the former `--all` defaults: minification and strict validation are on unless `CSS_MINIFY=FALSE` or `CHECK_STRICT=FALSE` say otherwise. They both call `check_site.py --readiness`; the readiness report performs the build and generated-output validator once. `run_all.py` keeps unittest's live progress dots and summary on the terminal, captures stdout from temporary fixture builds so it cannot interrupt the real build report, and saves that captured stdout to a temporary log only when tests fail. It then displays the report for the actual source build before the unified readiness summary; this orchestration does not add arguments to the public `check_site.py --readiness` command.
 
+Terminal build, validation, readiness, prepublication and legal-inventory reports share the width-aware frame in `legible/reporting.py`. Its normal frame is 79 columns wide including borders, with automatic wrapping and a narrower layout for smaller interactive terminals. See [`docs/REPORTING.md`](docs/REPORTING.md) for the output contract and tests.
+
 ## Structure
 
 ```text
@@ -81,6 +84,7 @@ docs/
   PRELAUNCH.md                 focused publication audit policy
   LEGAL_REVIEW.md              evidence-led legal information workflow
   READINESS.md                 unified Phase 5 project-readiness report
+  REPORTING.md                 shared terminal-report layout, width and compatibility rules
   design/
     README.md                  catalogue guide and authoring contract
     previews/                  manual static previews; not runtime resources or build inputs
@@ -146,7 +150,8 @@ The regular `python3 legible/build.py --all` invokes the same implementation aut
 
 | Key | Meaning |
 |---|---|
-| `site_url`, `site_name`, `site_description`, `language`, `theme_color` | Identity. `site_url` is `https://` with no trailing slash; `theme_color` equals `--bg` in `:root` |
+| `project_mode` | `starter` or `production`. The default project is Legible itself and starts in `starter`; production builds require the owner to switch explicitly to `production`. |
+| `site_url`, `site_name`, `site_description`, `language`, `theme_color` | Identity. `site_url` is `https://` with no trailing slash. In `starter` mode an empty URL uses the reserved `https://legible.invalid` origin only for local preview; `theme_color` equals `--bg` in `:root`. |
 | `contact_email`, `phone_e164`, `whatsapp_message` | Contact. All optional: an empty one removes everything that uses it |
 | `city`, `region`, `country_code` | Place. `country_code` is ISO 3166-1 alpha-2 (the base ships `XX` on purpose) |
 | `legal_name`, `legal_tax_id`, `legal_address`, `legal_jurisdiction` | Used by the legal pages |
@@ -501,3 +506,15 @@ This audit guarantees only the known colour relationships represented in the des
 | Prepublication audit | `check_site.py --prelaunch`: focused blocking/conditional/optional tasks; see `docs/PRELAUNCH.md` |
 | Unified readiness report | `check_site.py --readiness`: combines build, validator, SEO, accessibility, content, conversion and legal review; see `docs/READINESS.md` |
 | Engine mode | The session in which an AI may change `legible/` or `tests/`, only after the user confirms (`AGENTS.md`) |
+
+
+## Default website and project modes
+
+The repository's default site is the real Legible project website, with product information, user-facing documentation, first steps, design catalogue, architecture and scope pages. It is not a fictional local business. It deliberately contains no invented domain, postal address, email, telephone number or legal identity. The site can be built and previewed locally before its owner buys or assigns a domain.
+
+`project_mode` is a lifecycle setting:
+
+- `starter`: local preview mode. If `site_url` is empty, the build uses `https://legible.invalid`, a reserved non-public origin. Published pages receive `noindex, follow`; this keeps local metadata structurally testable without pretending a public domain exists.
+- `production`: deployment mode. A real HTTPS `site_url` is mandatory. Pages use the normal index/follow policy unless a page explicitly overrides it. The prepublication audit remains mandatory and legal applicability must be reviewed by the owner.
+
+An environment or CLI URL override does not silently change `project_mode`. A domain alone is not consent to publish: the project must be switched explicitly to production after content and legal review.

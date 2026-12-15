@@ -24,6 +24,8 @@ python3 legible/check_site.py --readiness --allow-not-ready
 
 The command writes generated files to `dist/` (or to the folder selected by `--dir`). It does not edit `src/`. `--site-url` and `SITE_URL` are passed through to the build and audit. `--no-minify` explicitly disables CSS minification; with neither flag, the readiness CLI leaves CSS unminified. The `build.sh` and `run_all.py` wrappers preserve the historical `build.py --all` defaults by enabling minification and strict validation unless `CSS_MINIFY=FALSE` or `CHECK_STRICT=FALSE`. The JSON report has `schema_version: 1` and separates `build`, `validation`, `seo`, `accessibility`, `publication`, `identity`, `commercial`, `content`, `legal` and `optional` sections.
 
+The text report uses the same framed, width-aware terminal layout as the build and validator reports. It includes the source project's output directory and wraps long findings within the shared frame. `--format json` remains plain machine-readable JSON without terminal borders; see [`REPORTING.md`](REPORTING.md).
+
 ## What the report combines
 
 | Section | Existing source of evidence | Meaning |
@@ -72,3 +74,10 @@ Detected source integrations are shown with their files and the disclosures they
 `--allow-not-ready` changes only the process exit code for a local-development workflow: it returns 0 when `NOT READY` is caused by publication blockers and no build, technical-validation, SEO, accessibility or legal-inventory section is `FAIL`. Non-strict validator/build warnings may remain at `REVIEW`; warnings promoted to failures by `--strict` still stop the workflow. It does not change the report status and must not be used by deployment. `run_all.py` uses it in normal development mode so a starter project can still launch the local server while it is being completed. With `run_all.py --no-dev`, it omits the flag and keeps the release gate strict. `build.sh` deliberately does not use it, so deployment remains blocked by `NOT READY`. The final `dev.py` step creates `.dev-dist/`, a separate live-reload tree, and does not rebuild `dist/`.
 
 The command does not deploy, configure DNS/hosting, submit a sitemap, verify search-engine indexing or test the live website. It does not edit source configuration or clear tasks by assumption.
+
+
+## Starter preview versus production
+
+The default Legible site is an actual product/documentation website. `project_mode: starter` lets it build without the owner's future domain; an empty URL uses the reserved `https://legible.invalid` origin and automatically applies `noindex, follow`. The human-readable readiness report labels this **PREVIEW READY — PUBLICATION PENDING**, rather than presenting the expected missing domain as an engine error. Legal pages remain unpublished drafts: they are explicitly shown as **no blocker for local preview**, with owner review required before deployment.
+
+`project_mode: production` requires a real HTTPS `site_url`. Switching modes is explicit; setting `SITE_URL` for a preview or CI build does not enable indexing or deployment. Publication still depends on the strict technical and owner/legal checks.

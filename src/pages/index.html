@@ -1,87 +1,113 @@
 ---
-title: {{site_name}} | Clear information for your visitors
-description: {{site_name}} presents what it does, how it works and how to get in touch, in plain language and with every fact written down.
-updated: 2026-11-02
+title: Legible | Generador de sitios estáticos con Python
+description: Legible crea sitios estáticos rápidos y accesibles con Python, sin dependencias de ejecución ni JavaScript en el navegador.
+updated: 2026-12-15
 ---
 
 <script type="application/ld+json">
 {
-    "@context": "https://schema.org",
-    "@graph": [
-        {
-            "@type": "WebPage",
-            "@id": "{{page_url}}#webpage",
-            "url": "{{page_url}}",
-            "name": "{{page_title}}",
-            "description": "{{page_description}}",
-            "inLanguage": "{{in_language}}",
-            "isPartOf": {
-                "@id": "{{site_url}}/#website"
-            },
-            "about": {
-                "@id": "{{site_url}}/#business"
-            },
-            "dateModified": "{{page_updated}}"
-        }
-    ]
+  "@context": "https://schema.org",
+  "@graph": [{
+    "@type": "WebPage",
+    "@id": "{{page_url}}#webpage",
+    "url": "{{page_url}}",
+    "name": "{{page_title}}",
+    "description": "{{page_description}}",
+    "inLanguage": "{{in_language}}",
+    "isPartOf": {"@id": "{{site_url}}/#website"},
+    "about": {"@id": "{{site_url}}/#business"},
+    "dateModified": "{{page_updated}}"
+  }]
 }
 </script>
 
 <main id="main">
-        <!-- SAMPLE COPY: replace every descriptive text on this page with the real one. -->
-        <section class="hero page-width">
-            <div class="hero-copy">
-                <p class="eyebrow">Welcome</p>
-                <h1>{{site_name}}</h1>
-                <p class="lead">This is the starting point of the site. Say in two sentences who you are, what you do and who it is for, so that a visitor understands the page in a few seconds.</p>
-                <div class="actions">
-                    <a class="button primary" href="/contact/">Get in touch</a>
-                </div>
-            </div>
-        </section>
+  <section class="hero page-width">
+    <div class="hero-copy">
+      <p class="eyebrow">Generador de sitios estáticos · Python 3.10+</p>
+      <h1>Sitios web claros. Sin dependencias innecesarias.</h1>
+      <p class="lead">Legible transforma archivos de proyecto en sitios estáticos rápidos, accesibles y fáciles de mantener. HTML, CSS y datos estructurados; sin JavaScript en el navegador.</p>
+      <div class="actions">
+        <a class="button primary" href="/primeros-pasos/">Empezar con Legible</a>
+        <a class="button secondary" href="/documentacion/">Consultar documentación</a>
+      </div>
+      <p class="page-note lead-follow">Esta web es el propio proyecto Legible. Se sirve como vista previa local hasta que su responsable configure un dominio público.</p>
+    </div>
+  </section>
 
-        <section class="section page-width" aria-labelledby="what-title">
-            <h2 id="what-title">What we do</h2>
-            <p class="lead">Describe your main activity in plain words. Write what a person receives, not how you feel about it, and give only facts you can stand behind.</p>
-            <p class="lead-follow">A good home page answers four questions: what is this, who is it for, why should I trust it and what do I do next. Each of the sections below answers one of them. Delete the ones you do not need and keep the rest short. For a reusable inner-page layout, copy the reference page from the project source and replace every sample detail before publishing.</p>
-        </section>
+  <section class="section page-width" aria-labelledby="what-title">
+    <h2 id="what-title">Qué es Legible</h2>
+    <p class="lead">Un generador estático para sitios centrados en una entidad principal: un proyecto, producto, profesional u organización.</p>
+    <p>El contenido vive en archivos HTML y JSON dentro de <code>src/</code>. El motor los compone, genera los metadatos y archivos auxiliares, valida el resultado y escribe un sitio listo para alojar como archivos estáticos.</p>
+    <div class="card-grid">
+      <article class="card">
+        <span class="card-number">01</span>
+        <h3>Salida estática</h3>
+        <p>HTML y CSS generados durante la compilación. El sitio publicado no necesita un servidor Python para atender visitas.</p>
+      </article>
+      <article class="card">
+        <span class="card-number">02</span>
+        <h3>Sin dependencias de ejecución</h3>
+        <p>El motor utiliza la biblioteca estándar de Python. No carga fuentes, scripts ni recursos externos en el navegador.</p>
+      </article>
+      <article class="card">
+        <span class="card-number">03</span>
+        <h3>Validación integrada</h3>
+        <p>Comprueba el HTML generado, los enlaces, los metadatos, los datos estructurados, SEO técnico y aspectos de accesibilidad.</p>
+      </article>
+    </div>
+  </section>
 
-        <section class="section page-width" aria-labelledby="who-title">
-            <h2 id="who-title">Who it is for</h2>
-            <p>Name the people you work with and the situations in which they come to you. A sentence such as "we help people who need X when Y happens" is clearer than a list of adjectives. If there are people you do not work with, say so: it saves time for everyone.</p>
-        </section>
+  <section class="section page-width" aria-labelledby="pipeline-title">
+    <h2 id="pipeline-title">De los archivos al sitio publicado</h2>
+    <p class="lead">Un flujo explícito y reproducible: editar, compilar, revisar y desplegar.</p>
+    <div class="card-grid">
+      <article class="card">
+        <h3>1. Define el contenido</h3>
+        <p>Configura la identidad y los menús en <code>src/data/</code>. Escribe las páginas en <code>src/pages/</code> y los estilos en <code>src/css/</code>.</p>
+      </article>
+      <article class="card">
+        <h3>2. Compila y valida</h3>
+        <p>Legible genera las páginas, optimiza recursos compatibles y ejecuta comprobaciones técnicas y de preparación para publicación.</p>
+      </article>
+      <article class="card">
+        <h3>3. Publica los archivos</h3>
+        <p>El directorio <code>dist/</code> contiene el sitio estático. El alojamiento y el dominio se configuran fuera del motor.</p>
+      </article>
+    </div>
+  </section>
 
-        <section class="section page-width" aria-labelledby="how-title">
-            <h2 id="how-title">How it works</h2>
-            <div class="card-grid">
-                <article class="card">
-                    <span class="card-number">01</span>
-                    <h3>You get in touch</h3>
-                    <p>Explain the first step in one or two sentences, for example how a visitor contacts you and what to include in the first message.</p>
-                </article>
-                <article class="card">
-                    <span class="card-number">02</span>
-                    <h3>We agree what to do</h3>
-                    <p>Explain what happens next: who replies, what is agreed and what is written down before any work starts.</p>
-                </article>
-                <article class="card">
-                    <span class="card-number">03</span>
-                    <h3>You receive the result</h3>
-                    <p>Explain what the visitor gets at the end and how they can ask questions afterwards.</p>
-                </article>
-            </div>
-        </section>
+  <section class="section page-width dark-band" aria-labelledby="design-title">
+    <h2 id="design-title">Diseño con estructura, no con plantillas rígidas</h2>
+    <p class="lead">El catálogo incluye 12 temas visuales, 10 blueprints de página y 20 composiciones reutilizables.</p>
+    <p>El tema define la identidad visual; el blueprint propone una estructura según el objetivo de la página; la composición resuelve secciones concretas. Se pueden combinar sin convertir el contenido en una plantilla cerrada.</p>
+    <div class="actions"><a class="button primary" href="/diseno/">Explorar el sistema de diseño</a></div>
+  </section>
 
-        <section class="section page-width dark-band" aria-labelledby="trust-title">
-            <h2 id="trust-title">Why trust us</h2>
-            <p class="lead">Use this space for facts that can be checked: who runs the business, how long it has existed, what is in writing and how a complaint is handled. Leave it out if you have none to give.</p>
-        </section>
-
-        <section class="section page-width" aria-labelledby="next-title">
-            <h2 id="next-title">Next step</h2>
-            <p>The best way to continue is to write to us. The <a href="/contact/">contact page</a> lists every way to reach {{site_name}} and what to say in the first message.</p>
-            <div class="actions">
-                <a class="button primary" href="/contact/">Contact {{site_name}}</a>
-            </div>
-        </section>
-    </main>
+  <section class="section page-width" aria-labelledby="docs-title">
+    <h2 id="docs-title">Documentación para empezar</h2>
+    <p class="lead">Conoce los requisitos, crea tu primer build y entiende qué hace —y qué no hace— el motor.</p>
+    <div class="card-grid">
+      <article class="card">
+        <h3>Primeros pasos</h3>
+        <p>Requisitos, comandos principales y comprobación del servidor local.</p>
+        <a href="/primeros-pasos/">Leer la guía →</a>
+      </article>
+      <article class="card">
+        <h3>Documentación</h3>
+        <p>Configuración, páginas, datos estructurados, menús y validación.</p>
+        <a href="/documentacion/">Consultar la documentación →</a>
+      </article>
+      <article class="card">
+        <h3>Arquitectura</h3>
+        <p>Responsabilidades de cada directorio y recorrido de compilación.</p>
+        <a href="/arquitectura/">Ver arquitectura →</a>
+      </article>
+      <article class="card">
+        <h3>Alcance y límites</h3>
+        <p>Qué tipos de proyecto encajan y cuándo conviene otra plataforma.</p>
+        <a href="/alcance/">Consultar el alcance →</a>
+      </article>
+    </div>
+  </section>
+</main>

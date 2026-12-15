@@ -1,28 +1,34 @@
 {
-  "site_url": "https://YOUR-DOMAIN.com",
-  "site_name": "Your Business",
-  "language": "en",
-  "site_description": "One sentence about what the site is and who it is for.",
+  "project_mode": "starter",
+  "site_url": "",
+  "site_name": "Legible",
+  "language": "es",
+  "site_description": "Generador de sitios estáticos con Python para proyectos, productos y negocios. HTML limpio, validación integrada y sin JavaScript en el navegador.",
   "theme_color": "#0E131A",
-  "contact_email": "hello@example.com",
-  "phone_e164": "+15550100",
-  "whatsapp_message": "Hello, I am interested in your services. My business is:",
-  "city": "Your City",
-  "region": "Your Region",
-  "country_code": "XX",
-  "legal_name": "Your legal name",
-  "legal_tax_id": "Your registration number",
-  "legal_address": "Your registered address",
-  "legal_jurisdiction": "Your jurisdiction",
   "nav": [
     {
-      "label": "Home",
+      "label": "Inicio",
       "url": "/"
     },
     {
-      "label": "Contact",
-      "url": "/contact/",
-      "action": true
+      "label": "Documentación",
+      "url": "/documentacion/"
+    },
+    {
+      "label": "Primeros pasos",
+      "url": "/primeros-pasos/"
+    },
+    {
+      "label": "Diseño",
+      "url": "/diseno/"
+    },
+    {
+      "label": "Arquitectura",
+      "url": "/arquitectura/"
+    },
+    {
+      "label": "Alcance",
+      "url": "/alcance/"
     }
   ],
   "legal_nav": []

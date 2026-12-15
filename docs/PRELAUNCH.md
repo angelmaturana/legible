@@ -20,6 +20,8 @@ python3 legible/check_site.py --prelaunch
 
 The audit is read-only. It never edits `src/`, guesses business facts, or silently replaces sample values. It reports unique source-level tasks and attaches repeated occurrences in `dist/` to their originating source finding, so one placeholder copied into multiple pages is one correction task.
 
+Its terminal output uses the shared Legible report frame, including automatic wrapping of long source paths and corrective actions. See [`REPORTING.md`](REPORTING.md) for the common layout contract.
+
 ## Readiness states
 
 | State | Meaning | Exit code |
@@ -100,3 +102,10 @@ It reports legal-page publication/review markers and detectable source indicator
 ## Scope and limitations
 
 This is a deterministic starter-content and publication-task audit. It is not a legal compliance opinion, a business onboarding interview, a conversion-quality review, a content-quality review, or a guarantee that every fact on the site is true. It cannot determine whether a business needs a public address, which legal disclosures apply, whether a booking/demo route is operational, or whether an optional page should remain. Those decisions must be confirmed by the site owner. The technical strict validator remains the separate automated technical quality gate.
+
+
+## Legible starter project
+
+The repository's default site is the real Legible project website and documentation, not a fictional business. Its `src/data/site.json` uses `project_mode: starter` and an empty `site_url`. In this mode only, the build uses the reserved `https://legible.invalid` origin for local metadata and marks pages `noindex, follow`. The `.invalid` origin is not a real domain and is never a production URL.
+
+The prepublication audit reports the missing public domain and starter mode as a release blocker, not as a build or validator error. This is expected for a local preview. To deploy, the owner must set a real HTTPS `site_url`, change `project_mode` to `production`, review applicable legal disclosures and run the full audit.

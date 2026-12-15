@@ -9,6 +9,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timezone
 import io
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -16,6 +17,7 @@ import build as build_engine
 import check_site
 import legal_review
 from common import BuildError, load_site_config, resolve_site_url
+from reporting import Box, REPORT_BANNER
 
 
 def _status(failed=False, needs_review=False):
@@ -117,7 +119,8 @@ def create_readiness_report(root, out_dir=None, site_url_override=None, strict=F
         'schema_version': 1,
         '_build_report_output': '',  # Internal text captured from this run's real source build.
         'generated_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
-        'project': {'name': 'Unknown project', 'site_url': None},
+        'project': {'name': 'Unknown project', 'site_url': None, 'mode': 'production',
+                    'domain_configured': False},
         'output_dir': str(out),
         'strict': bool(strict),
         'status': 'NOT READY',
@@ -145,6 +148,9 @@ def create_readiness_report(root, out_dir=None, site_url_override=None, strict=F
     try:
         config = load_site_config(root)
         report['project']['name'] = str(config.get('site_name') or 'Unnamed project')
+        report['project']['mode'] = config.get('project_mode', 'production')
+        report['project']['domain_configured'] = bool(
+            site_url_override or os.environ.get('SITE_URL') or config.get('site_url'))
         report['project']['site_url'] = resolve_site_url(config, site_url_override)
     except (BuildError, OSError, ValueError) as exc:
         report['build']['status'] = 'FAIL'
@@ -314,47 +320,124 @@ def readiness_exit_code(report, allow_not_ready=False):
     return 1 if hard_failure or strict_warning_failure else 0
 
 def format_readiness_report(report, exit_code=None, allow_not_ready=False):
-    """Render the unified report in a readable terminal format."""
-    lines = [
-        'LEGIBLE PROJECT READINESS',
-        f"Project: {report['project']['name']}",
-        f"Generated: {report['generated_at']}",
-        f"Overall status: {report['status']}",
-        '',
-        'BUILD & TECHNICAL',
-        f"  Build: {report['build']['status']} ({report['build']['pages_generated']} HTML pages)",
-        f"  Generated-output validation: {report['validation']['status']}",
-        f"  SEO and site integrity: {report['seo']['status']}",
-        f"  Accessibility: {report['accessibility']['status']}",
-        '',
-        'PUBLICATION & PROJECT CONTENT',
-        f"  Publication audit: {report['publication']['status']}",
-        f"  Identity/configuration: {report['identity']['status']}",
-        f"  Commercial conversion: {report['commercial']['status']}",
-        f"  Public content: {report['content']['status']}",
-        '',
-        'LEGAL REVIEW',
-        f"  Review status: {report['legal']['status']}",
-        f"  Legal information availability: {str(report['legal']['identity_availability']).upper()} "
-        '(availability only; not a legal requirement assessment)',
-    ]
-    for page in report['legal']['pages']:
-        publication = 'PUBLIC' if page['published'] else 'EXCLUDED' if page['exists'] else 'MISSING'
-        lines.append(f"  - {page['label']}: {publication}; review={page['review']}")
-    counts = report['publication']['counts']
-    lines.append(f"  Publication tasks: {counts['blocking']} blocking, {counts['conditional']} conditional, "
-                 f"{counts['optional']} optional")
+    """Render readiness through the same width-aware frame as build/check reports."""
+    output = io.StringIO()
+    box = Box(stream=output)
+
+    def section(title):
+        box.section(title)
 
     def append_items(title, items, include_action=False):
         if not items:
             return
-        lines.extend(['', title])
+        section(title)
         for item in items:
             file = item.get('file', 'project')
             message = item.get('message', '')
-            lines.append(f'  - {file}: {message}')
+            box.lines([(file, message)])
             if include_action and item.get('action'):
-                lines.append(f"      → {item['action']}")
+                box.lines([('Action', item['action'])])
+
+    if report.get('project', {}).get('mode') == 'starter':
+        box.top()
+        box.empty()
+        box.centered(REPORT_BANNER)
+        box.empty()
+        box.section('LEGIBLE STARTER PROJECT')
+        box.paragraph('This is the real Legible project website and documentation, not a fictional business template.')
+        box.paragraph('It is configured for local preview. No public domain has been assigned.')
+        box.row('Project', report['project']['name'])
+        box.row('Mode', 'STARTER / LOCAL PREVIEW')
+        domain_configured = report.get('project', {}).get('domain_configured', False)
+        public_domain_status = ('CONFIGURED — pages remain noindex in starter mode' if domain_configured
+                                else 'PENDING — owner configuration')
+        box.row('Public domain', public_domain_status)
+        preview_origin = report.get('project', {}).get('site_url') or 'https://legible.invalid'
+        origin_note = ('configured URL; starter mode remains noindex' if domain_configured
+                       else 'reserved .invalid origin; not a publishable domain')
+        box.row('Build origin', f'{preview_origin} ({origin_note})')
+        box.row('Output Dir', report.get('output_dir', ''))
+
+        section('BUILD & TECHNICAL')
+        box.row('Build', f"{report['build']['status']} ({report['build']['pages_generated']} HTML pages)")
+        box.row('Validation', report['validation']['status'])
+        box.row('SEO / integrity', report['seo']['status'])
+        box.row('Accessibility', report['accessibility']['status'])
+        technical_ok = all(report.get(key, {}).get('status') == 'PASS'
+                           for key in ('build', 'validation', 'seo', 'accessibility'))
+        box.row('Technical result', 'PREVIEW READY' if technical_ok else 'ATTENTION REQUIRED')
+
+        section('PUBLICATION')
+        box.row('Release gate', 'LOCKED — domain and production mode required')
+        box.paragraph('Before deployment: configure the real HTTPS site_url, change project_mode to "production", '
+                      'review legal applicability and run the full prepublication audit.')
+
+        section('LEGAL REVIEW')
+        box.row('Local preview', 'NO BLOCKER — legal pages remain unpublished drafts')
+        box.row('Before deployment', 'OWNER REVIEW REQUIRED')
+        box.paragraph('These draft pages are intentionally excluded from the local preview. Before public deployment, '
+                      'decide which notices apply to the real domain, hosting, forms, analytics and deployed services. '
+                      'No legal identity or policy is invented.')
+
+        optional_count = len(report.get('optional', []))
+        if optional_count:
+            box.row('Reusable references', f'{optional_count} unpublished source-only page(s); not build errors')
+
+        append_items('BUILD ERRORS', report['build']['errors'])
+        append_items('BUILD WARNINGS', [{'file': 'build', 'message': item} for item in report['build']['warnings']])
+        append_items('TECHNICAL VALIDATION ERRORS', report['validation']['errors'])
+        append_items('TECHNICAL VALIDATION WARNINGS', report['validation']['warnings'])
+        append_items('SEO / SITE INTEGRITY ERRORS', report['seo']['errors'])
+        append_items('ACCESSIBILITY ERRORS', report['accessibility']['errors'])
+        append_items('ACCESSIBILITY VISUAL REVIEW NOTES', [{'file': 'css/site.css', 'message': item}
+                                                            for item in report['accessibility']['review_notes']])
+        if exit_code is None:
+            exit_code = readiness_exit_code(report)
+        box.hr()
+        box.paragraph(f'Exit code: {exit_code}')
+        box.empty()
+        box.centered('LEGIBLE PREVIEW READY — PUBLICATION PENDING' if technical_ok
+                     else 'LEGIBLE PREVIEW NEEDS ATTENTION')
+        box.empty()
+        box.bottom()
+        return output.getvalue()
+
+    box.top()
+    box.empty()
+    box.centered(REPORT_BANNER)
+    box.empty()
+    box.section('LEGIBLE PROJECT READINESS')
+    box.paragraph(f"Project: {report['project']['name']}")
+    box.paragraph(f"Generated: {report['generated_at']}")
+    box.paragraph(f"Overall status: {report['status']}")
+    if report.get('output_dir'):
+        box.row('Output Dir', report['output_dir'])
+
+    section('BUILD & TECHNICAL')
+    box.row('Build', f"{report['build']['status']} ({report['build']['pages_generated']} HTML pages)")
+    box.row('Validation', report['validation']['status'])
+    box.row('SEO / integrity', report['seo']['status'])
+    box.row('Accessibility', report['accessibility']['status'])
+
+    section('PUBLICATION & PROJECT CONTENT')
+    box.row('Publication audit', report['publication']['status'])
+    box.row('Identity', report['identity']['status'])
+    box.row('Commercial', report['commercial']['status'])
+    box.row('Public content', report['content']['status'])
+
+    section('LEGAL REVIEW')
+    box.row('Review status', report['legal']['status'])
+    availability = str(report['legal']['identity_availability']).upper()
+    box.row('Legal data', availability)
+    box.paragraph('(Availability only; not a legal requirement assessment.)', indent=4)
+    if report['legal']['pages']:
+        box.centered('LEGAL PAGES')
+        for page in report['legal']['pages']:
+            publication = 'PUBLIC' if page['published'] else 'EXCLUDED' if page['exists'] else 'MISSING'
+            box.lines([(page['label'], f'{publication}; review={page["review"]}')])
+    counts = report['publication']['counts']
+    box.row('Publication tasks', f"{counts['blocking']} blocking, {counts['conditional']} conditional, "
+                                  f"{counts['optional']} optional")
 
     append_items('BUILD ERRORS', report['build']['errors'])
     append_items('BUILD WARNINGS', [{'file': 'build', 'message': item} for item in report['build']['warnings']])
@@ -376,17 +459,27 @@ def format_readiness_report(report, exit_code=None, allow_not_ready=False):
             for item in report['legal']['integrations']
         ])
     elif report['legal']['status'] != 'FAIL':
-        lines.extend(['', 'SOURCE INTEGRATIONS',
-                      '  No tracked source indicators detected. This does not prove that no server-side or runtime services exist.'])
+        section('SOURCE INTEGRATIONS')
+        box.paragraph('No tracked source indicators detected. This does not prove that no server-side or runtime services exist.')
     if report['limitations']:
-        lines.extend(['', 'LIMITATIONS'] + [f'  - {item}' for item in report['limitations']])
+        section('LIMITATIONS')
+        for item in report['limitations']:
+            box.lines([('Scope', item)])
     if exit_code is None:
         exit_code = readiness_exit_code(report)
     if allow_not_ready and report['status'] == 'NOT READY' and exit_code == 0:
-        lines.extend(['', 'LOCAL DEVELOPMENT NOTE',
-                      '  Continuing because build and technical checks passed. Publication blockers remain; this is not approval to publish.'])
-    lines.extend(['', f'Exit code: {exit_code}'])
-    return '\n'.join(lines) + '\n'
+        section('LOCAL DEVELOPMENT NOTE')
+        box.paragraph('Continuing because build and technical checks passed. Publication blockers remain; this is not approval to publish.')
+
+    box.hr()
+    box.paragraph(f'Exit code: {exit_code}')
+    box.empty()
+    box.centered('PUBLICATION NOT READY' if report['status'] == 'NOT READY'
+                 else 'READY WITH REVIEW' if report['status'] == 'READY WITH REVIEW'
+                 else 'PROJECT READY')
+    box.empty()
+    box.bottom()
+    return output.getvalue()
 
 
 def print_readiness_report(report, output_format='text', exit_code=None, allow_not_ready=False,

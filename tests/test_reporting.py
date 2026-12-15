@@ -72,17 +72,17 @@ class TestWrapping(unittest.TestCase):
 
 
 class TestBox(unittest.TestCase):
-    def test_default_ascii_report_keeps_legacy_width(self):
+    def test_default_report_uses_shared_wider_width(self):
         output = io.StringIO()
         box = Box(stream=output)
         box.top()
         box.row('Status', '✓  SUCCESS')
         box.bottom()
         lines = output.getvalue().splitlines()
-        self.assertEqual(box.W, 69)
-        self.assertEqual(display_width(lines[0]), 71)
-        self.assertEqual(display_width(lines[1]), 71)
-        self.assertEqual(display_width(lines[2]), 71)
+        self.assertEqual(box.W, 77)
+        self.assertEqual(display_width(lines[0]), 79)
+        self.assertEqual(display_width(lines[1]), 79)
+        self.assertEqual(display_width(lines[2]), 79)
 
     def test_unicode_content_is_padded_by_display_width(self):
         output = io.StringIO()
@@ -112,6 +112,17 @@ class TestBox(unittest.TestCase):
         box.bottom()
         lines = output.getvalue().splitlines()
         self.assertGreater(len(lines), 3)
+        self.assertTrue(all(display_width(line) == box.W + 2 for line in lines))
+
+    def test_sections_and_paragraphs_share_the_box_width(self):
+        output = io.StringIO()
+        box = Box(stream=output)
+        box.top()
+        box.section('A long section title that should remain centered')
+        box.paragraph('A long paragraph with enough text to wrap across the report frame safely.')
+        box.bottom()
+        lines = output.getvalue().splitlines()
+        self.assertGreaterEqual(len(lines), 6)
         self.assertTrue(all(display_width(line) == box.W + 2 for line in lines))
 
     def test_centered_long_text_wraps_without_breaking_the_frame(self):

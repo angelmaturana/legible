@@ -438,6 +438,21 @@ p { margin: 0; }
 .card > :last-child { margin-bottom: 0; }
 .card-number { display: block; margin-bottom: 16px; color: var(--accent); font: 700 2.25rem/1 var(--font-label); letter-spacing: -.06em; }
 
+.code-panel {
+  max-width: 100%;
+  margin: 24px 0;
+  padding: 20px 22px;
+  overflow-x: auto;
+  color: var(--text-soft);
+  background: var(--bg-header);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-md);
+  font: .9rem/1.7 var(--font-label);
+  tab-size: 4;
+}
+.code-panel code { color: inherit; font: inherit; white-space: pre; }
+
 /* ---- 9. Footer ----------------------------------------------------------- */
 .site-footer { margin-top: 50px; padding-block: 40px 20px; color: var(--text-muted); border-top: 1px solid var(--line); font-size: .9375rem; }
 .footer-grid { display: grid; grid-template-columns: 1fr; gap: 28px; align-items: start; }

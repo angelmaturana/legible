@@ -1,0 +1,66 @@
+---
+title: Alcance y límites | Legible
+description: Qué resuelve Legible y qué funcionalidades requieren un CMS, un servicio externo o una plataforma especializada.
+updated: 2026-12-15
+---
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [{
+    "@type": "WebPage",
+    "@id": "{{page_url}}#webpage",
+    "url": "{{page_url}}",
+    "name": "{{page_title}}",
+    "description": "{{page_description}}",
+    "inLanguage": "{{in_language}}",
+    "isPartOf": {"@id": "{{site_url}}/#website"},
+    "about": {"@id": "{{site_url}}/#business"},
+    "dateModified": "{{page_updated}}"
+  }]
+}
+</script>
+
+<main id="main">
+  <section class="inner-hero page-width">
+    <p class="eyebrow">Alcance</p>
+    <h1>Qué hace Legible y qué no pretende hacer</h1>
+    <p class="lead">Legible se centra en generar y validar sitios estáticos. Sus límites son deliberados y deben conocerse antes de elegirlo para un proyecto.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="native-title">
+    <h2 id="native-title">Funciones nativas</h2>
+    <ul>
+      <li>Generación de páginas HTML estáticas a partir de archivos y marcadores.</li>
+      <li>Menús, layout compartido, metadatos y Schema.org JSON-LD.</li>
+      <li>Sitemap, robots.txt y llms.txt.</li>
+      <li>Validación de estructura, enlaces, recursos, SEO técnico y comprobaciones de accesibilidad.</li>
+      <li>Catálogo de temas, blueprints y composiciones.</li>
+      <li>Auditoría técnica de publicación e inventario de señales de integraciones.</li>
+    </ul>
+  </section>
+  <section class="section page-width" aria-labelledby="external-title">
+    <h2 id="external-title">Funciones que no incorpora</h2>
+    <ul>
+      <li>No es un CMS ni incluye panel de administración o edición en tiempo real.</li>
+      <li>No incluye cuentas de usuario, bases de datos, buscador dinámico ni contenido personalizado.</li>
+      <li>No procesa formularios, reservas, pagos, pedidos ni carritos de compra.</li>
+      <li>No gestiona dominios, DNS, certificados, alojamiento ni despliegues.</li>
+      <li>No garantiza posiciones SEO, indexación, tráfico, resultados enriquecidos ni citas de sistemas de IA.</li>
+    </ul>
+    <p>Cuando un proyecto necesita esas capacidades, deben integrarse mediante un servicio externo adecuado o utilizar una plataforma diseñada para ellas. Un enlace a un servicio no equivale a una integración funcional.</p>
+  </section>
+  <section class="section page-width dark-band" aria-labelledby="quality-title">
+    <h2 id="quality-title">Los controles no se rebajan</h2>
+    <p>El modo inicial evita exigir datos que aún no existen, como un dominio propio, pero no desactiva las comprobaciones del motor. El modo de producción exige una URL HTTPS real y una revisión completa antes de publicar.</p>
+    <p>La auditoría legal es un inventario técnico y no un certificado de cumplimiento ni asesoramiento jurídico.</p>
+  </section>
+
+  <section class="section page-width" aria-labelledby="suitable-title">
+    <h2 id="suitable-title">Cuándo encaja Legible</h2>
+    <p>Legible es apropiado cuando el contenido puede prepararse antes de publicarse y el resultado puede servirse como archivos estáticos. Encaja en sitios de producto, documentación, portfolios, páginas profesionales, proyectos editoriales pequeños y webs informativas que no necesitan actualizar cada visita contra una base de datos. El propietario conserva los archivos fuente, puede revisarlos con herramientas habituales y puede alojar el resultado en distintos proveedores estáticos.</p>
+    <p>También resulta útil cuando importan la trazabilidad y la validación del contenido: el proyecto puede someterse a pruebas, compilarse de forma reproducible y revisar después los HTML generados. Los metadatos, los enlaces, los recursos, el sitemap y determinadas comprobaciones de accesibilidad se inspeccionan antes del despliegue. Las advertencias deben interpretarse dentro de su alcance; una validación automática no reemplaza una revisión humana.</p>
+    <h2>Cuándo conviene otra solución</h2>
+    <p>Si el sitio necesita que usuarios inicien sesión, publiquen contenido desde un panel, realicen pagos, gestionen pedidos, consulten datos privados o actualicen información en tiempo real, hará falta un servicio de aplicación, un CMS u otra plataforma. Legible puede enlazar a servicios externos o presentar información estática sobre ellos, pero un enlace no crea por sí mismo una integración, un formulario funcional ni un proceso transaccional.</p>
+    <p>La elección debe hacerse antes de adaptar el diseño. Describe qué información cambia, quién la mantiene, qué datos se procesan y qué acciones debe completar una visita. Después contrasta esos requisitos con <a href="/documentacion/">la configuración y el flujo de trabajo</a> y con <a href="/arquitectura/">las responsabilidades del motor</a>. Así podrás decidir con claridad si un generador estático es suficiente o si necesitas una arquitectura distinta.</p>
+  </section>
+</main>
