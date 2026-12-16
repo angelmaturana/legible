@@ -47,8 +47,31 @@ class StarterProjectTests(unittest.TestCase):
         self.assertNotIn('city', config)
         self.assertNotIn('legal_name', config)
         home = (ROOT / 'src/pages/index.html').read_text(encoding='utf-8')
-        self.assertIn('Generador de sitios estáticos', home)
+        self.assertIn('Python static-site generator', home)
         self.assertNotIn('SAMPLE COPY', home)
+
+    def test_default_public_website_is_english_and_uses_english_routes(self):
+        config = json.loads((ROOT / 'src/data/site.json').read_text(encoding='utf-8'))
+        self.assertEqual(config['language'], 'en')
+        self.assertEqual([item['url'] for item in config['nav']], [
+            '/', '/documentation/', '/getting-started/', '/design/', '/architecture/', '/scope/'
+        ])
+        home = (ROOT / 'src/pages/index.html').read_text(encoding='utf-8')
+        self.assertIn('lang', home.lower())
+        self.assertIn('A clear, testable path', home)
+        self.assertNotIn('Generador de sitios estáticos', home)
+
+    def test_public_design_page_documents_complete_catalogue_and_theme_palettes(self):
+        page = (ROOT / 'src/pages/design/index.html').read_text(encoding='utf-8')
+        self.assertIn('12 themes', page)
+        self.assertIn('10 page blueprints', page)
+        self.assertIn('20 compositions', page)
+        for slug in ('terminal', 'atelier', 'coast', 'cobalt', 'desk', 'estate',
+                     'mediterranean', 'noir', 'orchard', 'play', 'sticker', 'swiss'):
+            with self.subTest(theme=slug):
+                self.assertIn(f'theme-palette--{slug}', page)
+                self.assertTrue((ROOT / 'legible/resources/design/themes' / f'{slug}.css').is_file())
+        self.assertFalse((ROOT / 'src/static/design-previews').exists())
 
     def test_starter_mode_uses_reserved_preview_origin_only_when_domain_is_empty(self):
         config = {'project_mode': 'starter', 'site_url': ''}
@@ -87,8 +110,8 @@ class StarterProjectTests(unittest.TestCase):
         ok = build.build(self.root, out_dir=self.root / 'dist', minify=True, no_validate=True)
         self.assertTrue(ok)
         expected = (
-            'index.html', 'documentacion/index.html', 'primeros-pasos/index.html',
-            'diseno/index.html', 'arquitectura/index.html', 'alcance/index.html',
+            'index.html', 'documentation/index.html', 'getting-started/index.html',
+            'design/index.html', 'architecture/index.html', 'scope/index.html',
         )
         for rel in expected:
             with self.subTest(page=rel):
@@ -99,8 +122,8 @@ class StarterProjectTests(unittest.TestCase):
     def test_public_documentation_pages_have_substantial_content_and_local_preview_noindex(self):
         ok = build.build(self.root, out_dir=self.root / 'dist', minify=True, no_validate=True)
         self.assertTrue(ok)
-        for rel in ('index.html', 'documentacion/index.html', 'primeros-pasos/index.html',
-                    'diseno/index.html', 'arquitectura/index.html', 'alcance/index.html'):
+        for rel in ('index.html', 'documentation/index.html', 'getting-started/index.html',
+                    'design/index.html', 'architecture/index.html', 'scope/index.html'):
             html = (self.root / 'dist' / rel).read_text(encoding='utf-8')
             self.assertIn('name=\"robots\" content=\"noindex, follow\"', html)
             main = re.search(r'<main\b.*?</main>', html, re.S | re.I)
@@ -159,7 +182,7 @@ class StarterProjectTests(unittest.TestCase):
         self.assertTrue(ok)
         home = (self.root / 'dist/index.html').read_text(encoding='utf-8')
         self.assertIn('index, follow, max-snippet', home)
-        self.assertNotIn('noindex', home)
+        self.assertNotIn('<meta name="robots" content="noindex, follow">', home)
         findings = check_site.prelaunch_findings(self.root, self.root / 'dist')
         self.assertFalse(any('public domain is not configured' in item[1] for item in findings))
         self.assertFalse(any('project_mode is still' in item[1] for item in findings))

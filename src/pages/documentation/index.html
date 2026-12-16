@@ -1,0 +1,73 @@
+---
+title: Legible Documentation
+description: Technical guides for project configuration, page authoring, design selection, builds, validation, optimisation and deployment.
+updated: 2026-12-15
+---
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [{
+    "@type": "WebPage",
+    "@id": "{{page_url}}#webpage",
+    "url": "{{page_url}}",
+    "name": "{{page_title}}",
+    "description": "{{page_description}}",
+    "inLanguage": "{{in_language}}",
+    "isPartOf": {"@id": "{{site_url}}/#website"},
+    "about": {"@id": "{{site_url}}/#business"},
+    "dateModified": "{{page_updated}}"
+  }]
+}
+</script>
+
+<main id="main">
+  <section class="inner-hero page-width">
+    <p class="eyebrow">Technical documentation</p>
+    <h1>Understand the project. Build with confidence.</h1>
+    <p class="lead">The documentation explains how to configure a site, author static pages, select a design strategy and verify the generated output. It also makes clear which responsibilities stay with the site owner.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="guide-title">
+    <h2 id="guide-title">Documentation map</h2>
+    <div class="card-grid">
+      <article class="card"><span class="card-number">01</span><h3>Getting started</h3><p>Requirements, local development, build commands, design catalogue and the starter-to-production lifecycle.</p><a href="/getting-started/">Open the quick start →</a></article>
+      <article class="card"><span class="card-number">02</span><h3>Architecture</h3><p>Source layout, configuration loading, page composition, metadata generation, optimisation and validation boundaries.</p><a href="/architecture/">Read the architecture →</a></article>
+      <article class="card"><span class="card-number">03</span><h3>Design system</h3><p>12 themes, 10 page blueprints, 20 compositions, accessibility constraints and real token-based palette samples.</p><a href="/design/">Explore the design system →</a></article>
+    </div>
+  </section>
+  <section class="section page-width" id="configuration" aria-labelledby="configuration-title">
+    <h2 id="configuration-title">Project configuration and entity data</h2>
+    <p><code>src/data/site.json</code> is the site-level configuration. It defines the project mode, public URL, display name, description, language, theme colour, primary navigation and optional contact or legal data. Empty or unknown facts should remain empty; do not insert invented telephone numbers, email addresses, physical addresses or legal identities to make a report look complete.</p>
+    <p><code>src/data/entity.json</code> describes the main entity with Schema.org JSON-LD. For the included product website, the entity is a <code>SoftwareApplication</code>. For an adapted project, choose the most specific type that accurately describes the real entity, not merely the kind of website being built. The engine resolves project markers, prunes empty values and emits the structured data as part of each page.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="pages-title">
+    <h2 id="pages-title">Page authoring and front matter</h2>
+    <p>Each public page lives in <code>src/pages/&lt;slug&gt;/index.html</code>; the home page is <code>src/pages/index.html</code> and the not-found page is <code>src/pages/404.html</code>. A page starts with a small YAML-like front-matter block that supports fields such as <code>title</code>, <code>description</code>, <code>updated</code>, <code>publish</code>, <code>robots</code> and canonical behaviour. The folder name becomes the public URL, so changing a slug also requires updating navigation and internal links.</p>
+    <p>Set <code>publish: false</code> for a draft or reusable source reference that must not be copied to <code>dist/</code>. This differs from <code>robots: noindex</code>: a noindex page is still publicly reachable, while an unpublished page is absent from the generated website. The build checks that published navigation, links and structured-data references do not point to excluded routes.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="commands-title">
+    <h2 id="commands-title">Core commands</h2>
+    <pre class="code-panel"><code># Full local workflow: tests, readiness and development server
+python3 legible/run_all.py
+
+# Build and validate the static output
+python3 legible/build.py --all
+
+# Unified readiness report (also builds dist/)
+python3 legible/check_site.py --readiness --minify
+
+# Strict release-oriented check
+python3 legible/check_site.py --readiness --minify --strict
+
+# Create a page from a JSON specification
+python3 -B -I legible/new_page.py --template</code></pre>
+    <p>The full command reference, options and environment variables are in <code>DOCUMENTATION.md</code>. The local workflow tolerates publication-only blockers so that an unfinished starter can still be previewed; technical build or validation failures still stop it. A release-oriented readiness command does not allow publication blockers to pass.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="quality-title">
+    <h2 id="quality-title">What the quality checks cover</h2>
+    <p>The generated-output validator inspects HTML structure, page metadata, canonical and social URLs, internal and external links, resources, image alternatives, headings, ARIA use, JSON-LD relationships, sitemap coverage and other site-integrity rules. The automated accessibility checks include a semantic colour-contrast audit of the actual project stylesheet and theme overlays. These checks are deliberately separate from a legal review or a guarantee of search ranking.</p>
+    <p>The lossless image optimiser scans supported PNG, JPEG, WebP and SVG files. It does not resize images, flatten transparency, reduce JPEG quality or re-encode WebP pixels. A candidate is retained only when it validates and is smaller; unsupported or malformed resources are copied unchanged and reported. The source assets are never rewritten.</p>
+    <p>The unified readiness report separates technical validation from publication readiness. It reports identity and configuration, contact/conversion routes, public content, legal page state and integration indicators. It does not infer a business location, manufacture legal content or certify legal compliance. See the <a href="/scope/">capabilities and limitations</a> before relying on a feature that needs a runtime service.</p>
+  </section>
+
+</main>

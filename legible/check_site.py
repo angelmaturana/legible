@@ -1233,7 +1233,7 @@ def run_checks(out_dir, site_url=None):
 # --------------------------------------------------------------------------- --prelaunch
 
 # `site.json` key -> the canonical example value shipped by the starter project. Tests keep this table aligned
-# with the template; classification and release effects are defined by `_prelaunch_severity()`.
+# with the template; classification and release effects are defined by `prelaunch_severity()`.
 SAMPLE_VALUES = {
     'site_url': 'https://YOUR-DOMAIN.com',
     'site_name': 'Your Business',
@@ -1380,7 +1380,7 @@ def _prelaunch_output(out):
     return found
 
 
-def _prelaunch_severity(finding):
+def prelaunch_severity(finding):
     """Classify a finding without changing the stable public (file, message, action) tuple shape."""
     file, message, _action = finding
     if 'excluded from the built output' in message:
@@ -1392,6 +1392,10 @@ def _prelaunch_severity(finding):
         # question of applicability. It must be removed before publication.
         return 'blocking' if 'generated occurrences:' in message else 'conditional'
     return 'blocking'
+
+
+# Backwards-compatible alias; new orchestrators should use the public name.
+_prelaunch_severity = prelaunch_severity
 
 
 def prelaunch_findings(root, out, site_url_override=None):
@@ -1444,7 +1448,7 @@ def prelaunch_summary(findings):
     """Summarise publication readiness; conditional review never behaves as a blocking exit gate."""
     groups = {'blocking': [], 'conditional': [], 'optional': []}
     for finding in findings:
-        groups[_prelaunch_severity(finding)].append(finding)
+        groups[prelaunch_severity(finding)].append(finding)
     if groups['blocking']:
         status = 'NOT READY'
     elif groups['conditional']:

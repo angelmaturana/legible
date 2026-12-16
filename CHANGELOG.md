@@ -4,7 +4,16 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Fixed
+
+- Display non-zero optimisation savings below the one-decimal reporting threshold as `<0.1%` (and tiny size increases as `>-0.1%`) instead of rounding a real change to `0.0%`.
+
 ### Changed
+
+- Added a structured `BuildDiagnostics` result collector for pipeline callers while preserving `build()`'s boolean API and terminal report. Unified readiness now consumes build errors and warnings from structured data rather than parsing human-readable report text. Exposed `check_site.prelaunch_severity()` as the public classification contract while retaining the previous private alias for compatibility. Documented module ownership, stage sequencing, single-pass validation and the distinction between source accessibility preflight and generated-output auditing.
+- Rewrote the public Legible product website in English and moved its public routes to English slugs (`/documentation/`, `/getting-started/`, `/design/`, `/architecture/` and `/scope/`). Expanded the architecture page into a technical walkthrough of source ownership, configuration loading, page composition, metadata generation, static output, image optimisation and layered validation.
+
+- Expanded the design-system page with the full 12-theme, 10-blueprint and 20-composition catalogue, practical selection guidance, design benefits, theme palette samples derived from the real theme tokens and the shared accessibility contract. The source-level theme demonstrations remain available under `docs/design/previews/` for inspection and are not copied into the generated public site.
 
 - Replaced the fictional business starter content with the actual Legible project website: product overview, documentation, first steps, design catalogue, architecture and scope pages. The default configuration uses `project_mode: starter`, keeps `site_url` empty, uses the reserved `.invalid` origin only for local metadata, and applies `noindex, follow` until the owner configures a real HTTPS domain and explicitly switches to `production`. The starter readiness report now distinguishes a technically valid local preview from the locked publication gate, identifies legal drafts as no blocker for local preview but requiring owner review before deployment, and does not invent contact, location or legal identity data.
 - Expanded the published documentation pages to meet the generator's minimum substantive-content threshold, linked the scope page from navigation and the home page, and documented the default project lifecycle in README and the technical reference.

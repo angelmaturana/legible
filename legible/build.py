@@ -119,6 +119,34 @@ class Site:
     project_mode: str = 'production'
 
 
+@dataclass
+class BuildDiagnostics:
+    """Structured outcome of a build for pipeline orchestrators.
+
+    ``build()`` keeps its historical boolean return and terminal report. Callers that need to
+    aggregate results should pass this object and consume these fields instead of parsing the
+    human-readable report. Finding rows retain the stable ``(file, message)`` shape used elsewhere.
+    """
+    success: bool | None = None
+    errors: list[tuple[str, str]] = field(default_factory=list)
+    warnings: list[tuple[str, str]] = field(default_factory=list)
+    generated: int = 0
+    total_bytes: int = 0
+    output_dir: str = ''
+    minify: bool | None = None
+    image_report: image_optimizer.ImageReport | None = None
+
+    def reset(self, output_dir, minify):
+        self.success = None
+        self.errors.clear()
+        self.warnings.clear()
+        self.generated = 0
+        self.total_bytes = 0
+        self.output_dir = str(output_dir)
+        self.minify = minify
+        self.image_report = None
+
+
 def load_site(root, site_url_override=None):
     """Read `<root>/src/data/` and return the Site. Nothing is read or validated on import: every problem
     (site.json, SITE_URL, language, ui, entity.json) is a BuildError raised here, in that order."""
@@ -974,10 +1002,22 @@ def _write_site_files(out, pages_data, replacements, site):
 # --------------------------------------------------------------------------- 7. report and output folder
 
 
+def _format_savings_percent(saved, before):
+    """Format savings without rounding a non-zero change to a misleading 0.0%."""
+    if not before or saved == 0:
+        return '0%'
+    percentage = saved / before * 100
+    if 0 < percentage < 0.05:
+        return '<0.1%'
+    if -0.05 < percentage < 0:
+        return '>-0.1%'
+    return f'{percentage:.1f}%'
+
+
 def _size_rows(box, name, before, after):
     """The Before / After / Saved rows of one line of the size breakdown."""
     saved = before - after
-    pct = f'{(saved/before*100):.1f}%' if before else '0%'
+    pct = _format_savings_percent(saved, before)
     box.row(f'{name} Before', f'{before:,} bytes')
     box.row(f'{name} After', f'{after:,} bytes')
     box.row(f'{name} Saved', f'{saved:,} bytes ({pct})')
@@ -1032,8 +1072,8 @@ def _report_findings(box, success, errors, warnings, strict):
 def print_report(banner, success, errors, warnings, generated, total_bytes, out, minify,
                  git_branch, git_commit, build_time,
                  total_html_before, total_html_after, css_size_before, css_size_after, strict=False,
-                 git_commit_message='unknown', image_report=None):
-    box = _Box()
+                 git_commit_message='unknown', image_report=None, stream=None):
+    box = _Box(stream=stream)
     box.top()
     box.empty()
     box.centered(banner)
@@ -1138,16 +1178,25 @@ def _final_checks(out, no_validate, site, errors, warnings):
         warnings.extend(val_warnings)
 
 
-def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site_url_override=None):
+def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site_url_override=None,
+          diagnostics=None):
     """Build the project in `root` into `out_dir` (default `<root>/dist`). Returns True when it succeeded.
+
     The validator runs on the result unless `no_validate`; with `strict` a warning (the build's or the
-    validator's) fails the build, like `check_site.py --strict`."""
+    validator's) fails the build, like `check_site.py --strict`. The optional ``diagnostics`` collector is
+    reset and populated with structured errors, warnings and build metrics for pipeline callers; it does
+    not alter the historical boolean return or terminal report.
+    """
     root = Path(root)
+    out = Path(out_dir or root / 'dist')
+    if diagnostics is not None:
+        if not isinstance(diagnostics, BuildDiagnostics):
+            raise TypeError('diagnostics must be a BuildDiagnostics instance')
+        diagnostics.reset(out, minify)
     site = load_site(root, site_url_override)
     git_branch, git_commit = get_git_info(root)
     git_commit_message = get_git_commit_message(root)
     build_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-    out = Path(out_dir or root / 'dist')
     # Discover and validate publication switches before clearing the previous output. Excluded pages remain
     # available in src/pages/ as reusable references but are absent from every public artifact.
     discovered_pages = _discover_pages(root)
@@ -1158,6 +1207,12 @@ def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site
     accessibility_report = accessibility.audit_stylesheet(source_css, source='src/css/site.css')
     if not accessibility_report.passed:
         print(accessibility.format_failures(accessibility_report, source='src/css/site.css'), file=sys.stderr)
+        if diagnostics is not None:
+            diagnostics.success = False
+            diagnostics.errors.extend(
+                ('src/css/site.css', issue.render() if hasattr(issue, 'render') else str(issue))
+                for issue in accessibility_report.errors
+            )
         return False
 
     css_size_before, css_size_after, image_report = _prepare_output(root, out, minify)
@@ -1186,6 +1241,15 @@ def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site
     _final_checks(out, no_validate, site, errors, warnings)
     success = len(errors) == 0 and not (strict and warnings)
     total_output_bytes = _directory_size(out) if out.is_dir() else 0
+    if diagnostics is not None:
+        diagnostics.success = success
+        diagnostics.errors.extend(errors)
+        diagnostics.warnings.extend(warnings)
+        diagnostics.generated = writer.generated
+        diagnostics.total_bytes = total_output_bytes
+        diagnostics.output_dir = str(out)
+        diagnostics.minify = minify
+        diagnostics.image_report = image_report
     print_report(
         banner=REPORT_BANNER,
         success=success,

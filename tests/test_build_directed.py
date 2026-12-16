@@ -406,6 +406,9 @@ class TestPrintReport(unittest.TestCase):
         self.assertEqual(self.rows('EMPTY_SIZES')['Minify'], 'False')
         grew = self.rows('GREW')
         self.assertEqual(grew['HTML Saved'], '-1,000 bytes (-10.0%)')
+        self.assertEqual(build._format_savings_percent(47, 105212), '<0.1%')
+        self.assertEqual(build._format_savings_percent(-1, 105212), '>-0.1%')
+        self.assertEqual(build._format_savings_percent(0, 105212), '0%')
 
     def test_warnings_and_errors_sections(self):
         self.assertIn('✓  No build warnings', self.report('SUCCESS_CLEAN'))

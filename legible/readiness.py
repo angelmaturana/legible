@@ -32,36 +32,11 @@ def _as_items(items):
     return [{'file': str(file), 'message': str(message)} for file, message, *_rest in items]
 
 
-def _extract_build_warnings(output):
-    """Extract warning rows from the existing human-readable build report."""
-    warnings = []
-    in_warnings = False
-    for line in output.splitlines():
-        if 'Warnings' in line and ('⚠' in line or 'Warnings (' in line):
-            in_warnings = True
-            continue
-        if in_warnings and '╠' in line:
-            break
-        if in_warnings and '║' in line:
-            value = line.split('║', 1)[1].rsplit('║', 1)[0].strip()
-            if value and not value.startswith(('Branch', 'Commit', 'Status')):
-                warnings.append(value)
-    return warnings
-
-
-def _build_failure_details(output, error=None):
-    lines = [line.strip(' ║') for line in output.splitlines()
-             if line.strip() and ('✗' in line or 'error' in line.lower() or 'failed' in line.lower())]
-    if error:
-        lines.insert(0, str(error))
-    return list(dict.fromkeys(lines))[:12]
-
-
 def _prelaunch_groups(findings):
     grouped = {'identity': [], 'commercial': [], 'content': [], 'legal': [], 'optional': []}
     for finding in findings:
         file, message, _action = finding[:3]
-        severity = check_site._prelaunch_severity(finding)
+        severity = check_site.prelaunch_severity(finding)
         item = {'file': file, 'message': message, 'action': _action, 'severity': severity}
         if severity == 'optional':
             grouped['optional'].append(item)
@@ -158,6 +133,7 @@ def create_readiness_report(root, out_dir=None, site_url_override=None, strict=F
 
     build_output = io.StringIO()
     build_error_output = io.StringIO()
+    build_diagnostics = build_engine.BuildDiagnostics()
     if report['build']['status'] != 'FAIL':
         try:
             with redirect_stdout(build_output), redirect_stderr(build_error_output):
@@ -168,21 +144,25 @@ def create_readiness_report(root, out_dir=None, site_url_override=None, strict=F
                     no_validate=True,
                     strict=False,
                     site_url_override=site_url_override,
+                    diagnostics=build_diagnostics,
                 )
             captured = build_output.getvalue() + '\n' + build_error_output.getvalue()
             report['_build_report_output'] = captured
+            report['build']['warnings'] = [f'{file}: {message}' for file, message in build_diagnostics.warnings]
+            report['build']['errors'] = [f'{file}: {message}' for file, message in build_diagnostics.errors]
+            report['build']['pages_generated'] = build_diagnostics.generated
             if build_ok:
                 report['build']['status'] = 'PASS'
-                report['build']['pages_generated'] = len(list(out.rglob('*.html'))) if out.is_dir() else 0
-                report['build']['warnings'] = _extract_build_warnings(captured)
             else:
                 report['build']['status'] = 'FAIL'
-                report['build']['errors'] = _build_failure_details(captured) or ['Build did not complete successfully.']
+                if not report['build']['errors']:
+                    report['build']['errors'] = ['Build did not complete successfully.']
         except (BuildError, OSError, ValueError, RuntimeError) as exc:
             report['_build_report_output'] = build_output.getvalue() + '\n' + build_error_output.getvalue()
             report['build']['status'] = 'FAIL'
-            report['build']['errors'] = _build_failure_details(
-                report['_build_report_output'], error=exc)
+            # Exceptions are already structured values here; never parse the terminal presentation
+            # to recover an error message.
+            report['build']['errors'] = [str(exc)]
 
     findings = []
     grouped = {'identity': [], 'commercial': [], 'content': [], 'legal': [], 'optional': []}
@@ -233,7 +213,7 @@ def create_readiness_report(root, out_dir=None, site_url_override=None, strict=F
             report['publication']['counts'] = prelaunch['counts']
             report['publication']['findings'] = [
                 {'file': item[0], 'message': item[1], 'action': item[2],
-                 'severity': check_site._prelaunch_severity(item)}
+                 'severity': check_site.prelaunch_severity(item)}
                 for item in findings
             ]
             grouped = _prelaunch_groups(findings)

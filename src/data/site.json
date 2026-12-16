@@ -2,33 +2,33 @@
   "project_mode": "starter",
   "site_url": "",
   "site_name": "Legible",
-  "language": "es",
-  "site_description": "Generador de sitios estáticos con Python para proyectos, productos y negocios. HTML limpio, validación integrada y sin JavaScript en el navegador.",
+  "language": "en",
+  "site_description": "A Python static-site generator for clear, accessible and inspectable websites, with a flexible design system and integrated validation.",
   "theme_color": "#0E131A",
   "nav": [
     {
-      "label": "Inicio",
+      "label": "Home",
       "url": "/"
     },
     {
-      "label": "Documentación",
-      "url": "/documentacion/"
+      "label": "Documentation",
+      "url": "/documentation/"
     },
     {
-      "label": "Primeros pasos",
-      "url": "/primeros-pasos/"
+      "label": "Getting started",
+      "url": "/getting-started/"
     },
     {
-      "label": "Diseño",
-      "url": "/diseno/"
+      "label": "Design system",
+      "url": "/design/"
     },
     {
-      "label": "Arquitectura",
-      "url": "/arquitectura/"
+      "label": "Architecture",
+      "url": "/architecture/"
     },
     {
-      "label": "Alcance",
-      "url": "/alcance/"
+      "label": "Scope",
+      "url": "/scope/"
     }
   ],
   "legal_nav": []

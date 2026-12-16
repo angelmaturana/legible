@@ -30,3 +30,8 @@ The readiness text report is framed in the same way as the build report. When `r
 ## Testing the contract
 
 `tests/test_reporting.py` covers visible-width calculation, ANSI handling, Unicode wrapping, ASCII fallback and narrow terminals. Report-specific tests assert that every framed line has the expected visible width. `tests/golden/console.txt` pins representative validation and prepublication output; update it only when the intended presentation changes and inspect the resulting diff.
+
+## Presentation is not the data contract
+
+Terminal text is the final presentation layer only. Pipeline code must use structured results from the module that owns each check. In particular, `readiness.py` receives build warnings and errors through the optional `build.BuildDiagnostics` collector; it does not parse the build report's Unicode border rows or headings. The captured build report is retained solely for `--show-build-report` presentation and is excluded from readiness JSON. See [`PIPELINE.md`](PIPELINE.md) for the full execution flow and result contracts.
+Size savings use one decimal place; a non-zero change smaller than 0.1% is shown as `<0.1%` (or `>-0.1%` for a tiny increase), never as a misleading `0.0%`.

@@ -12,7 +12,7 @@ The catalogue contains **12 themes, 10 page blueprints and 20 compositions**. It
 
 The runtime catalogue is owned by the engine and stored in [`legible/resources/design/`](../../legible/resources/design/): `themes/`, `blueprints/` and `compositions/`. Executable tooling remains in `legible/`; it reads these resources but does not mix them with Python modules.
 
-This guide and the static previews are documentation, not engine resources: previews live in `docs/design/previews/`, are not copied to `dist/`, and load the real stylesheet and theme files from the repository. The active project stylesheet is `src/css/site.css`. `src/design/overrides/README.md` describes a reserved future extension point; the current engine has no override schema, loader, fallback or precedence rule and does not read files from that directory.
+This guide and the static previews are documentation, not engine resources: previews live in `docs/design/previews/` and are not copied to the production site. The public Design System page lists all themes and shows palette swatches derived from the actual theme tokens. The active project stylesheet is `src/css/site.css`. `src/design/overrides/README.md` describes a reserved future extension point; the current engine has no override schema, loader, fallback or precedence rule and does not read files from that directory.
 
 | Path | Owner | Status and purpose |
 |---|---|---|
@@ -20,7 +20,7 @@ This guide and the static previews are documentation, not engine resources: prev
 | `legible/design.py` | Legible engine | CLI that reads the shared catalogue and writes selected theme/composition changes into this project's `src/`. |
 | `src/css/site.css` | Individual site | Active location for site-specific CSS and applied theme/composition rules. |
 | `src/design/overrides/` | Individual site, reserved | README-only extension point; nothing is loaded from it yet. Files placed there have no effect. |
-| `docs/design/` | Documentation | Guide and manual previews; never runtime input and never copied to `dist/`. |
+| `docs/design/` | Documentation | Guide and manual previews; never engine runtime input and never copied to `dist/`. |
 | `dist/` | Build output | Generated site only. |
 
 Do not edit shared catalogue files to brand one site, and do not create files under `src/design/overrides/` until an actual resolver is implemented. For now, apply an official theme with `design.py theme NAME` and make any further project-specific CSS adjustment in `src/css/site.css`.
@@ -68,7 +68,7 @@ python3 -B -I legible/design.py remove specifications
 | `estate` | Limestone, botanical green, understated luxury | Real estate, architecture and premium home services |
 | `play` | Soft lilac, violet, expressive rounded forms | Education, workshops, family activities and events |
 
-**Preview all themes.** Run `python3 -m http.server 8000` and open `http://localhost:8000/docs/design/previews/`. Each preview loads `src/css/site.css` and its actual theme overlay from `legible/resources/design/themes/`. The pages are static design examples, not part of the production build.
+**Preview all themes.** Run `python3 -m http.server 8000` and open `http://localhost:8000/docs/design/previews/`. Each source preview loads `src/css/site.css` and its actual theme overlay from `legible/resources/design/themes/`. These are manual documentation pages and are not copied into `dist/`. The public Design System page lists the catalogue and provides colour-token swatches for each theme.
 
 Every theme declares the complete token contract of `terminal.css`. Theme-specific rules use existing tokens only; system fonts are used, with no downloaded fonts, JavaScript or motion. Text, controls and focus remain subject to the same stylesheet/accessibility tests.
 

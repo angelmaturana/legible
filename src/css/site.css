@@ -89,6 +89,56 @@
   --z-header: 100;
   --z-float: 200;
   --z-skip: 300;
+  /* Design catalogue swatches: values copied from the real theme token files. */
+  --palette-border: #80808040;
+  --palette-terminal-1: #0E131A;
+  --palette-terminal-2: #151C25;
+  --palette-terminal-3: #00E5FF;
+  --palette-terminal-4: #FFFFFF;
+  --palette-atelier-1: #F5F0E7;
+  --palette-atelier-2: #EBE4D8;
+  --palette-atelier-3: #79502C;
+  --palette-atelier-4: #27231E;
+  --palette-coast-1: #EEF4F3;
+  --palette-coast-2: #E1ECEA;
+  --palette-coast-3: #176D70;
+  --palette-coast-4: #17302D;
+  --palette-cobalt-1: #0C1424;
+  --palette-cobalt-2: #14243A;
+  --palette-cobalt-3: #78A8FF;
+  --palette-cobalt-4: #F5F8FF;
+  --palette-desk-1: #F8F4F1;
+  --palette-desk-2: #FDFBF8;
+  --palette-desk-3: #B03A2E;
+  --palette-desk-4: #1D1614;
+  --palette-estate-1: #F4F4EC;
+  --palette-estate-2: #E8E9DE;
+  --palette-estate-3: #245545;
+  --palette-estate-4: #172820;
+  --palette-mediterranean-1: #F7F1E6;
+  --palette-mediterranean-2: #EDE4D5;
+  --palette-mediterranean-3: #15566A;
+  --palette-mediterranean-4: #1D2D30;
+  --palette-noir-1: #111014;
+  --palette-noir-2: #1C1820;
+  --palette-noir-3: #E8C27B;
+  --palette-noir-4: #FCF8FF;
+  --palette-orchard-1: #F7F1DF;
+  --palette-orchard-2: #EEE6D1;
+  --palette-orchard-3: #1F6A19;
+  --palette-orchard-4: #072311;
+  --palette-play-1: #F6F2FF;
+  --palette-play-2: #ECE5FA;
+  --palette-play-3: #6337A8;
+  --palette-play-4: #261C35;
+  --palette-sticker-1: #F5F0E7;
+  --palette-sticker-2: #FFFDF8;
+  --palette-sticker-3: #C4035F;
+  --palette-sticker-4: #1B1813;
+  --palette-swiss-1: #F4F4F0;
+  --palette-swiss-2: #E9EAE5;
+  --palette-swiss-3: #B3202A;
+  --palette-swiss-4: #171B1C;
 }
 
 /* ---- 2. Base -------------------------------------------------------------- */
@@ -174,8 +224,6 @@ p { margin: 0; }
 }
 /* "Answer first" block: the paragraph that opens each section stands out */
 .section > h2 + .lead { padding-left: 16px; border-left: 2px solid var(--accent); }
-/* Hero subtitle as a terminal line (as in the social image) */
-.hero .lead { color: var(--text-muted); font-family: var(--font-label); font-size: clamp(.9375rem, .9rem + .25vw, 1.0625rem); line-height: 1.7; }
 
 .section > p { margin-bottom: 1em; color: var(--text-soft); }
 .section > p:not(.eyebrow)+h2 { margin-top: 1.6em; }
@@ -195,8 +243,6 @@ p { margin: 0; }
 
 /* Muted note under a page intro (template notices, last-updated line) */
 .page-note { margin-top: 15px; color: var(--text-muted); font-size: 1rem; }
-/* Paragraph that continues the text right after a lead paragraph */
-.lead-follow { margin-top: 18px; }
 
 /* ---- 4. Header and navigation (CSS only) ---------------------------------- */
 .site-header {
@@ -391,10 +437,6 @@ p { margin: 0; }
 .button.secondary:hover, .button.secondary:focus-visible { color: var(--accent); border-color: var(--accent); }
 .btn-icon { flex: none; width: 20px; height: 20px; }
 
-/* ---- 6. Hero (home page) -------------------------------------------------- */
-.hero { padding-block: var(--hero-top) clamp(16px, 3vw, 28px); }
-.hero-copy { max-width: 52rem; }
-
 /* ---- 7. Sections and bands ------------------------------------------------ */
 .section { padding-block: clamp(40px, 6vw, 72px); }
 
@@ -402,7 +444,7 @@ p { margin: 0; }
 /* With a breadcrumb the eyebrow must land where the home's does: the breadcrumb takes part of the space above it */
 .inner-hero:has(> .breadcrumb) { padding-top: max(0px, calc(var(--hero-top) - var(--breadcrumb-h))); }
 /* First section after the hero: less space above (it used to add up to ~150 px) */
-.hero + .section, .inner-hero + .section { padding-top: clamp(24px, 4vw, 40px); }
+.inner-hero + .section { padding-top: clamp(24px, 4vw, 40px); }
 .inner-hero h1 { font-size: clamp(2rem, 1.3rem + 3vw, 3.5rem); }
 
 .dark-band {
@@ -502,3 +544,56 @@ p { margin: 0; }
 
 /* ---- 10. Performance: skip rendering what is below the fold --------------- */
 .site-footer { content-visibility: auto; contain-intrinsic-size: auto 560px; }
+
+
+/* ---- 10. Design catalogue palettes --------------------------------------- */
+.theme-palette { display: flex; gap: 5px; margin: 0 0 18px; padding: 5px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg-header); }
+.theme-palette span { flex: 1; min-width: 0; height: 22px; border-radius: 3px; border: 1px solid var(--palette-border); }
+.theme-palette--terminal span:nth-child(1) { background: var(--palette-terminal-1); }
+.theme-palette--terminal span:nth-child(2) { background: var(--palette-terminal-2); }
+.theme-palette--terminal span:nth-child(3) { background: var(--palette-terminal-3); }
+.theme-palette--terminal span:nth-child(4) { background: var(--palette-terminal-4); }
+.theme-palette--atelier span:nth-child(1) { background: var(--palette-atelier-1); }
+.theme-palette--atelier span:nth-child(2) { background: var(--palette-atelier-2); }
+.theme-palette--atelier span:nth-child(3) { background: var(--palette-atelier-3); }
+.theme-palette--atelier span:nth-child(4) { background: var(--palette-atelier-4); }
+.theme-palette--coast span:nth-child(1) { background: var(--palette-coast-1); }
+.theme-palette--coast span:nth-child(2) { background: var(--palette-coast-2); }
+.theme-palette--coast span:nth-child(3) { background: var(--palette-coast-3); }
+.theme-palette--coast span:nth-child(4) { background: var(--palette-coast-4); }
+.theme-palette--cobalt span:nth-child(1) { background: var(--palette-cobalt-1); }
+.theme-palette--cobalt span:nth-child(2) { background: var(--palette-cobalt-2); }
+.theme-palette--cobalt span:nth-child(3) { background: var(--palette-cobalt-3); }
+.theme-palette--cobalt span:nth-child(4) { background: var(--palette-cobalt-4); }
+.theme-palette--desk span:nth-child(1) { background: var(--palette-desk-1); }
+.theme-palette--desk span:nth-child(2) { background: var(--palette-desk-2); }
+.theme-palette--desk span:nth-child(3) { background: var(--palette-desk-3); }
+.theme-palette--desk span:nth-child(4) { background: var(--palette-desk-4); }
+.theme-palette--estate span:nth-child(1) { background: var(--palette-estate-1); }
+.theme-palette--estate span:nth-child(2) { background: var(--palette-estate-2); }
+.theme-palette--estate span:nth-child(3) { background: var(--palette-estate-3); }
+.theme-palette--estate span:nth-child(4) { background: var(--palette-estate-4); }
+.theme-palette--mediterranean span:nth-child(1) { background: var(--palette-mediterranean-1); }
+.theme-palette--mediterranean span:nth-child(2) { background: var(--palette-mediterranean-2); }
+.theme-palette--mediterranean span:nth-child(3) { background: var(--palette-mediterranean-3); }
+.theme-palette--mediterranean span:nth-child(4) { background: var(--palette-mediterranean-4); }
+.theme-palette--noir span:nth-child(1) { background: var(--palette-noir-1); }
+.theme-palette--noir span:nth-child(2) { background: var(--palette-noir-2); }
+.theme-palette--noir span:nth-child(3) { background: var(--palette-noir-3); }
+.theme-palette--noir span:nth-child(4) { background: var(--palette-noir-4); }
+.theme-palette--orchard span:nth-child(1) { background: var(--palette-orchard-1); }
+.theme-palette--orchard span:nth-child(2) { background: var(--palette-orchard-2); }
+.theme-palette--orchard span:nth-child(3) { background: var(--palette-orchard-3); }
+.theme-palette--orchard span:nth-child(4) { background: var(--palette-orchard-4); }
+.theme-palette--play span:nth-child(1) { background: var(--palette-play-1); }
+.theme-palette--play span:nth-child(2) { background: var(--palette-play-2); }
+.theme-palette--play span:nth-child(3) { background: var(--palette-play-3); }
+.theme-palette--play span:nth-child(4) { background: var(--palette-play-4); }
+.theme-palette--sticker span:nth-child(1) { background: var(--palette-sticker-1); }
+.theme-palette--sticker span:nth-child(2) { background: var(--palette-sticker-2); }
+.theme-palette--sticker span:nth-child(3) { background: var(--palette-sticker-3); }
+.theme-palette--sticker span:nth-child(4) { background: var(--palette-sticker-4); }
+.theme-palette--swiss span:nth-child(1) { background: var(--palette-swiss-1); }
+.theme-palette--swiss span:nth-child(2) { background: var(--palette-swiss-2); }
+.theme-palette--swiss span:nth-child(3) { background: var(--palette-swiss-3); }
+.theme-palette--swiss span:nth-child(4) { background: var(--palette-swiss-4); }

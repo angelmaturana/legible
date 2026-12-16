@@ -101,6 +101,24 @@ class TestReadinessStates(ReadinessFixture):
         self.assertEqual(report['validation']['status'], 'NOT RUN')
         self.assertEqual(report['legal']['status'], 'PASS')
 
+    def test_readiness_build_warnings_are_structured_findings(self):
+        report = self.report()
+        self.assertEqual(report['build']['status'], 'PASS')
+        self.assertEqual(report['build']['warnings'], [])
+        self.assertIsInstance(report['build']['warnings'], list)
+
+    def test_readiness_propagates_structured_build_warnings(self):
+        original = readiness.build_engine.build
+
+        def build_with_structured_warning(*args, **kwargs):
+            result = original(*args, **kwargs)
+            kwargs['diagnostics'].warnings.append(('src/static/example.png', 'structured warning'))
+            return result
+
+        with mock.patch.object(readiness.build_engine, 'build', side_effect=build_with_structured_warning):
+            report = self.report()
+        self.assertIn('src/static/example.png: structured warning', report['build']['warnings'])
+
     def test_readiness_runs_the_source_build_once(self):
         original = readiness.build_engine.build
         with mock.patch.object(readiness.build_engine, 'build', wraps=original) as builder:
@@ -250,14 +268,10 @@ class TestReadinessValidatorCompatibility(ReadinessFixture):
         self.assertEqual(code, 1)
         self.assertIn('cannot be combined', output.getvalue())
 
-    def test_build_warning_rows_are_extracted_from_the_existing_report(self):
-        sample = """╠══════════════════════════════════════╣
-║                    ⚠  Warnings                    ║
-║  images/og-image.jpg: dimensions could not be read║
-╠══════════════════════════════════════╣
-"""
-        self.assertIn('images/og-image.jpg: dimensions could not be read',
-                      readiness._extract_build_warnings(sample))
+    def test_prelaunch_severity_is_a_public_api_with_private_compatibility_alias(self):
+        finding = ('src/data/site.json', '"site_url" still contains an example value', 'configure site_url')
+        self.assertEqual(check_site.prelaunch_severity(finding), 'blocking')
+        self.assertEqual(check_site._prelaunch_severity(finding), 'blocking')
 
     def test_readiness_json_is_machine_readable(self):
         import json

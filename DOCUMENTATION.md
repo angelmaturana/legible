@@ -35,6 +35,8 @@ legible/
   resources/design/  shared themes, blueprints and compositions
 ```
 
+The full module ownership map, dependency flow, structured build-result contract and single-pass validation rules are documented in [`docs/PIPELINE.md`](docs/PIPELINE.md). The key boundary is that orchestrators consume structured diagnostics; they never parse human-readable terminal reports to reconstruct errors or warnings.
+
 `build.py` does the following, in this order. Nothing is read when a module is imported.
 
 1. `load_site(root)` reads and validates `site.json`, the language and `entity.json` into a `Site` object.
@@ -85,13 +87,15 @@ docs/
   LEGAL_REVIEW.md              evidence-led legal information workflow
   READINESS.md                 unified Phase 5 project-readiness report
   REPORTING.md                 shared terminal-report layout, width and compatibility rules
+  PIPELINE.md                  module ownership, result contracts and single-pass orchestration
+  COMPATIBILITY.md             retained contracts, intentional changes and regression coverage
   design/
     README.md                  catalogue guide and authoring contract
     previews/                  manual static previews; not runtime resources or build inputs
 dist/                           generated output only; never engine source or catalogue files
 ```
 
-**Ownership and dependency direction:** engine code in `legible/` consumes its read-only shared resources in `legible/resources/`; those shared resources never depend on a particular site. `src/` is the project-specific input, and `dist/` is generated output only. Tests and documentation remain outside the runtime engine. `src/design/overrides/` is a reserved extension point and currently contains only its explanatory `README.md`: there is no override file schema, resolver, automatic fallback or precedence rule, and neither `design.py` nor `build.py` reads it. Until an explicit override feature is implemented and tested, keep project-specific visual changes in `src/css/site.css`. Theme previews live in `docs/design/previews/` and are excluded from production builds.
+**Ownership and dependency direction:** engine code in `legible/` consumes its read-only shared resources in `legible/resources/`; those shared resources never depend on a particular site. `src/` is the project-specific input, and `dist/` is generated output only. Tests and documentation remain outside the runtime engine. `src/design/overrides/` is a reserved extension point and currently contains only its explanatory `README.md`: there is no override file schema, resolver, automatic fallback or precedence rule, and neither `design.py` nor `build.py` reads it. Until an explicit override feature is implemented and tested, keep project-specific visual changes in `src/css/site.css`. Theme source previews live in `docs/design/previews/`. They are documentation assets and are not copied into the generated site. The public Design System page summarises each theme and shows palette swatches built from the actual theme tokens.
 
 A page's URL is its folder: `src/pages/contact/index.html` is `/contact/`, `src/pages/index.html` is `/`, `404.html` is `/404.html`. A new page is a new folder (copy `example/`, or run `legible/new_page.py`, see "Creating pages with `new_page.py`"); a new slug is a renamed folder plus its `nav`/`legal_nav` entry and links. The reusable `example/` page has `publish: false`: it stays in source but is not copied to `dist/` until deliberately enabled.
 
@@ -391,7 +395,7 @@ The readiness command exits non-zero for `NOT READY`, so the host will not publi
 
 ## Themes, blueprints and compositions
 
-`legible/resources/design/` contains the 12 shared themes, 10 validated page blueprints and 20 section compositions. These files are owned by the engine, shared by every site and kept separate from executable Python code. A **blueprint** is a read-only page plan (audience, goal, ordered sections, primary action and inclusion conditions); a **theme** controls the visual identity; a **composition** provides reusable section HTML and CSS. Together they separate what the site must achieve, how it should look and how each section should present its content. `legible/design.py` reads and validates this catalogue and applies themes/compositions to one project's `src/`; its `theme`, `add` and `remove` commands do not edit the engine catalogue. The script is standard-library-only and does not change the build, validator or tests. The catalogue guide is [`docs/design/README.md`](docs/design/README.md). Static theme previews are served from `docs/design/previews/` with `python3 -m http.server 8000` and `http://localhost:8000/docs/design/previews/`; they load the real catalogue CSS but are documentation assets, not runtime resources or production build inputs.
+`legible/resources/design/` contains the 12 shared themes, 10 validated page blueprints and 20 section compositions. These files are owned by the engine, shared by every site and kept separate from executable Python code. A **blueprint** is a read-only page plan (audience, goal, ordered sections, primary action and inclusion conditions); a **theme** controls the visual identity; a **composition** provides reusable section HTML and CSS. Together they separate what the site must achieve, how it should look and how each section should present its content. `legible/design.py` reads and validates this catalogue and applies themes/compositions to one project's `src/`; its `theme`, `add` and `remove` commands do not edit the engine catalogue. The script is standard-library-only and does not change the build, validator or tests. The catalogue guide is [`docs/design/README.md`](docs/design/README.md). The source theme previews are in `docs/design/previews/` and can be opened locally with `python3 -m http.server 8000`. They are documentation assets, not production build inputs. The public Design System page lists all twelve themes and presents their actual background, surface, accent and text tokens.
 
 ### Project-specific design and the reserved overrides path
 
@@ -401,7 +405,7 @@ The readiness command exits non-zero for `NOT READY`, so the host will not publi
 | Add/remove a shared section composition | `legible/resources/design/compositions/` via `design.py add/remove` | HTML is written/printed for pages under `src/pages/`; composition CSS is written into `src/css/site.css`. |
 | Make a site-specific CSS adjustment | `src/css/site.css` | Active project stylesheet; custom rules must preserve the token-only colour contract and pass the shared accessibility audit. |
 | Propose a future site-owned theme/composition override | `src/design/overrides/` | **Reserved only.** The directory currently contains `README.md`; no schema, loader, fallback or precedence is implemented. Files placed there are ignored and do not affect a build. |
-| Read about or preview the catalogue | `docs/design/README.md` and `docs/design/previews/` | Documentation only; not copied into `dist/` and never used as runtime input. |
+| Read about or preview the catalogue | `docs/design/README.md` and `docs/design/previews/` | Source previews are documentation-only. The public Design System page includes the catalogue and actual palette swatches. |
 
 Do not put per-site assets in `legible/resources/design/`, and do not put override files in `src/design/overrides/` expecting them to work. Until a separately approved override resolver exists, use the public theme/composition commands and `src/css/site.css`. Any future resolver must define its schema, conflict handling and precedence explicitly, preserve transactional theme validation, and include isolation tests proving one project's overrides cannot mutate another project's shared catalogue.
 
