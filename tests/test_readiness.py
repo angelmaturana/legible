@@ -243,6 +243,8 @@ class TestReadinessValidatorCompatibility(ReadinessFixture):
         self.assertIn('Overall status: NOT READY', output.getvalue())
         self.assertIn('LOCAL DEVELOPMENT NOTE', output.getvalue())
         self.assertIn('Exit code: 0', output.getvalue())
+        # The default --dir follows the patched project, never the repository's own dist/.
+        self.assertTrue((self.root / 'dist' / 'index.html').is_file())
 
     def test_cli_passes_explicit_no_minify_to_the_single_readiness_build(self):
         report = self.report()

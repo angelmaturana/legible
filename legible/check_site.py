@@ -1545,7 +1545,7 @@ def print_check_report(success, errors, warnings, n_pages, check_time, git_branc
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description='Validate a compiled site or build a unified readiness report.')
-    ap.add_argument('--dir', default=str(OUT_DEFAULT), help='compiled folder (default: dist/)')
+    ap.add_argument('--dir', default=None, help='compiled folder (default: dist/ in the project)')
     ap.add_argument('--site-url', default=None, help='public https URL (default: SITE_URL or site_url in site.json)')
     ap.add_argument('--strict', action='store_true', help='warnings also fail')
     ap.add_argument('--prelaunch', action='store_true',
@@ -1565,6 +1565,8 @@ def main(argv=None):
     ap.add_argument('--allow-not-ready', action='store_true',
                     help='return success for local development when only publication tasks block readiness; technical failures still fail')
     args = ap.parse_args(argv)
+    if args.dir is None:  # resolved at call time, so a caller that points REPO elsewhere never writes the real dist/
+        args.dir = str(REPO / 'dist')
 
     if args.readiness:
         if args.prelaunch or args.legal_review:
