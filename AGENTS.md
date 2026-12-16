@@ -23,8 +23,8 @@ Example: `legible start name: Casa Lola; activity: family restaurant; city: Sevi
 
 | Request | You do |
 |---|---|
-| `legible start` and the base still holds example data | Interview or quick start, as below |
-| `legible start` and the site is already adapted | Ask one question: start over (overwrites the site) or `legible continue`? |
+| `legible start` and `src/` still holds the shipped base: the Legible product website (`site_name` is `Legible`, `project_mode` is `starter`, `site_url` is empty) | Interview or quick start, as below. The new site replaces the Legible pages, data and `entity.json`; say so in the proposal. Keep `example/`, `contact/` and the legal drafts as source-only references |
+| `legible start` and the site is already adapted (any other `site_name`, or `production` mode) | Ask one question: start over (overwrites the site) or `legible continue`? |
 | `legible continue` | Run `python3 legible/check_site.py --readiness`, summarise the unified status and pending work, and work on what the owner chooses |
 | A new page, article or guide | Write the JSON for `legible/new_page.py` with only the facts the user gave (`--template` prints the shape); a missing fact gets an example value and a pending note; generic copy with nothing checkable carries `<!-- SAMPLE COPY -->`. Then `--dry-run`, run it, link the page from the menu or another page if it warns, and verify with the three commands in Verify. The script is **run, never edited** (editing it is engine mode). See `DOCUMENTATION.md`, "Creating pages with `new_page.py`" |
 | Any other change to the site (a page, a text, colours, a menu) | Do it under the rules below |

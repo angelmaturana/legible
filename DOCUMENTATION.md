@@ -524,3 +524,7 @@ The repository's default site is the real Legible project website, with product 
 - `production`: deployment mode. A real HTTPS `site_url` is mandatory. Pages use the normal index/follow policy unless a page explicitly overrides it. The prepublication audit remains mandatory and legal applicability must be reviewed by the owner.
 
 An environment or CLI URL override does not silently change `project_mode`. A domain alone is not consent to publish: the project must be switched explicitly to production after content and legal review.
+
+**Starting another site from this base.** While `site_name` is `Legible`, `project_mode` is `starter` and `site_url` is empty, `legible start` treats `src/` as the shipped base: the new project's site replaces the Legible pages, `site.json` and `entity.json`, and the source-only references (`example/`, `contact/` and the legal drafts) stay available. Any other state counts as an adapted site, and `legible start` first asks whether to start over or continue.
+
+**Deploying a starter preview.** `bash legible/build.sh` exits non-zero while the project is in `starter` mode, so a host that runs it as its build command (Cloudflare Workers Builds, Pages, Netlify) reports a failed build. This is intended. To publish, set the real HTTPS `site_url` (a `*.workers.dev` address counts) and `project_mode: production`, then rebuild.
