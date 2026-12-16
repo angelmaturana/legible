@@ -115,7 +115,7 @@ The version number lives in one place, `__version__` in `legible/common.py`; the
 
 ### Commands for the 2.0.0 release
 
-Run these from the repository root. The ZIP preparation itself does not create or alter your local Git history; these commands assume the project is already a Git clone with `origin` configured.
+Run these from the repository root; they assume a Git clone with `origin` configured. The 2.0.0 preparation (version, badge and changelog) already travels with the feature branch, so if that branch is merged into `main` first, skip steps 1 to 4 and start at step 5.
 
 ```bash
 # 1. Check repository and synchronize main
