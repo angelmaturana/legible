@@ -63,10 +63,10 @@ python3 -B -m unittest discover tests
 ```
 
 ```bash
-python3 legible/check_site.py --readiness --minify --strict
+python3 legible/check_site.py --readiness --minify --strict --allow-not-ready
 ```
 
-`build.py --all` remains available as a low-level build-engine command, but the unified readiness command is the release check. Add a line to `[Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) for any change a user of `legible` would notice, and update `README.md`, `DOCUMENTATION.md`, `AGENTS.md` or `SKILLS.md` when the change touches what they describe. For catalogue work, keep `legible/resources/design/`, [`docs/design/README.md`](docs/design/README.md), the counts and names in the other references, and `docs/design/previews/` in sync. For repository-structure changes, update the ownership map in `DOCUMENTATION.md`, the `AGENTS.md` map, this file and the override-status README; never leave an old root-level `design/` path in active instructions. A new composition needs its HTML/CSS pair, documented `use` and `avoid` guidance, at least one blueprint use case, and coverage under the theme/composition and strict-build tests. Run the focused catalogue suite with `python3 -B -m unittest discover -s tests -p test_design.py` before the full suite and strict build.
+The repository ships the Legible website in `starter` mode, so its publication gate is locked by design and the plain readiness command exits 1 (`PREVIEW READY — PUBLICATION PENDING`). `--allow-not-ready` returns 0 only when publication tasks are the sole blockers: every build, validation, SEO, accessibility and strict-mode failure still fails. Paste the report, which still shows the real status. `build.py --all` remains available as a low-level build-engine command, but the unified readiness command is the release check. Add a line to `[Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) for any change a user of `legible` would notice, and update `README.md`, `DOCUMENTATION.md`, `AGENTS.md` or `SKILLS.md` when the change touches what they describe. For catalogue work, keep `legible/resources/design/`, [`docs/design/README.md`](docs/design/README.md), the counts and names in the other references, and `docs/design/previews/` in sync. For repository-structure changes, update the ownership map in `DOCUMENTATION.md`, the `AGENTS.md` map, this file and the override-status README; never leave an old root-level `design/` path in active instructions. A new composition needs its HTML/CSS pair, documented `use` and `avoid` guidance, at least one blueprint use case, and coverage under the theme/composition and strict-build tests. Run the focused catalogue suite with `python3 -B -m unittest discover -s tests -p test_design.py` before the full suite and strict build.
 
 **For a colour-accessibility or theme-policy change**, treat these as one coordinated contract: `legible/accessibility.py`, `tests/test_accessibility.py`, the build/generated-CSS integration tests in `tests/test_site.py`, and the 12-theme/20-composition coverage in `tests/test_design.py`. Add only a semantic pair tied to a real component or state; specify its WCAG criterion, threshold, component and rationale in `CONTRAST_RULES`. Do not duplicate calculations or maintain a second matrix in tests. Verify the focused groups and the built output:
 
@@ -75,7 +75,7 @@ python3 -B -m unittest discover -s tests -p test_accessibility.py
 python3 -B -m unittest discover -s tests -p test_images.py
 python3 -B -m unittest discover -s tests -p test_site.py
 python3 -B -m unittest discover -s tests -p test_design.py
-python3 legible/check_site.py --readiness --minify --strict
+python3 legible/check_site.py --readiness --minify --strict --allow-not-ready
 python3 legible/check_site.py --dir dist
 ```
 
@@ -127,8 +127,8 @@ git pull --ff-only origin main
 git switch -c release/2.0.0
 
 # 3. After reviewing the prepared files, run the checks
-python3 -m unittest discover -s tests -v
-python3 legible/run_all.py --no-dev
+python3 -B -m unittest discover tests
+python3 legible/check_site.py --readiness --minify --strict --allow-not-ready
 
 # 4. Review and commit the release preparation
 git diff --check
@@ -162,4 +162,4 @@ A tag that was pushed is immutable: never move or delete it. If the published re
 
 ### Semantic Versioning decision
 
-A `2.0.0` release is a MAJOR release under Semantic Versioning only when the release intentionally changes or removes part of the documented public contract in an incompatible way. A broad feature milestone, larger catalogue or substantial internal refactor does not by itself justify a MAJOR number. Before publishing `2.0.0`, the maintainer must identify and document the incompatible change(s) under `### Changed` or `### Removed`, each explicitly marked **Breaking:**, and explain the migration required. If this release preserves compatibility, the correct next version after `1.1.0` is `1.2.0`; do not claim a breaking change merely to justify `2.0.0`.
+A `2.0.0` release is a MAJOR release under Semantic Versioning only when the release intentionally changes or removes part of the documented public contract in an incompatible way. A broad feature milestone, larger catalogue or substantial internal refactor does not by itself justify a MAJOR number. Before publishing `2.0.0`, the maintainer must identify and document the incompatible change(s) under `### Changed` or `### Removed`, each explicitly marked **Breaking:**, and explain the migration required. If this release preserves compatibility, the correct next version after `1.0.2` is `1.1.0`; do not claim a breaking change merely to justify `2.0.0`.
