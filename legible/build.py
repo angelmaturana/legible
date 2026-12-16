@@ -974,7 +974,10 @@ def _page_summary(rel, html_text):
 def render_llms_pages(pages, nav_urls, site_url):
     """The `{{llms_pages}}` list of llms.txt: `- [Title](URL): description`, the pages that are in the menu first (in
     the order of `nav`) and then the rest by URL. `pages` maps the route of each indexable page to its
-    `(title, description)`; a menu address with no indexable page is skipped."""
+    `(title, description)`; a menu address with no indexable page is skipped. With no indexable page (a starter
+    preview, where every page carries noindex) it says so, instead of leaving an empty section."""
+    if not pages:
+        return '_No indexable pages yet: every page carries `noindex`._'
     first = [url for url in dict.fromkeys(nav_urls) if url in pages]
     rest = sorted((url for url in pages if url not in first), key=lambda url: (url != '/', url))
     return '\n'.join(f'- [{pages[url][0]}]({site_url}{url}): {pages[url][1]}' for url in first + rest)

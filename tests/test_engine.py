@@ -476,6 +476,10 @@ class TestLlmsPages(Project):
         self.assertEqual([line.split('](')[0] for line in text.split('\n')], ['- [Talk', '- [Home', '- [Alpha', '- [Zeta'])
         self.assertIn('- [Talk](https://x.test/talk/): d', text)
 
+    def test_no_indexable_page_gives_a_sentence_instead_of_an_empty_section(self):
+        text = build.render_llms_pages({}, ['/'], 'https://x.test')
+        self.assertEqual(text, '_No indexable pages yet: every page carries `noindex`._')
+
     def build_llms(self, **site):
         fixtures.make_project(self.root, site=site or None)
         fixtures.write(self.root, 'src/static/llms.txt', '# {{site_name}}\n\n> {{site_description}}\n\n{{llms_pages}}\n')
