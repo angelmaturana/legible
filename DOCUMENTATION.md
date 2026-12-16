@@ -1,6 +1,6 @@
 # legible: technical reference
 
-`legible` turns the files in `src/` into a static site in `dist/`. This file is the reference for the engine and the data model; what changed between versions is in [`CHANGELOG.md`](CHANGELOG.md). The procedure for an AI is in [`AGENTS.md`](AGENTS.md); how to use the project is in [`README.md`](README.md). The standard expected for audits, design and engine changes is in [`SKILLS.md`](SKILLS.md), which links here instead of copying this reference.
+`legible` turns the files in `src/` into a static site in `dist/`. This file is the reference for the engine and the data model; fresh installation is described in [`docs/INSTALLATION.md`](docs/INSTALLATION.md), the final stabilization checks are recorded in [`docs/RELEASE_AUDIT.md`](docs/RELEASE_AUDIT.md), and what changed between versions is in [`CHANGELOG.md`](CHANGELOG.md). The procedure for an AI is in [`AGENTS.md`](AGENTS.md); how to use the project is in [`README.md`](README.md). The standard expected for audits, design and engine changes is in [`SKILLS.md`](SKILLS.md), which links here instead of copying this reference.
 
 ## What it is and what it is not
 
@@ -82,6 +82,8 @@ src/
     README.md                  reserved extension point; no override loader exists yet
 tests/                          fixtures, unit/integration tests and validator golden files
 docs/
+  INSTALLATION.md              fresh ZIP installation and first-run guide
+  RELEASE_AUDIT.md             final stabilization and distribution audit
   PROJECT_INTAKE.md            adaptive project interview and quick-start contract
   PRELAUNCH.md                 focused publication audit policy
   LEGAL_REVIEW.md              evidence-led legal information workflow

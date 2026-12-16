@@ -111,6 +111,14 @@ class TestFilesWritten(_Base):
         changed = sorted(k for k in after if before.get(k) != after[k])
         self.assertEqual(changed, ['pages/blog/choose-a-plumber/index.html', 'pages/blog/index.html'])
 
+    def test_existing_tmp_named_files_are_preserved(self):
+        temp_sentinel = self.root / 'src' / 'pages' / 'blog' / 'index.html.tmp'
+        temp_sentinel.write_text('user data; not a transaction temporary file', encoding='utf-8')
+        self.make(kit.article())
+        self.assertEqual(temp_sentinel.read_text(encoding='utf-8'),
+                         'user data; not a transaction temporary file')
+        self.assertEqual(list((self.root / 'src').rglob('.*.tmp')), [])
+
 
 if __name__ == '__main__':
     unittest.main()

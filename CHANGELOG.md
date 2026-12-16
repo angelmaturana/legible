@@ -6,6 +6,16 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ### Fixed
 
+- Hardened build-output cleanup against existing project directories, destination symlinks and unsafe path traversal; source symlinks in page/static trees are rejected before destructive output preparation.
+- Hardened theme and composition writes against symlinked project paths, and changed page generation to stage unique temporary files while preserving existing file permissions.
+
+### Added
+
+- Added fresh-installation guidance and a final release-stabilization audit record, including the starter publication gate, dependency contract, filesystem boundaries and distribution checklist.
+
+
+### Fixed
+
 - Display non-zero optimisation savings below the one-decimal reporting threshold as `<0.1%` (and tiny size increases as `>-0.1%`) instead of rounding a real change to `0.0%`.
 
 ### Changed

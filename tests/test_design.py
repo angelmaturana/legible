@@ -423,6 +423,52 @@ class TestThemeTool(test_site.TemplateCopy):
         self.assertEqual(snapshot(self.root), changed)
         self.assertNotEqual(changed, before)
 
+    def test_theme_refuses_a_symlinked_css_directory(self):
+        css_dir = self.root / 'src' / 'css'
+        moved = self.root / 'src' / 'css-original'
+        css_dir.rename(moved)
+        original_css = (moved / 'site.css').read_bytes()
+        external = self.root / 'external-css'
+        external.mkdir()
+        sentinel = external / 'site.css'
+        sentinel.write_text('external stylesheet must remain untouched', encoding='utf-8')
+        try:
+            css_dir.symlink_to(external, target_is_directory=True)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f'symlinks are unavailable: {exc}')
+        with self.assertRaisesRegex(design.Problem, 'symbolic link'):
+            design.apply_theme(self.root, 'orchard')
+        self.assertEqual(sentinel.read_text(encoding='utf-8'), 'external stylesheet must remain untouched')
+        self.assertEqual((moved / 'site.css').read_bytes(), original_css)
+
+    def test_composition_refuses_a_symlinked_page_target(self):
+        page = self.root / 'src' / 'pages' / 'external-page.html'
+        external = self.root / 'external-page.html'
+        external.write_text('<main>outside project</main>', encoding='utf-8')
+        try:
+            page.symlink_to(external)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f'symlinks are unavailable: {exc}')
+        before_css = (self.root / 'src/css/site.css').read_bytes()
+        with self.assertRaisesRegex(design.Problem, 'symbolic link'):
+            design.add_composition(self.root, 'gallery', page)
+        self.assertEqual((self.root / 'src/css/site.css').read_bytes(), before_css)
+        self.assertEqual(external.read_text(encoding='utf-8'), '<main>outside project</main>')
+
+    def test_remove_composition_refuses_symlinks_in_source_tree(self):
+        page = self.root / 'src' / 'pages' / 'linked.html'
+        external = self.root / 'outside.html'
+        external.write_text('<main>outside project</main>', encoding='utf-8')
+        try:
+            page.symlink_to(external)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f'symlinks are unavailable: {exc}')
+        before_css = (self.root / 'src/css/site.css').read_bytes()
+        with self.assertRaisesRegex(design.Problem, 'symbolic link'):
+            design.remove_composition(self.root, 'gallery')
+        self.assertEqual((self.root / 'src/css/site.css').read_bytes(), before_css)
+        self.assertEqual(external.read_text(encoding='utf-8'), '<main>outside project</main>')
+
     def test_multi_file_write_rolls_back_when_a_later_replacement_fails(self):
         first = self.root / 'src' / 'first.txt'
         second = self.root / 'src' / 'second.txt'

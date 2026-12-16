@@ -758,11 +758,18 @@ def _pages_root(page_path):
 
 def _discover_pages(root):
     """Read all page sources once and return published pages plus their private/reference routes."""
-    pages_dir = Path(root) / 'src' / 'pages'
+    root = Path(root)
+    src_dir = root / 'src'
+    pages_dir = src_dir / 'pages'
+    if src_dir.is_symlink() or pages_dir.is_symlink():
+        raise BuildError('src/ and src/pages/ must be real directories; symbolic links are not allowed.')
     discovered, routes = [], {}
+    # Check every path component, not only *.html files: pathlib does not recurse into symlinked
+    # directories by default, so searching only for HTML files would silently miss those links.
+    for source_path in pages_dir.rglob('*'):
+        if source_path.is_symlink():
+            raise BuildError(f'{source_path.relative_to(root)}: symbolic links are not allowed inside src/pages/.')
     for page_path in sorted(pages_dir.rglob('*.html')):
-        if page_path.is_symlink():
-            raise BuildError(f'{page_path.relative_to(root)}: symbolic links are not allowed inside src/pages/.')
         front, content = parse_front_matter(read_text(page_path))
         page_rel = _page_route(page_path, pages_dir)
         publish = _front_publish(front, page_path)
@@ -1105,18 +1112,66 @@ def print_report(banner, success, errors, warnings, generated, total_bytes, out,
     box.bottom()
 
 def check_out_dir(out, root):
-    """Abort if the output folder would put the project at risk (the build empties it entirely)."""
-    out = Path(out).resolve()
+    """Refuse output paths that could erase project files or follow a destination symlink.
+
+    ``dist/`` and ``.dev-dist/`` are the only existing directories inside a project root that the
+    build may replace. A new, not-yet-existing dedicated folder (for example ``release-preview/``)
+    is also allowed. Existing documentation, tests, configuration, source and metadata directories
+    are never treated as disposable build output.
+    """
     root = Path(root).resolve()
-    protected = [root / 'src', root / 'legible']
-    at_risk = (
-        out == root or out in root.parents
-        or any(out == p or p in out.parents for p in protected)
-        or any((out / p.name).exists() for p in protected)
-    )
-    if at_risk:
-        raise BuildError(f'the output folder {out} is the project, src/, legible/ or contains one of them, '
-                         'and would be emptied. Use a folder of its own, such as dist/.', label='BUILD ABORTED')
+    requested = Path(out).expanduser()
+    lexical_out = Path(os.path.abspath(os.fspath(requested)))
+    allowed_roots = {'dist', '.dev-dist'}
+
+    def abort(message):
+        raise BuildError(f'{message} Use dist/, .dev-dist/, a new dedicated folder, or an external output folder.',
+                         label='BUILD ABORTED')
+
+    # Inspect the caller's path before resolving it: resolve() alone would hide a symlink at the
+    # destination and could make the build empty the directory to which that link points.
+    try:
+        lexical_relative = lexical_out.relative_to(root)
+    except ValueError:
+        lexical_relative = None
+
+    if lexical_relative is not None:
+        if not lexical_relative.parts:
+            abort(f'the output folder {lexical_out} is the project root and would be emptied.')
+        current = root
+        for part in lexical_relative.parts:
+            current = current / part
+            if current.is_symlink():
+                abort(f'the output path {lexical_out} traverses a symbolic link ({current}).')
+
+        if lexical_relative.parts[0] not in allowed_roots:
+            current = root
+            for part in lexical_relative.parts:
+                current = current / part
+                if current.exists() or current.is_symlink():
+                    abort(f'the output folder {lexical_out} overlaps existing project content ({current}).')
+
+    resolved_out = lexical_out.resolve()
+    if resolved_out == root or resolved_out in root.parents:
+        abort(f'the output folder {resolved_out} is the project root or one of its parent folders.')
+
+    # A symlinked parent can make an apparently external path resolve back into the project.
+    try:
+        resolved_relative = resolved_out.relative_to(root)
+    except ValueError:
+        resolved_relative = None
+    if resolved_relative is not None:
+        if not resolved_relative.parts:
+            abort(f'the output folder {resolved_out} is the project root and would be emptied.')
+        if resolved_relative.parts[0] not in allowed_roots:
+            current = root
+            for part in resolved_relative.parts:
+                current = current / part
+                if current.exists() or current.is_symlink():
+                    abort(f'the output folder {resolved_out} overlaps existing project content ({current}).')
+
+    if resolved_out.exists() and not resolved_out.is_dir():
+        abort(f'the output path {resolved_out} exists and is not a directory.')
 
 
 def _read_required(root, rel_path):
@@ -1134,14 +1189,24 @@ def _prepare_output(root, out, minify):
     image optimisation report.
     """
     check_out_dir(out, root)
+    static_src = root / 'src' / 'static'
+    if static_src.is_symlink():
+        raise BuildError('src/static/ must be a real directory; symbolic links are not allowed.')
+    # Validate the complete static tree before clearing the previous build. A bad symlink must
+    # never turn a valid dist/ into a partial output just because it was discovered halfway through copying.
+    if static_src.exists():
+        for source_path in static_src.rglob('*'):
+            if source_path.is_symlink():
+                raise BuildError(f'src/static contains a symbolic link ({source_path.relative_to(root)}); '
+                                 'copy the asset into src/static/ instead of linking outside the project')
     if out.exists():
         for p in out.iterdir():
-            if p.is_dir():
-                shutil.rmtree(p)
-            else:
+            # Unlink symlinks themselves; never treat a symlink to a directory as a directory to clear.
+            if p.is_symlink() or not p.is_dir():
                 p.unlink()
+            else:
+                shutil.rmtree(p)
     out.mkdir(parents=True, exist_ok=True)
-    static_src = root / 'src' / 'static'
     image_report = image_optimizer.ImageReport()
     for p in static_src.rglob('*'):
         if p.is_symlink():

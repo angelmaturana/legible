@@ -62,6 +62,43 @@ class Problem(Exception):
     """A request that cannot be carried out; nothing has been written."""
 
 
+def _assert_safe_project_paths(root, paths):
+    """Reject project write targets outside the root or through symbolic links.
+
+    Design commands edit only project-owned files. Checking the lexical path before resolving it
+    prevents a symlinked parent (for example ``src/css``) from redirecting an otherwise valid
+    target outside the project. The check is deliberately performed before reading any target.
+    """
+    root = Path(root).resolve()
+    for raw_path in paths:
+        candidate = Path(raw_path)
+        if not candidate.is_absolute():
+            candidate = root / candidate
+        candidate = Path(os.path.abspath(os.fspath(candidate)))
+        try:
+            relative = candidate.relative_to(root)
+        except ValueError:
+            raise Problem(f'{raw_path} is outside the project root; symbolic links and external writes are not allowed') from None
+        if not relative.parts:
+            raise Problem('a design target must be a file inside the project; nothing was written')
+        current = root
+        for part in relative.parts:
+            current = current / part
+            if current.is_symlink():
+                raise Problem(f'{current.relative_to(root)} is a symbolic link; refusing to read or write outside the project')
+
+
+def _assert_safe_source_tree(root):
+    """Reject symlinks in src before a design operation reads project HTML files."""
+    src = Path(root).resolve() / 'src'
+    if src.is_symlink():
+        raise Problem('src/ must be a real directory; symbolic links are not allowed')
+    if src.exists():
+        for path in src.rglob('*'):
+            if path.is_symlink():
+                raise Problem(f'{path.relative_to(Path(root).resolve())} is a symbolic link; refusing to inspect the source tree')
+
+
 def header(text):
     """The `key: value` fields of the comment that opens a catalogue file (continuation lines are joined)."""
     found = HEADER_RE.match(text)
@@ -251,10 +288,12 @@ def _theme_metadata(slug, catalogue=CATALOGUE):
 
 def apply_theme(root, slug, catalogue=CATALOGUE):
     """Apply a theme to the project at `root`; validate all metadata before a transactional write."""
+    root = Path(root).resolve()
     decls, rules, _, values = _theme_metadata(slug, catalogue)
 
     paths = {k: root / 'src' / rel for k, rel in
              (('css', 'css/site.css'), ('site', 'data/site.json'), ('layout', 'layout.html'))}
+    _assert_safe_project_paths(root, paths.values())
     try:
         texts = {k: p.read_text(encoding='utf-8') for k, p in paths.items()}
     except OSError as exc:
@@ -443,7 +482,9 @@ def add_composition(root, slug, page=None, catalogue=CATALOGUE, before=None, aft
     notice = (f'<!-- SAMPLE COPY: composition {slug}; replace all sample text, links and image placeholders '
               f'with confirmed content, then remove this comment. -->')
     html = notice + '\n' + html
+    root = Path(root).resolve()
     css_path = root / 'src' / 'css' / 'site.css'
+    _assert_safe_project_paths(root, [css_path])
     try:
         css = css_path.read_text(encoding='utf-8')
     except OSError as exc:
@@ -458,10 +499,11 @@ def add_composition(root, slug, page=None, catalogue=CATALOGUE, before=None, aft
         writes.append((css_path, writes_css))
 
     if page is not None:
-        root_path = Path(root).resolve()
-        pages_path = (root_path / 'src' / 'pages').resolve()
+        root_path = root
+        pages_path = root_path / 'src' / 'pages'
         candidate = Path(page)
         candidate = candidate if candidate.is_absolute() else root_path / candidate
+        _assert_safe_project_paths(root_path, [candidate])
         try:
             page_path = candidate.resolve(strict=True)
         except OSError as exc:
@@ -489,7 +531,10 @@ def add_composition(root, slug, page=None, catalogue=CATALOGUE, before=None, aft
 def remove_composition(root, slug, catalogue=CATALOGUE):
     """Remove a composition's CSS transactionally and return pages that still use its classes."""
     read_composition(slug, catalogue)
+    root = Path(root).resolve()
     css_path = root / 'src' / 'css' / 'site.css'
+    _assert_safe_project_paths(root, [css_path])
+    _assert_safe_source_tree(root)
     css = css_path.read_text(encoding='utf-8')
     opening, closing = COMP_OPEN.format(slug), COMP_CLOSE.format(slug)
     if css.count(opening) != 1 or css.count(closing) != 1:

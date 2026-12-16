@@ -14,3 +14,8 @@ Thumbs.db
 
 # Cloudflare Wrangler local state
 .wrangler/
+
+# Local secrets and environment configuration
+.env
+.env.*
+!.env.example

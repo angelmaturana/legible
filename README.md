@@ -21,7 +21,7 @@ https://github.com/user-attachments/assets/4c84735e-574e-425b-b4a7-dbc89330c266
 
 The aim is predictable, inspectable output — not guaranteed rankings, indexing, rich results, traffic or AI citations. The included website is the Legible project itself, with product information and documentation. It starts in local-preview mode without a public domain; configure an owner-controlled HTTPS domain and switch to production only after the release and legal reviews.
 
-The technical reference — architecture, data model, marker catalogue, validator rules — lives in [`DOCUMENTATION.md`](DOCUMENTATION.md). The procedure an AI assistant follows to adapt the base is [`AGENTS.md`](AGENTS.md). For audits, distinctive design and engine changes, [`SKILLS.md`](SKILLS.md) sets the level of rigour expected (in Spanish).
+Fresh installation and first-run instructions are in [`docs/INSTALLATION.md`](docs/INSTALLATION.md); the stabilization record is [`docs/RELEASE_AUDIT.md`](docs/RELEASE_AUDIT.md). The technical reference — architecture, data model, marker catalogue, validator rules — lives in [`DOCUMENTATION.md`](DOCUMENTATION.md). The procedure an AI assistant follows to adapt the base is [`AGENTS.md`](AGENTS.md). For audits, distinctive design and engine changes, [`SKILLS.md`](SKILLS.md) sets the level of rigour expected (in Spanish).
 
 ## Requirements
 
@@ -30,6 +30,8 @@ The technical reference — architecture, data model, marker catalogue, validato
 - `bash` is only needed for the `legible/build.sh` convenience wrapper; the Python readiness command works without bash.
 
 ## Quick start
+
+For a fresh ZIP installation, see [`docs/INSTALLATION.md`](docs/INSTALLATION.md).
 
 Run these from the project root:
 
