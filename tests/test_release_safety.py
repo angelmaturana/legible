@@ -185,3 +185,20 @@ class TestPageSourceSymlinkSafety(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestDistributedScripts(unittest.TestCase):
+    """The documentation runs `./legible/build.sh`; Git must record it as executable."""
+
+    def test_build_sh_is_executable_in_the_git_index(self):
+        import shutil
+        import subprocess
+        repo = HERE.parent
+        if shutil.which('git') is None or not (repo / '.git').exists():
+            self.skipTest('not a Git checkout: file modes come from the archive')
+        result = subprocess.run(['git', 'ls-files', '-s', 'legible/build.sh'], cwd=repo,
+                                capture_output=True, text=True, check=False)
+        if result.returncode != 0 or not result.stdout:
+            self.skipTest('Git could not read the index')
+        self.assertTrue(result.stdout.startswith('100755 '),
+                        f'legible/build.sh must be committed with mode 100755, got: {result.stdout.split()[0]}')
