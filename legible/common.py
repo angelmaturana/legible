@@ -67,7 +67,7 @@ def load_site_config(root):
     try:
         config = json.loads(read_text(path)) if path.exists() else {}
     except (OSError, ValueError) as exc:
-        raise BuildError(f'could not read src/data/site.json: {exc}')
+        raise BuildError(f'could not read src/data/site.json: {exc}') from exc
     if not isinstance(config, dict):
         raise BuildError('src/data/site.json must contain a JSON object')
     for key, why in REMOVED_SETTINGS.items():

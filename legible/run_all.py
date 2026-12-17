@@ -241,7 +241,7 @@ def main():
         ).returncode
     except KeyboardInterrupt:
         print('\nServer interrupted by user.', file=sys.stderr, flush=True)
-        raise SystemExit(130)
+        raise SystemExit(130) from None
     raise SystemExit(code)
 
 

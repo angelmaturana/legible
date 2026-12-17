@@ -61,7 +61,8 @@ These are source-review findings, not a penetration test or a guarantee against 
 3. Hosts that run `bash legible/build.sh` report a failed build while the project is in `starter` mode: the gate exits 1 by design. Deploying the Legible website needs its real HTTPS URL and production mode, in `site.json` or as the host's `SITE_URL` and `PROJECT_MODE` build variables.
 4. The included project has no public domain yet. Do not remove `noindex` or unlock production until the owner configures and verifies the real HTTPS domain.
 5. Legal pages are deliberately unpublished drafts. Their applicability and final content must be determined for the actual deployment and reviewed by the responsible owner or qualified professional.
-6. The repository has an MIT license and a separate `NOTICE` for adapted theme inspiration. Preserve both in source distributions and substantial copies.
+6. `build.py`, `check_site.py` and `common.py` pass the documented `ruff` selection with complexity ≤ 10. Twenty functions in the modules added in 2.0.0 are still above that bound; they are covered by the suite and are a refactoring follow-up, not a known defect.
+7. The repository has an MIT license and a separate `NOTICE` for adapted theme inspiration. Preserve both in source distributions and substantial copies.
 
 ## Release-candidate acceptance checklist
 

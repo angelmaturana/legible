@@ -18,7 +18,7 @@ from urllib.parse import quote, unquote, urljoin, urlsplit
 sys.dont_write_bytecode = True  # importing check_site must not leave legible/__pycache__/
 
 from common import (__version__, BuildError, fail, get_git_commit_message, get_git_info, load_site_config, read_text,
-                    report_lines, resolve_site_url, write_text)
+                    resolve_site_url, write_text)
 import check_site
 import accessibility
 import images as image_optimizer
@@ -162,7 +162,7 @@ def load_site(root, site_url_override=None):
     try:
         entity = json.loads(read_text(root / 'src' / 'data' / 'entity.json'))
     except (OSError, ValueError) as exc:
-        raise BuildError(f'could not read src/data/entity.json: {exc}')
+        raise BuildError(f'could not read src/data/entity.json: {exc}') from exc
     if not isinstance(entity, list):
         raise BuildError('src/data/entity.json must contain a JSON list [...]')
     return Site(root=root, config=config, site_url=site_url, language=language, lang=lang, og_locale=og_locale,
@@ -195,12 +195,11 @@ def _replace_placeholders_in_json(obj, replacements):
     """Recursively replace {{placeholder}} in string values of a JSON object."""
     if isinstance(obj, dict):
         return {k: _replace_placeholders_in_json(v, replacements) for k, v in obj.items()}
-    elif isinstance(obj, list):
+    if isinstance(obj, list):
         return [_replace_placeholders_in_json(item, replacements) for item in obj]
-    elif isinstance(obj, str):
+    if isinstance(obj, str):
         return _apply_markers(obj, replacements)
-    else:
-        return obj
+    return obj
 
 def _json_str(value):
     """Value ready to go INSIDE a JSON string (quotes, backslashes and newlines escaped)."""
@@ -488,6 +487,50 @@ def render_contact_markers(email, phone_digits, whatsapp_link, ui):
     return {'{{contact_methods}}': methods, '{{footer_contact}}': footer, '{{whatsapp_float}}': float_button}
 
 
+_JPEG_SOF_MARKERS = frozenset({0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF})
+
+
+def _jpeg_next_segment(data, pos):
+    """`(marker, payload_start, length)` of the segment at `pos`, or None at the end of the headers or on damage.
+    A standalone marker (no payload) has length 0."""
+    if data[pos] != 0xFF:
+        return None
+    while pos < len(data) and data[pos] == 0xFF:
+        pos += 1
+    if pos >= len(data) or data[pos] in (0xD9, 0xDA):
+        return None
+    marker = data[pos]
+    pos += 1
+    if marker == 0x01 or 0xD0 <= marker <= 0xD7:
+        return marker, pos, 0
+    if pos + 2 > len(data):
+        return None
+    length = struct.unpack_from('>H', data, pos)[0]
+    if length < 2 or pos + length > len(data):
+        return None
+    return marker, pos, length
+
+
+def _jpeg_sof_size(data):
+    """`(width, height)` from the first Start Of Frame marker after SOI, or None."""
+    pos = 2
+    try:
+        while pos < len(data):
+            segment = _jpeg_next_segment(data, pos)
+            if segment is None:
+                return None
+            marker, pos, length = segment
+            if marker in _JPEG_SOF_MARKERS:
+                if length < 8:
+                    return None
+                height, width = struct.unpack_from('>HH', data, pos + 3)
+                return (width, height) if width and height else None
+            pos += length
+    except (IndexError, struct.error):
+        return None
+    return None
+
+
 def read_jpeg_size(path):
     """Read JPEG dimensions from a Start Of Frame marker using only marker parsing.
 
@@ -501,37 +544,9 @@ def read_jpeg_size(path):
     if not data.startswith(b'\xff\xd8'):
         return None, None, ('the image is not a JPEG (og:image:type is image/jpeg), so its size cannot be published: '
                             'save it as a JPEG of 1200×630 px')
-    pos = 2
-    sof_markers = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
-    try:
-        while pos < len(data):
-            if data[pos] != 0xFF:
-                raise ValueError('invalid marker stream')
-            while pos < len(data) and data[pos] == 0xFF:
-                pos += 1
-            if pos >= len(data):
-                break
-            marker = data[pos]
-            pos += 1
-            if marker == 0xD9 or marker == 0xDA:
-                break
-            if marker == 0x01 or 0xD0 <= marker <= 0xD7:
-                continue
-            if pos + 2 > len(data):
-                break
-            length = struct.unpack_from('>H', data, pos)[0]
-            if length < 2 or pos + length > len(data):
-                break
-            if marker in sof_markers:
-                if length < 8:
-                    break
-                height, width = struct.unpack_from('>HH', data, pos + 3)
-                if width and height:
-                    return width, height, None
-                break
-            pos += length
-    except (IndexError, struct.error, ValueError):
-        pass
+    size = _jpeg_sof_size(data)
+    if size:
+        return size[0], size[1], None
     return None, None, 'the JPEG dimensions could not be read: use a valid JPEG of 1200×630 px'
 
 
@@ -668,7 +683,7 @@ def compose_page(front, content, layout_text, header_text, footer_text, entity_n
             page_json = json.loads(_apply_markers(m.group(1).strip(), json_table))
         except ValueError as e:
             raise BuildError(f'page {page_rel}: the JSON-LD block is not valid JSON ({e}). '
-                             f'Fix the block in the page, or the value a marker inserts into it.')
+                             f'Fix the block in the page, or the value a marker inserts into it.') from e
         content = (content[:m.start()] + content[m.end():]).strip()
     content = _apply_markers(content, {k: html.escape(v, quote=True) for k, v in page_values.items()})
     table = {
@@ -822,20 +837,27 @@ def _same_site_route(value, site_url, page_rel='/'):
     if not value.startswith('/') and not urlsplit(value).scheme and not urlsplit(value).netloc:
         page_url = site_url.rstrip('/') + (page_rel if page_rel.startswith('/') else '/' + page_rel)
         value = urljoin(page_url, value)
-    parts = urlsplit(value)
+    path = _same_site_path(urlsplit(value), base)
+    if path is None:
+        return None
+    return _normal_route(path)
+
+
+def _same_site_path(parts, base):
+    """The raw path of a split URL that points at this site, or None for another site or scheme."""
     if parts.netloc:
         # Protocol-relative links to this site are internal too; they must not bypass the exclusion check.
         if parts.netloc.lower() != base.netloc.lower() or (parts.scheme and parts.scheme.lower() not in ('http', 'https')):
             return None
-        path = parts.path or '/'
-    elif parts.scheme:
+        return parts.path or '/'
+    if parts.scheme or not parts.path.startswith('/'):
         return None
-    else:
-        path = parts.path
-        if not path.startswith('/'):
-            return None
-    path = unquote(path)
-    path = posixpath.normpath(path)
+    return parts.path
+
+
+def _normal_route(path):
+    """Decode and normalise a site path into the route of its page."""
+    path = posixpath.normpath(unquote(path))
     if not path.startswith('/'):
         path = '/' + path
     # A direct index.html URL maps to the same route as its directory index page.
@@ -1114,6 +1136,44 @@ def print_report(banner, success, errors, warnings, generated, total_bytes, out,
     box.empty()
     box.bottom()
 
+_OUTPUT_ROOTS = frozenset({'dist', '.dev-dist'})
+
+
+def _abort_output(message):
+    raise BuildError(f'{message} Use dist/, .dev-dist/, a new dedicated folder, or an external output folder.',
+                     label='BUILD ABORTED')
+
+
+def _relative_or_none(path, root):
+    try:
+        return path.relative_to(root)
+    except ValueError:
+        return None
+
+
+def _refuse_existing_project_content(out, relative, root):
+    """Outside dist/ and .dev-dist/, no component of the output path may already exist in the project."""
+    if relative.parts[0] in _OUTPUT_ROOTS:
+        return
+    current = root
+    for part in relative.parts:
+        current = current / part
+        if current.exists() or current.is_symlink():
+            _abort_output(f'the output folder {out} overlaps existing project content ({current}).')
+
+
+def _check_lexical_output(lexical_out, relative, root):
+    """Checks on the path as the caller wrote it, before any symlink is resolved."""
+    if not relative.parts:
+        _abort_output(f'the output folder {lexical_out} is the project root and would be emptied.')
+    current = root
+    for part in relative.parts:
+        current = current / part
+        if current.is_symlink():
+            _abort_output(f'the output path {lexical_out} traverses a symbolic link ({current}).')
+    _refuse_existing_project_content(lexical_out, relative, root)
+
+
 def check_out_dir(out, root):
     """Refuse output paths that could erase project files or follow a destination symlink.
 
@@ -1123,58 +1183,27 @@ def check_out_dir(out, root):
     are never treated as disposable build output.
     """
     root = Path(root).resolve()
-    requested = Path(out).expanduser()
-    lexical_out = Path(os.path.abspath(os.fspath(requested)))
-    allowed_roots = {'dist', '.dev-dist'}
-
-    def abort(message):
-        raise BuildError(f'{message} Use dist/, .dev-dist/, a new dedicated folder, or an external output folder.',
-                         label='BUILD ABORTED')
+    lexical_out = Path(os.path.abspath(os.fspath(Path(out).expanduser())))
 
     # Inspect the caller's path before resolving it: resolve() alone would hide a symlink at the
     # destination and could make the build empty the directory to which that link points.
-    try:
-        lexical_relative = lexical_out.relative_to(root)
-    except ValueError:
-        lexical_relative = None
-
+    lexical_relative = _relative_or_none(lexical_out, root)
     if lexical_relative is not None:
-        if not lexical_relative.parts:
-            abort(f'the output folder {lexical_out} is the project root and would be emptied.')
-        current = root
-        for part in lexical_relative.parts:
-            current = current / part
-            if current.is_symlink():
-                abort(f'the output path {lexical_out} traverses a symbolic link ({current}).')
-
-        if lexical_relative.parts[0] not in allowed_roots:
-            current = root
-            for part in lexical_relative.parts:
-                current = current / part
-                if current.exists() or current.is_symlink():
-                    abort(f'the output folder {lexical_out} overlaps existing project content ({current}).')
+        _check_lexical_output(lexical_out, lexical_relative, root)
 
     resolved_out = lexical_out.resolve()
     if resolved_out == root or resolved_out in root.parents:
-        abort(f'the output folder {resolved_out} is the project root or one of its parent folders.')
+        _abort_output(f'the output folder {resolved_out} is the project root or one of its parent folders.')
 
     # A symlinked parent can make an apparently external path resolve back into the project.
-    try:
-        resolved_relative = resolved_out.relative_to(root)
-    except ValueError:
-        resolved_relative = None
+    resolved_relative = _relative_or_none(resolved_out, root)
     if resolved_relative is not None:
         if not resolved_relative.parts:
-            abort(f'the output folder {resolved_out} is the project root and would be emptied.')
-        if resolved_relative.parts[0] not in allowed_roots:
-            current = root
-            for part in resolved_relative.parts:
-                current = current / part
-                if current.exists() or current.is_symlink():
-                    abort(f'the output folder {resolved_out} overlaps existing project content ({current}).')
+            _abort_output(f'the output folder {resolved_out} is the project root and would be emptied.')
+        _refuse_existing_project_content(resolved_out, resolved_relative, root)
 
     if resolved_out.exists() and not resolved_out.is_dir():
-        abort(f'the output path {resolved_out} exists and is not a directory.')
+        _abort_output(f'the output path {resolved_out} exists and is not a directory.')
 
 
 def _read_required(root, rel_path):
@@ -1182,7 +1211,56 @@ def _read_required(root, rel_path):
     try:
         return read_text(Path(root) / rel_path)
     except OSError as exc:
-        raise BuildError(f'could not read {rel_path}: {exc}')
+        raise BuildError(f'could not read {rel_path}: {exc}') from exc
+
+
+def _static_symlink_error(path, root):
+    return BuildError(f'src/static contains a symbolic link ({path.relative_to(root)}); '
+                      'copy the asset into src/static/ instead of linking outside the project')
+
+
+def _check_static_tree(root, static_src):
+    """Validate the complete static tree before clearing the previous build. A bad symlink must never turn a
+    valid dist/ into a partial output just because it was discovered halfway through copying."""
+    if static_src.is_symlink():
+        raise BuildError('src/static/ must be a real directory; symbolic links are not allowed.')
+    if static_src.exists():
+        for source_path in static_src.rglob('*'):
+            if source_path.is_symlink():
+                raise _static_symlink_error(source_path, root)
+
+
+def _empty_output(out):
+    if out.exists():
+        for p in out.iterdir():
+            # Unlink symlinks themselves; never treat a symlink to a directory as a directory to clear.
+            if p.is_symlink() or not p.is_dir():
+                p.unlink()
+            else:
+                shutil.rmtree(p)
+    out.mkdir(parents=True, exist_ok=True)
+
+
+def _copy_static_file(p, target, image_report, relative):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if p.suffix.lower() in TEXT_STATIC_SUFFIXES:
+        write_text(target, read_text(p))  # text files leave with LF even if the source has CRLF
+    elif p.suffix.lower() in image_optimizer.IMAGE_SUFFIXES:
+        image_optimizer.optimize_static_file(p, target, image_report, relative.as_posix())
+    else:
+        target.write_bytes(p.read_bytes())
+
+
+def _write_css(root, out, minify):
+    css_dst = out / 'css' / 'site.css'
+    css_dst.parent.mkdir(parents=True, exist_ok=True)
+    css_text = _read_required(root, 'src/css/site.css')
+    css_size_before = len(css_text.encode('utf-8'))
+    if minify:
+        css_text = minify_css(css_text)
+    css_size_after = len(css_text.encode('utf-8'))
+    write_text(css_dst, css_text)
+    return css_size_before, css_size_after
 
 
 def _prepare_output(root, out, minify):
@@ -1193,46 +1271,16 @@ def _prepare_output(root, out, minify):
     """
     check_out_dir(out, root)
     static_src = root / 'src' / 'static'
-    if static_src.is_symlink():
-        raise BuildError('src/static/ must be a real directory; symbolic links are not allowed.')
-    # Validate the complete static tree before clearing the previous build. A bad symlink must
-    # never turn a valid dist/ into a partial output just because it was discovered halfway through copying.
-    if static_src.exists():
-        for source_path in static_src.rglob('*'):
-            if source_path.is_symlink():
-                raise BuildError(f'src/static contains a symbolic link ({source_path.relative_to(root)}); '
-                                 'copy the asset into src/static/ instead of linking outside the project')
-    if out.exists():
-        for p in out.iterdir():
-            # Unlink symlinks themselves; never treat a symlink to a directory as a directory to clear.
-            if p.is_symlink() or not p.is_dir():
-                p.unlink()
-            else:
-                shutil.rmtree(p)
-    out.mkdir(parents=True, exist_ok=True)
+    _check_static_tree(root, static_src)
+    _empty_output(out)
     image_report = image_optimizer.ImageReport()
     for p in static_src.rglob('*'):
         if p.is_symlink():
-            raise BuildError(f'src/static contains a symbolic link ({p.relative_to(root)}); '
-                             'copy the asset into src/static/ instead of linking outside the project')
+            raise _static_symlink_error(p, root)
         if p.is_file():
             relative = p.relative_to(static_src)
-            target = out / relative
-            target.parent.mkdir(parents=True, exist_ok=True)
-            if p.suffix.lower() in TEXT_STATIC_SUFFIXES:
-                write_text(target, read_text(p))  # text files leave with LF even if the source has CRLF
-            elif p.suffix.lower() in image_optimizer.IMAGE_SUFFIXES:
-                image_optimizer.optimize_static_file(p, target, image_report, relative.as_posix())
-            else:
-                target.write_bytes(p.read_bytes())
-    css_dst = out / 'css' / 'site.css'
-    css_dst.parent.mkdir(parents=True, exist_ok=True)
-    css_text = _read_required(root, 'src/css/site.css')
-    css_size_before = len(css_text.encode('utf-8'))
-    if minify:
-        css_text = minify_css(css_text)
-    css_size_after = len(css_text.encode('utf-8'))
-    write_text(css_dst, css_text)
+            _copy_static_file(p, out / relative, image_report, relative)
+    css_size_before, css_size_after = _write_css(root, out, minify)
     return css_size_before, css_size_after, image_report
 
 

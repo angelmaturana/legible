@@ -16,6 +16,7 @@ would require lossy transcoding or implementing the complete codec.  This module
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import re
 import shutil
@@ -766,10 +767,8 @@ def _write_atomic(path: Path, data: bytes) -> None:
         os.chmod(temporary, 0o644)
         Path(temporary).replace(path)
     except Exception:
-        try:
+        with contextlib.suppress(OSError):
             Path(temporary).unlink(missing_ok=True)
-        except OSError:
-            pass
         raise
 
 

@@ -26,7 +26,7 @@ from urllib.parse import urlsplit
 
 
 sys.dont_write_bytecode = True  # importing this module must not leave legible/__pycache__/
-from common import BuildError, fail, get_git_info, load_site_config, read_text, report_lines, resolve_site_url
+from common import BuildError, fail, get_git_info, load_site_config, read_text, resolve_site_url
 from reporting import Box as _Box, REPORT_BANNER
 import accessibility
 import legal_review
@@ -1267,23 +1267,22 @@ def _main_entity_type(root):
     return ''
 
 
-def _prelaunch_site_json(root, url_given):
-    """Return source-level findings, grouping fields that belong to one business decision."""
-    found = []
-    config = load_site_config(root)
-    project_mode = config.get('project_mode', 'production')
-    configured_url = bool(config.get('site_url') or url_given)
-    if project_mode == 'starter':
-        if not configured_url:
-            found.append(('src/data/site.json',
-                          'the public domain is not configured; local preview uses the reserved .invalid origin',
-                          'set the real HTTPS site_url and switch project_mode to "production" before deployment'))
-        else:
-            found.append(('src/data/site.json',
-                          'project_mode is still "starter"; public pages remain noindex',
-                          'after confirming the domain and release content, switch project_mode to "production"'))
+def _prelaunch_mode(config, url_given):
+    """The publication gate of a starter project: no domain yet, or a domain but still noindex."""
+    if config.get('project_mode', 'production') != 'starter':
+        return []
+    if not (config.get('site_url') or url_given):
+        return [('src/data/site.json',
+                 'the public domain is not configured; local preview uses the reserved .invalid origin',
+                 'set the real HTTPS site_url and switch project_mode to "production" before deployment')]
+    return [('src/data/site.json',
+             'project_mode is still "starter"; public pages remain noindex',
+             'after confirming the domain and release content, switch project_mode to "production"')]
 
-    # These define the public identity and cannot be published as starter values.
+
+def _prelaunch_identity(config, url_given):
+    """These define the public identity and cannot be published as starter values."""
+    found = []
     for key in ('site_url', 'site_name', 'site_description'):
         if key == 'site_url' and url_given:
             continue
@@ -1295,20 +1294,29 @@ def _prelaunch_site_json(root, url_given):
         elif (key == 'site_name' or (key == 'site_description' and key in config)) and not str(value or '').strip():
             found.append(('src/data/site.json', f'"{key}" is missing or empty',
                           f'provide a real value for "{key}"'))
+    return found
 
-    # A configured channel must be real. Blank optional channels are fine; sample values are not.
+
+def _prelaunch_contact(root, config):
+    """A configured channel must be real. Blank optional channels are fine; sample values are not."""
     contact_keys = [key for key in ('contact_email', 'phone_e164') if config.get(key) == SAMPLE_VALUES[key]]
     has_contact = any(str(config.get(key) or '').strip() and config.get(key) != SAMPLE_VALUES[key]
                       for key in ('contact_email', 'phone_e164'))
     if contact_keys:
         labels = ' and '.join(f'"{key}"' for key in contact_keys)
-        found.append(('src/data/site.json', f'{labels} still contain example contact values',
-                      'replace each published sample contact with a real value, or leave that channel empty'))
-    elif not has_contact and _main_entity_type(root) not in ('SoftwareApplication', 'SoftwareSourceCode'):
-        found.append(('src/data/site.json',
-                      "no real email or phone is configured; confirm that the project's primary conversion route is real and available",
-                      "confirm the applicable conversion route (for example an existing booking, demo, repository, registration or external order page); add a contact method only when it is part of the project's goal"))
+        return [('src/data/site.json', f'{labels} still contain example contact values',
+                 'replace each published sample contact with a real value, or leave that channel empty')]
+    if not has_contact and _main_entity_type(root) not in ('SoftwareApplication', 'SoftwareSourceCode'):
+        return [('src/data/site.json',
+                 "no real email or phone is configured; confirm that the project's primary conversion route is real and available",
+                 "confirm the applicable conversion route (for example an existing booking, demo, repository, registration or external order page); add a contact method only when it is part of the project's goal")]
+    return []
 
+
+def _prelaunch_site_json(root, url_given):
+    """Return source-level findings, grouping fields that belong to one business decision."""
+    config = load_site_config(root)
+    found = _prelaunch_mode(config, url_given) + _prelaunch_identity(config, url_given) + _prelaunch_contact(root, config)
     # Location is conditional: only the business owner can determine whether a physical location applies.
     location_keys = [key for key in ('city', 'region', 'country_code') if config.get(key) == SAMPLE_VALUES[key]]
     if location_keys:
@@ -1398,6 +1406,38 @@ def prelaunch_severity(finding):
 _prelaunch_severity = prelaunch_severity
 
 
+# Which source-level finding a generated occurrence of a sample value belongs to: the marker key, and the text
+# that identifies its finding about src/data/site.json.
+_SOURCE_FINDING_MARKS = {
+    'site_url': '"site_url"', 'site_name': '"site_name"', 'site_description': '"site_description"',
+    'contact_email': 'contact', 'phone_e164': 'contact',
+    'city': 'location field(s)', 'region': 'location field(s)', 'country_code': 'location field(s)',
+    'legal_name': 'legal field(s)', 'legal_tax_id': 'legal field(s)', 'legal_address': 'legal field(s)',
+    'legal_jurisdiction': 'legal field(s)',
+}
+
+
+def _source_finding_index(found, key):
+    """Index of the last site.json finding that a generated occurrence of `key` belongs to, or None."""
+    mark = _SOURCE_FINDING_MARKS.get(key)
+    source = None
+    for index, (file, finding, _action) in enumerate(found):
+        if mark is not None and file == 'src/data/site.json' and mark in finding:
+            source = index
+    return source
+
+
+def _incomplete_output_finding(out):
+    """A finding when `out` is not a complete built site, otherwise None."""
+    if not out.is_dir():
+        message = 'the built folder does not exist, so generated output could not be audited'
+    elif not (out / 'index.html').is_file():
+        message = 'the built folder does not contain index.html, so it is not a complete site output'
+    else:
+        return None
+    return (str(out), message, 'run python3 legible/check_site.py --readiness to rebuild and recheck')
+
+
 def prelaunch_findings(root, out, site_url_override=None):
     """Return unique `(file, finding, action)` items for the prepublication audit.
 
@@ -1407,40 +1447,19 @@ def prelaunch_findings(root, out, site_url_override=None):
     root, out = Path(root), Path(out)
     url_given = bool(site_url_override or os.environ.get('SITE_URL'))
     found = _prelaunch_site_json(root, url_given) + _prelaunch_pages(root, out)
-    if not out.is_dir() or not (out / 'index.html').is_file():
-        if not out.is_dir():
-            message = 'the built folder does not exist, so generated output could not be audited'
-        else:
-            message = 'the built folder does not contain index.html, so it is not a complete site output'
-        found.append((str(out), message,
-                      'run python3 legible/check_site.py --readiness to rebuild and recheck'))
+    incomplete = _incomplete_output_finding(out)
+    if incomplete:
+        found.append(incomplete)
         return found
 
-    output_findings = _prelaunch_output(out)
     # Generated occurrences are evidence for their source-level task, not additional tasks.
-    for output_finding in output_findings:
-        _output_file, message, _action, key = output_finding
-        source = None
-        for index, item in enumerate(found):
-            if item[0] != 'src/data/site.json':
-                continue
-            if key == 'site_url' and '"site_url"' in item[1]:
-                source = index
-            elif key == 'site_name' and '"site_name"' in item[1]:
-                source = index
-            elif key in ('contact_email', 'phone_e164') and 'contact' in item[1]:
-                source = index
-            elif key in ('city', 'region', 'country_code') and 'location field(s)' in item[1]:
-                source = index
-            elif key in ('legal_name', 'legal_tax_id', 'legal_address', 'legal_jurisdiction') and 'legal field(s)' in item[1]:
-                source = index
-            elif key == 'site_description' and '"site_description"' in item[1]:
-                source = index
-        if source is not None:
-            item = found[source]
-            found[source] = (item[0], item[1] + '; generated occurrences: ' + message, item[2])
+    for output_file, message, action, key in _prelaunch_output(out):
+        source = _source_finding_index(found, key)
+        if source is None:
+            found.append((output_file, message, action))
         else:
-            found.append((output_finding[0], message, _action))
+            file, finding, source_action = found[source]
+            found[source] = (file, finding + '; generated occurrences: ' + message, source_action)
     return found
 
 
@@ -1543,7 +1562,7 @@ def print_check_report(success, errors, warnings, n_pages, check_time, git_branc
     box.bottom()
 
 
-def main(argv=None):
+def _argument_parser():
     ap = argparse.ArgumentParser(description='Validate a compiled site or build a unified readiness report.')
     ap.add_argument('--dir', default=None, help='compiled folder (default: dist/ in the project)')
     ap.add_argument('--site-url', default=None, help='public https URL (default: SITE_URL or site_url in site.json)')
@@ -1564,62 +1583,60 @@ def main(argv=None):
                     help='do not minify generated CSS during --readiness build')
     ap.add_argument('--allow-not-ready', action='store_true',
                     help='return success for local development when only publication tasks block readiness; technical failures still fail')
-    args = ap.parse_args(argv)
-    if args.dir is None:  # resolved at call time, so a caller that points REPO elsewhere never writes the real dist/
-        args.dir = str(REPO / 'dist')
+    return ap
 
-    if args.readiness:
-        if args.prelaunch or args.legal_review:
-            return fail(BuildError('--readiness cannot be combined with --prelaunch or --legal-review; it already includes both inventories', label=''))
-        if args.show_build_report and args.format == 'json':
-            return fail(BuildError('--show-build-report requires the text report format', label=''))
-        try:
-            import readiness
-            report = readiness.create_readiness_report(
-                REPO, out_dir=args.dir, site_url_override=args.site_url,
-                strict=args.strict, minify=args.minify,
-            )
-            exit_code = readiness.readiness_exit_code(report, allow_not_ready=args.allow_not_ready)
-            show_build_report = args.show_build_report or os.environ.get(
-                'LEGIBLE_SHOW_BUILD_REPORT', '').strip().lower() in {'1', 'true', 'yes', 'on'}
-            readiness.print_readiness_report(
-                report, args.format, exit_code=exit_code, allow_not_ready=args.allow_not_ready,
-                include_build_report=show_build_report)
-            return exit_code
-        except (BuildError, OSError, ValueError, RuntimeError) as exc:
-            return fail(exc)
 
-    if args.format != 'text' or args.minify is not None or args.allow_not_ready or args.show_build_report:
-        return fail(BuildError('--format, --minify, --no-minify, --show-build-report and --allow-not-ready are only available together with --readiness', label=''))
-
-    if args.legal_review:
-        try:
-            _inventory, report = legal_review.legal_review_report(REPO)
-            print(report, end='')
-            return 0
-        except (OSError, ValueError) as exc:
-            return fail(exc)
-
+def _run_readiness(args):
+    """`--readiness`: one build and every check, as text or JSON."""
+    if args.prelaunch or args.legal_review:
+        return fail(BuildError('--readiness cannot be combined with --prelaunch or --legal-review; it already includes both inventories', label=''))
+    if args.show_build_report and args.format == 'json':
+        return fail(BuildError('--show-build-report requires the text report format', label=''))
     try:
-        site_url = resolve_site_url(load_site_config(REPO), args.site_url)
-    except BuildError as exc:
+        import readiness
+        report = readiness.create_readiness_report(
+            REPO, out_dir=args.dir, site_url_override=args.site_url,
+            strict=args.strict, minify=args.minify,
+        )
+        exit_code = readiness.readiness_exit_code(report, allow_not_ready=args.allow_not_ready)
+        show_build_report = args.show_build_report or os.environ.get(
+            'LEGIBLE_SHOW_BUILD_REPORT', '').strip().lower() in {'1', 'true', 'yes', 'on'}
+        readiness.print_readiness_report(
+            report, args.format, exit_code=exit_code, allow_not_ready=args.allow_not_ready,
+            include_build_report=show_build_report)
+        return exit_code
+    except (BuildError, OSError, ValueError, RuntimeError) as exc:
         return fail(exc)
-    out = Path(args.dir)
-    if args.prelaunch:
-        findings = prelaunch_findings(REPO, out, args.site_url)
-        print_prelaunch_report(findings)
-        summary = prelaunch_summary(findings)
-        return 1 if summary['status'] == 'NOT READY' else 0
-    errors, warnings = run_checks(out, site_url)
+
+
+def _run_legal_review():
+    try:
+        _inventory, report = legal_review.legal_review_report(REPO)
+        print(report, end='')
+        return 0
+    except (OSError, ValueError) as exc:
+        return fail(exc)
+
+
+def _print_visual_review_notes(out):
+    """Non-blocking review notes about the generated stylesheet (the blocking errors come from run_checks)."""
     css_file = out / 'css' / 'site.css'
-    if css_file.is_file():
-        try:
-            visual_review = accessibility.audit_stylesheet(read_text(css_file), source='css/site.css')
-            review_text = accessibility.format_review_notes(visual_review, source='css/site.css')
-            if review_text:
-                print(review_text)
-        except (OSError, UnicodeError):
-            pass  # The blocking error is already included by run_checks().
+    if not css_file.is_file():
+        return
+    try:
+        visual_review = accessibility.audit_stylesheet(read_text(css_file), source='css/site.css')
+        review_text = accessibility.format_review_notes(visual_review, source='css/site.css')
+        if review_text:
+            print(review_text)
+    except (OSError, UnicodeError):
+        pass  # The blocking error is already included by run_checks().
+
+
+def _run_validation(args, site_url):
+    """The default mode: validate the compiled folder and print the report."""
+    out = Path(args.dir)
+    errors, warnings = run_checks(out, site_url)
+    _print_visual_review_notes(out)
     n_pages = len(list(out.rglob('*.html'))) if out.is_dir() else 0
     success = len(errors) == 0 and (not args.strict or len(warnings) == 0)
     check_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
@@ -1627,6 +1644,27 @@ def main(argv=None):
 
     print_check_report(success, errors, warnings, n_pages, check_time, git_branch, git_commit, out, args.strict)
     return 0 if success else 1
+
+
+def main(argv=None):
+    args = _argument_parser().parse_args(argv)
+    if args.dir is None:  # resolved at call time, so a caller that points REPO elsewhere never writes the real dist/
+        args.dir = str(REPO / 'dist')
+    if args.readiness:
+        return _run_readiness(args)
+    if args.format != 'text' or args.minify is not None or args.allow_not_ready or args.show_build_report:
+        return fail(BuildError('--format, --minify, --no-minify, --show-build-report and --allow-not-ready are only available together with --readiness', label=''))
+    if args.legal_review:
+        return _run_legal_review()
+    try:
+        site_url = resolve_site_url(load_site_config(REPO), args.site_url)
+    except BuildError as exc:
+        return fail(exc)
+    if args.prelaunch:
+        findings = prelaunch_findings(REPO, Path(args.dir), args.site_url)
+        print_prelaunch_report(findings)
+        return 1 if prelaunch_summary(findings)['status'] == 'NOT READY' else 0
+    return _run_validation(args, site_url)
 
 
 if __name__ == '__main__':

@@ -293,7 +293,7 @@ def legal_inventory(root):
     except FileNotFoundError:
         config = {}
     except (OSError, ValueError) as exc:
-        raise ValueError(f'could not read src/data/site.json: {exc}')
+        raise ValueError(f'could not read src/data/site.json: {exc}') from exc
     if not isinstance(config, dict):
         raise ValueError('src/data/site.json must contain a JSON object')
 
