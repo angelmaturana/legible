@@ -636,7 +636,7 @@ python3 legible/check_site.py --prelaunch # auditoría: bloqueantes, condicional
 
 **Mensaje final (modelo):**
 
-> Sitio de Casa Lola construido (3 páginas + legales). Tests: OK. `check_site.py --readiness`: OK. `--prelaunch`: informa del estado real y enumera los elementos bloqueantes, condicionales y opcionales. Política de rastreadores de IA: pendiente de tu decisión (ahora permite todo). Las páginas legales son plantillas, no asesoría legal.
+> Sitio de Casa Lola construido (3 páginas + legales). Tests: OK. `check_site.py --readiness`: informa del estado real (NOT READY, READY WITH REVIEW o READY; en modo `starter`, PREVIEW READY — PUBLICATION PENDING, que sale con 1 por diseño) y enumera las tareas bloqueantes, condicionales y opcionales. `--readiness` es el informe unificado; `--prelaunch` sigue siendo la auditoría centrada en la publicación. Política de rastreadores de IA: pendiente de tu decisión (ahora permite todo). Las páginas legales son plantillas, no asesoría legal.
 
 ---
 

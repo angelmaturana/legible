@@ -46,7 +46,7 @@ The detailed guide defines all 23 types, sector examples, functional-support bou
 
 ## What you change
 
-- `src/data/site.json`: project lifecycle mode (`starter`/`production`), name, optional domain, language, description, applicable contact/place/legal facts, `nav` and `legal_nav`. The repository ships the real Legible project website in starter mode; never invent owner details.
+- `src/data/site.json`: project lifecycle mode (`starter`/`production`), name, optional domain, language, description, applicable contact/place/legal facts, `nav` and `legal_nav`. The repository ships the real Legible project website in starter mode; never invent owner details. Keep `starter` for a new site: never switch to `production` on your own, only when the owner gives a real HTTPS domain and confirms publication.
 - `src/data/entity.json`: the real Schema.org `@type` of the main node (`#business`).
 - `src/pages/`: one folder per page. Copy `example/` for a new page; that reference has `publish: false`, so keep it excluded while drafting and change it to `publish: true` only when the content is ready. Remove its old menu/link references or update them before exclusion. Source-only drafts remain in `src/` and do not enter `dist/`.
 - `src/css/site.css`: the active project stylesheet; colour values belong in `:root` only. Never duplicate contrast math or policy: `legible/accessibility.py` is the single source of truth. Text roles must meet 4.5:1; functional graphics, icons and control boundaries must meet 3:1. Respect transparent overlays by composing them over their real opaque backdrop. Do not waive or weaken a failing rule to make a theme pass.
@@ -56,7 +56,7 @@ The detailed guide defines all 23 types, sector examples, functional-support bou
 **Design decision (before editing pages):** select the closest blueprint by audience and conversion goal, then run `python3 -B -I legible/design.py plan <blueprint> [--theme <theme>] [--format json]`. The command combines the validated blueprint, selected theme and ordered composition guidance without writing files. Owner-provided brand assets, palette or explicit direction outrank theme suggestions; otherwise the blueprint's first theme suggestion is the default, not a mandatory choice.
 - **Page structure:** use the plan's order, author the hero and final conversion section for the real business, and include a conditional middle section only when its `include_if` evidence exists and no `omit_if` condition applies. A blueprint is a planning contract, not an HTML template.
 - **Visual implementation:** apply the selected theme with `python3 -B -I legible/design.py theme <name>`, then add only the selected compositions using `add <composition> --page <page> --before/--after <id>`. Place them in blueprint order. The script is **run, never edited**; replace all sample text, links and image placeholders, then remove the `SAMPLE COPY` comment. Do not add a section merely to fill space.
-- Brand asset contract: exactly one favicon at `src/static/favicon.ico`, declared by the only `rel="icon"` link. `src/static/images/` contains `logo.svg`, `og-image.jpg` and `apple-touch-icon.png`. Theme changes never rewrite these files.
+- Brand asset contract: exactly one favicon at `src/static/favicon.ico`, declared by the only `rel="icon"` link. `src/static/images/` contains `logo.svg`, `og-image.jpg` and `apple-touch-icon.png`. Theme changes never rewrite these files. The shipped `logo.svg` is Legible's own and made for dark backgrounds (its "i" is white): replace it with the owner's logo and check it against the chosen theme's background.
 
 ## Rules
 
@@ -83,6 +83,8 @@ python3 legible/check_site.py --readiness --minify --strict  # one build + unifi
 python3 legible/check_site.py --legal-review               # focused source inventory; not a compliance verdict
 python3 legible/check_site.py --prelaunch                  # focused publication-only audit for an existing dist/
 ```
+
+In `starter` mode the readiness command exits 1 by design (`PREVIEW READY — PUBLICATION PENDING`): the publication gate is locked until a real domain and `production` mode exist. That is not a failure to fix. Report the status as shown and do not change `project_mode`, `site_url` or any check to make it exit 0.
 
 `bash legible/build.sh` is the deployment wrapper for the same readiness pipeline. `python3 legible/run_all.py` is the development orchestrator: tests, readiness, then local server; it tolerates publication blockers and non-strict `REVIEW` warnings, but preserves technical `FAIL` results and strict-mode failures. `python3 legible/build.py --all` remains available as a lower-level build-engine command, but do not run it before `--readiness`: that would build `dist/` twice.
 
