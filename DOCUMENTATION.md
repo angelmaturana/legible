@@ -112,7 +112,7 @@ The starter's identity assets have one canonical set of files and paths. These n
 | `src/static/images/og-image.jpg` | JPEG, 1200×630 | Open Graph, Twitter and Schema.org `image`; Open Graph declares `image/jpeg`. |
 | `src/static/images/apple-touch-icon.png` | PNG, 180×180 | The `rel="apple-touch-icon"` link. |
 
-The theme tool changes CSS tokens and theme metadata only; it never creates, swaps, converts or modifies brand images. Do not add a second favicon or restore alternate/obsolete site-logo and social-image paths. The repository-level `readme-logo.svg` is solely README artwork, outside `src/static/` and outside production output.
+The theme tool changes CSS tokens and theme metadata only; it never creates, swaps, converts or modifies brand images. Do not add a second favicon or restore alternate/obsolete site-logo and social-image paths. The repository-level `readme-logo.svg`, `legible-temas.mp4` and `legible-temas.jpg` are solely README material, outside `src/static/` and outside production output.
 
 ## Lossless image optimisation
 

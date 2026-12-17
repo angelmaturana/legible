@@ -15,6 +15,10 @@
 
 https://github.com/user-attachments/assets/4c84735e-574e-425b-b4a7-dbc89330c266
 
+**New in 2.0: one site, twelve designs.** The same content rebuilt with each theme by `python3 legible/design.py theme <name>` (22 s, click to play):
+
+[![The Legible home page shown in twelve themes, one after another](legible-temas.jpg)](legible-temas.mp4)
+
 ## Overview
 
 `legible` turns the files in `src/` into a static website for one main entity: a business, a project or a person. It generates page metadata, Schema.org JSON-LD, a sitemap, `robots.txt` and `llms.txt`, then validates the compiled output against a built-in checklist.
@@ -174,7 +178,7 @@ The starter has one favicon and one canonical path for each brand image. Keep th
 | `src/static/images/og-image.jpg` | 1200×630 social preview used by Open Graph, Twitter and Schema.org `image`. |
 | `src/static/images/apple-touch-icon.png` | 180×180 Apple home-screen icon. |
 
-Do not add alternate favicon formats or restore old logo/social-image paths. Theme changes never rewrite brand assets. The root `readme-logo.svg` is only artwork for this repository's README; it is not a site asset and is never copied into `dist/`.
+Do not add alternate favicon formats or restore old logo/social-image paths. Theme changes never rewrite brand assets. The root `readme-logo.svg`, `legible-temas.mp4` and `legible-temas.jpg` are only material for this repository's README; they are not site assets and are never copied into `dist/`.
 
 ## Lossless image optimisation
 
