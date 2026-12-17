@@ -204,7 +204,7 @@ The readiness gate exits non-zero for `NOT READY`, so a host that checks the exi
 
 ## Versioning
 
-`legible` follows [Semantic Versioning](https://semver.org/). The current version is `__version__` in [`legible/common.py`](legible/common.py) and appears in the build report; each release is a Git tag `vX.Y.Z`, and every change is listed in [`CHANGELOG.md`](CHANGELOG.md). A change that makes an existing site stop building is a new MAJOR version and is marked **Breaking** in the changelog.
+`legible` follows [Semantic Versioning](https://semver.org/). The current version is `__version__` in [`legible/common.py`](legible/common.py) and appears in the build report; each release is a Git tag `vX.Y.Z`, and every change is listed in [`CHANGELOG.md`](CHANGELOG.md). A change that makes an existing site stop building is a new MAJOR version and is marked **Breaking** in the changelog. To move a 1.0.x site to 2.0, follow [Upgrading from 1.0.x](docs/COMPATIBILITY.md#upgrading-from-10x).
 
 ## Contributing
 

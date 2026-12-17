@@ -1,6 +1,6 @@
 # legible: technical reference
 
-`legible` turns the files in `src/` into a static site in `dist/`. This file is the reference for the engine and the data model; fresh installation is described in [`docs/INSTALLATION.md`](docs/INSTALLATION.md), the final stabilization checks are recorded in [`docs/RELEASE_AUDIT.md`](docs/RELEASE_AUDIT.md), and what changed between versions is in [`CHANGELOG.md`](CHANGELOG.md). The procedure for an AI is in [`AGENTS.md`](AGENTS.md); how to use the project is in [`README.md`](README.md). The standard expected for audits, design and engine changes is in [`SKILLS.md`](SKILLS.md), which links here instead of copying this reference.
+`legible` turns the files in `src/` into a static site in `dist/`. This file is the reference for the engine and the data model; fresh installation is described in [`docs/INSTALLATION.md`](docs/INSTALLATION.md), the final stabilization checks are recorded in [`docs/RELEASE_AUDIT.md`](docs/RELEASE_AUDIT.md), what changed between versions is in [`CHANGELOG.md`](CHANGELOG.md), and the steps to move a 1.0.x site to 2.0 are in [Upgrading from 1.0.x](docs/COMPATIBILITY.md#upgrading-from-10x). The procedure for an AI is in [`AGENTS.md`](AGENTS.md); how to use the project is in [`README.md`](README.md). The standard expected for audits, design and engine changes is in [`SKILLS.md`](SKILLS.md), which links here instead of copying this reference.
 
 ## What it is and what it is not
 
@@ -90,7 +90,7 @@ docs/
   READINESS.md                 unified Phase 5 project-readiness report
   REPORTING.md                 shared terminal-report layout, width and compatibility rules
   PIPELINE.md                  module ownership, result contracts and single-pass orchestration
-  COMPATIBILITY.md             retained contracts, intentional changes and regression coverage
+  COMPATIBILITY.md             retained contracts, upgrading from 1.0.x, intentional changes and regression coverage
   design/
     README.md                  catalogue guide and authoring contract
     previews/                  manual static previews; not runtime resources or build inputs
@@ -156,7 +156,7 @@ The regular `python3 legible/build.py --all` invokes the same implementation aut
 
 | Key | Meaning |
 |---|---|
-| `project_mode` | `starter` or `production`. The default project is Legible itself and starts in `starter`; production builds require the owner to switch explicitly to `production`. |
+| `project_mode` | `starter` or `production`. The default project is Legible itself and starts in `starter`; production builds require the owner to switch explicitly to `production`. The `PROJECT_MODE` environment variable overrides it without editing `site.json` (see "Default website and project modes"). |
 | `site_url`, `site_name`, `site_description`, `language`, `theme_color` | Identity. `site_url` is `https://` with no trailing slash. In `starter` mode an empty URL uses the reserved `https://legible.invalid` origin only for local preview; `theme_color` equals `--bg` in `:root`. |
 | `contact_email`, `phone_e164`, `whatsapp_message` | Contact. All optional: an empty one removes everything that uses it |
 | `city`, `region`, `country_code` | Place. `country_code` is ISO 3166-1 alpha-2 (the base ships `XX` on purpose) |
