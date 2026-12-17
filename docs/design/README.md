@@ -8,6 +8,8 @@ Legible separates three complementary decisions:
 
 The catalogue contains **12 themes, 10 page blueprints and 20 compositions**. It is intentionally finite: select and combine existing pieces before proposing another catalogue item.
 
+**Credits.** The idea of a theme catalogue, so that generated sites do not converge on one look, comes from [Hallmark](https://github.com/Nutlope/hallmark) (`/hallmark`, MIT). This catalogue is Legible's own implementation: Python standard library only, system fonts, no Node.js, no client-side JavaScript and no motion. `orchard`, `desk` and `sticker` adapt colour values and design notes from Hallmark's Garden, Coral and Sticker themes; see [`NOTICE`](../../NOTICE).
+
 ## Ownership and locations
 
 The runtime catalogue is owned by the engine and stored in [`legible/resources/design/`](../../legible/resources/design/): `themes/`, `blueprints/` and `compositions/`. Executable tooling remains in `legible/`; it reads these resources but does not mix them with Python modules.

@@ -1,7 +1,7 @@
 ---
 title: Legible Design System: Themes and Layouts
 description: Explore 12 visual themes, 10 intent-led page blueprints and 20 reusable section compositions, with built-in contrast checks and token-based palette samples.
-updated: 2026-12-15
+updated: 2026-12-17
 ---
 
 <script type="application/ld+json">
@@ -112,6 +112,11 @@ python3 -B -I legible/design.py plan saas --theme cobalt --format json
 python3 -B -I legible/design.py theme cobalt
 python3 -B -I legible/design.py add features --page src/pages/index.html --after capabilities-title</code></pre>
     <p>The plan command does not create pages, select unverified claims or decide that optional content exists. It produces a structured hand-off for the author. The owner remains the authority on facts, legal details, brand assets and the final design direction.</p>
+  </section>
+
+  <section class="section page-width" aria-labelledby="credits-title">
+    <h2 id="credits-title">Credits</h2>
+    <p>The idea of dealing each site its own theme comes from <a href="https://github.com/Nutlope/hallmark">Hallmark</a>, a design skill for AI coding agents released under the MIT License. Legible's catalogue is its own implementation of that idea, written for the Python standard library: no Node.js, no client-side JavaScript, no web fonts and no motion. The <code>orchard</code>, <code>desk</code> and <code>sticker</code> themes adapt colour values and design notes from Hallmark's Garden, Coral and Sticker themes; the repository's <code>NOTICE</code> file carries the attribution.</p>
   </section>
 
 </main>

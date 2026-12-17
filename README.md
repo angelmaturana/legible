@@ -85,7 +85,7 @@ The repository has explicit ownership boundaries:
 
 See [`docs/design/README.md`](docs/design/README.md#ownership-and-locations), [`DOCUMENTATION.md`](DOCUMENTATION.md#structure) and [`src/design/overrides/README.md`](src/design/overrides/README.md) for the full ownership contract.
 
-The idea comes from [Hallmark](https://www.usehallmark.com/) (`/hallmark`), a design skill for AI coding agents that deals each project a theme so that generated sites stop converging on one look. `legible`'s themes and compositions are **our own implementation** of that idea, built to `legible`'s rules:
+The idea comes from [Hallmark](https://github.com/Nutlope/hallmark) (`/hallmark`), a design skill for AI coding agents that deals each project a theme so that generated sites stop converging on one look. `legible`'s themes and compositions are **our own implementation** of that idea, built to `legible`'s rules:
 
 | | Hallmark | `legible` |
 |---|---|---|
