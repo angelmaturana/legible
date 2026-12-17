@@ -4,9 +4,13 @@ The tests that use it never read the template in `src/` (only the smoke, adaptat
 site that renames or removes the sample pages keeps a working suite.
 """
 import json
+import os
 import struct
 import zlib
 from pathlib import Path
+
+# The caller's PROJECT_MODE would override every fixture's project_mode: keep it out of the tests.
+os.environ.pop('PROJECT_MODE', None)
 
 # Small but complete, accessible palette for engine fixtures. Engine tests intentionally use a
 # minimal site rather than the production template; it must still satisfy the engine's mandatory design contract.

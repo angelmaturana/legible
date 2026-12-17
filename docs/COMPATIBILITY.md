@@ -8,7 +8,7 @@ This document records the compatibility boundaries checked during the Legible 2.
 - **Project inputs:** `src/data/site.json`, `src/data/entity.json`, page folders, page front matter, documented markers, layout and partial slots remain the source model. No key, marker or slot was removed or renamed; a site without `project_mode` builds as `production`. What a 1.0.x site must still change is listed under [Upgrading from 1.0.x](#upgrading-from-10x).
 - **Build API:** `build.build()` continues to return `True` or `False`. `BuildDiagnostics` is optional and is used by orchestration to exchange structured build results.
 - **Validator API:** `check_site.run_checks()` retains its `(errors, warnings)` tuple. `run_checks_detailed()` and `prelaunch_severity()` are additive; `_prelaunch_severity` remains as a compatibility alias.
-- **CLI:** the established build, validator, design, page-generation and development entry points remain available. `SITE_URL`, `CSS_MINIFY` and `CHECK_STRICT` remain recognised.
+- **CLI:** the established build, validator, design, page-generation and development entry points remain available. `SITE_URL`, `CSS_MINIFY` and `CHECK_STRICT` remain recognised; `PROJECT_MODE` is new and optional.
 - **Output:** the generated site remains static HTML, CSS, images, sitemap, robots and `llms.txt`. No client-side JavaScript, database, CMS or server-side form processor is introduced.
 - **Publication flags:** pages remain published by default for existing projects; `publish: false` is an explicit opt-out. The home page and 404 page cannot be excluded.
 - **Design resources:** themes, blueprints and compositions are additive engine resources. Project-specific edits remain in `src/`; the shared catalogue remains read-only during site adaptation.
@@ -50,7 +50,7 @@ The 12-theme regression matrix exercises stylesheet structure, accessibility and
 
 ## Verification record for this regression pass
 
-- The complete suite (`python3 -B -m unittest discover tests`) ran as one process on Python 3.10.20 and on Python 3.13: **997 tests: 993 passed, 4 skipped, 0 failed** on both. Three skips are checks of the former sample-business base, which no longer applies because `src/` holds the Legible website; one needs symbolic links.
+- The complete suite (`python3 -B -m unittest discover tests`) ran as one process on Python 3.10.20 and on Python 3.13: **1001 tests: 997 passed, 4 skipped, 0 failed** on both. Three skips are checks of the former sample-business base, which no longer applies because `src/` holds the Legible website; one needs symbolic links.
 - The theme matrix in `tests/test_design.py` (stylesheet, accessibility and build checks with every composition) passed for all 12 themes.
 - All 10 blueprints passed `design.py blueprint validate`.
 - All 20 compositions passed an independent build plus strict validation.

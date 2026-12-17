@@ -42,6 +42,7 @@ The design release: twelve themes, ten page blueprints and twenty section compos
 
 ### Added
 
+- `PROJECT_MODE` environment variable (`starter` or `production`) that overrides `project_mode` in `site.json`, like `SITE_URL` overrides `site_url`. A host can build the repository as a production site without editing `site.json`, and one repository can serve several sites. An empty value counts as not set; an invalid one is a build error that names the variable; `production` still requires a real HTTPS URL.
 - Added fresh-installation guidance and a final release-stabilization audit record, including the starter publication gate, dependency contract, filesystem boundaries and distribution checklist.
 - Added `--no-minify` and `--allow-not-ready` to the readiness CLI. The latter is for local development orchestration only: it does not change the displayed `NOT READY` state and never masks technical or strict-mode failures.
 - Added `python3 legible/check_site.py --readiness`, a unified report that builds once, runs the generated-output validator once, and combines build, SEO/site integrity, automated accessibility, publication, identity, conversion, content and legal-review results. It supports human-readable and JSON output, strict warning promotion, and explicitly documents that READY is not legal, SEO-ranking or full accessibility certification.

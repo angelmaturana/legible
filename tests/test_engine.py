@@ -25,6 +25,7 @@ REPO = Path(__file__).resolve().parent.parent
 LEGIBLE = REPO / 'legible'
 
 os.environ.pop('SITE_URL', None)  # the caller's environment must not leak into the tests
+os.environ.pop('PROJECT_MODE', None)
 sys.dont_write_bytecode = True  # tests must not leave legible/__pycache__/
 sys.path.insert(0, str(LEGIBLE))
 sys.path.insert(0, str(Path(__file__).resolve().parent))

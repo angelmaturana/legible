@@ -82,7 +82,7 @@ El flujo de `build()` (carga y validación de `site.json` → marcadores → com
 | Front matter | `title`, `description` (obligatorios), `updated`, `robots`, `canonical` (`auto`/`none`), `active`. Una línea `clave: valor`; **sin valores multilínea ni YAML** |
 | Nodo principal | En `entity.json`, `@id` terminado en `/#business`, `@type` libre (texto o lista) |
 | Rutas | `pages/x/index.html` → `/x/`; `index.html` → `/`; `404.html` → `/404.html` |
-| CLI y entorno | Contratos de `build.py`, `check_site.py`, `new_page.py`, `design.py`, `dev.py` y `run_all.py`; variables `SITE_URL`, `CSS_MINIFY`, `CHECK_STRICT`; códigos de salida 0 (ok) y 1 (error, validación fallida o warning con `--strict`) |
+| CLI y entorno | Contratos de `build.py`, `check_site.py`, `new_page.py`, `design.py`, `dev.py` y `run_all.py`; variables `SITE_URL`, `PROJECT_MODE`, `CSS_MINIFY`, `CHECK_STRICT`; códigos de salida 0 (ok) y 1 (error, validación fallida o warning con `--strict`) |
 | Formato de errores | `✗ <LABEL>: <mensaje>` con **fichero y arreglo nombrados** |
 | Idiomas | `en` y `es` (`LANGUAGES` + tabla `UI` con las mismas claves) |
 
@@ -235,7 +235,7 @@ Con `--all` los warnings **también fallan**, así que un warning nuevo es, en l
 ### 6.4 Tests (`unittest`)
 
 - **Aislamiento.** Los tests de motor y validador usan `fixtures.make_project` en un directorio temporal y **no leen `src/`**: un sitio que renombra o borra páginas de ejemplo conserva la suite verde. Solo `test_site.py` lee la plantilla.
-- **Entorno.** `os.environ.pop('SITE_URL')` al arrancar; sin red, sin reloj real, sin dependencias.
+- **Entorno.** `os.environ.pop('SITE_URL')` y `os.environ.pop('PROJECT_MODE')` al arrancar; sin red, sin reloj real, sin dependencias.
 - **Nombre = comportamiento** (`test_without_an_email_the_legal_pages_stop_the_build_and_name_the_page_and_the_fix`). Un error nuevo se prueba comprobando que **nombra fichero y arreglo**.
 - **Duración.** No prometas un tiempo fijo para la suite: la matriz de diseño vuelve a ejecutar las comprobaciones de hoja de estilos, accesibilidad y humo para cada tema combinado con todas las composiciones, además de construir cada composición por separado bajo el validador estricto. Nada de dormir ni de levantar servidores nuevos para acelerar una prueba.
 - **Salida silenciada** con `contextlib.redirect_stdout(io.StringIO())`.

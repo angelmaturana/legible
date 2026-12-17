@@ -3,12 +3,14 @@
 import contextlib
 import io
 import json
+import os
 import re
 import shutil
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -186,6 +188,56 @@ class StarterProjectTests(unittest.TestCase):
         findings = check_site.prelaunch_findings(self.root, self.root / 'dist')
         self.assertFalse(any('public domain is not configured' in item[1] for item in findings))
         self.assertFalse(any('project_mode is still' in item[1] for item in findings))
+
+
+class EnvironmentOverrideTests(unittest.TestCase):
+    """SITE_URL and PROJECT_MODE let one repository build as a preview on one host and a production site on another."""
+
+    setUp = StarterProjectTests.setUp
+    config = StarterProjectTests.config
+
+    def environ(self, **values):
+        base = {k: v for k, v in os.environ.items() if k not in ('SITE_URL', 'PROJECT_MODE')}
+        base.update(values)
+        return mock.patch.dict(os.environ, base, clear=True)
+
+    def test_project_mode_from_the_environment_replaces_site_json(self):
+        self.assertEqual(self.config()['project_mode'], 'starter')
+        with self.environ(PROJECT_MODE=' Production '):
+            self.assertEqual(common.load_site_config(self.root)['project_mode'], 'production')
+        with self.environ(PROJECT_MODE=''):
+            self.assertEqual(common.load_site_config(self.root)['project_mode'], 'starter')
+
+    def test_an_invalid_environment_mode_is_rejected_and_named(self):
+        with self.environ(PROJECT_MODE='demo'), self.assertRaises(common.BuildError) as ctx:
+            common.load_site_config(self.root)
+        self.assertIn('PROJECT_MODE environment variable', str(ctx.exception))
+        self.assertIn("'demo'", str(ctx.exception))
+
+    def test_production_from_the_environment_still_requires_a_real_https_url(self):
+        with self.environ(PROJECT_MODE='production'), self.assertRaises(common.BuildError) as ctx:
+            build.build(self.root, out_dir=self.root / 'dist', minify=True, no_validate=True)
+        self.assertIn('https://', str(ctx.exception))
+        self.assertFalse((self.root / 'dist').exists(), 'a refused configuration must not write output')
+        with self.environ(PROJECT_MODE='production', SITE_URL='http://legible.example.test'), \
+                self.assertRaises(common.BuildError):
+            common.resolve_site_url(common.load_site_config(self.root))
+
+    def test_site_url_and_project_mode_from_the_environment_publish_the_starter_unchanged(self):
+        with self.environ(PROJECT_MODE='production', SITE_URL='https://legible.example.test'), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            ok = build.build(self.root, out_dir=self.root / 'dist', minify=True, no_validate=False)
+            findings = check_site.prelaunch_findings(self.root, self.root / 'dist')
+            report = readiness.create_readiness_report(self.root, out_dir=self.root / 'dist-ready', minify=True)
+        self.assertTrue(ok)
+        home = (self.root / 'dist/index.html').read_text(encoding='utf-8')
+        self.assertIn('index, follow, max-snippet', home)
+        self.assertIn('https://legible.example.test/', home)
+        self.assertNotIn('legible.invalid', home)
+        self.assertFalse(any('public domain is not configured' in item[1] or 'project_mode is still' in item[1]
+                             for item in findings))
+        self.assertNotEqual(report['status'], 'NOT READY')
+        self.assertEqual(self.config()['project_mode'], 'starter', 'the override must not rewrite site.json')
 
 
 if __name__ == '__main__':

@@ -1356,7 +1356,7 @@ options:
   --no-validate         skip the validator (not allowed with --all)
   --strict              warnings also fail the build
 
-environment: SITE_URL, CSS_MINIFY, CHECK_STRICT'''
+environment: SITE_URL, PROJECT_MODE, CSS_MINIFY, CHECK_STRICT'''
 
 
 def _env_enabled(environ, name):

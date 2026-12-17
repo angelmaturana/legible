@@ -44,7 +44,7 @@ bash legible/build.sh
 
 Open `http://localhost:3001/` while the server runs (not with `file://`: internal links are absolute paths). Stop it with `Ctrl+C`.
 
-The included Legible website starts with `project_mode: starter` and no public `site_url`. Local builds use the reserved `https://legible.invalid` origin and mark pages `noindex`. Before publishing, set the real HTTPS `site_url`, change `project_mode` to `production` and complete the prepublication review. `SITE_URL` overrides the configured URL for CI/previews but does not switch the mode.
+The included Legible website starts with `project_mode: starter` and no public `site_url`. Local builds use the reserved `https://legible.invalid` origin and mark pages `noindex`. Before publishing, set the real HTTPS `site_url`, change `project_mode` to `production` and complete the prepublication review. On a host you can leave `site.json` as it is and set the build variables `SITE_URL` (the URL) and `PROJECT_MODE=production` (the mode) instead; `SITE_URL` alone never switches the mode. The same repository can then build several sites, each with its own URL.
 
 ## Build a site with an AI
 
@@ -190,6 +190,7 @@ Publish `dist/` to any static host (Cloudflare Pages, GitHub Pages, Netlify, Ren
 Build command:      bash legible/build.sh
 Publish directory:  dist
 Environment:        SITE_URL=https://your-domain.com
+                    PROJECT_MODE=production
 ```
 
 The readiness gate exits non-zero for `NOT READY`, so a host that checks the exit code will not publish a project with blocking publication tasks. `build.sh` does not run tests or start a server. The included `wrangler.toml` serves `dist/` as static assets on Cloudflare Workers (`npx wrangler deploy` after a build); change its `name` or delete it if you deploy elsewhere. Details and alternatives (unminified output, non-fatal warnings) are in [`DOCUMENTATION.md`](DOCUMENTATION.md).

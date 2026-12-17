@@ -59,7 +59,10 @@ REMOVED_SETTINGS = {
 
 
 def load_site_config(root):
-    """Load `<root>/src/data/site.json`; a missing file is an empty configuration."""
+    """Load `<root>/src/data/site.json`; a missing file is an empty configuration.
+
+    A non-empty PROJECT_MODE environment variable replaces `project_mode`, so one repository can be built as a
+    starter preview on one host and as a production site on another (set it together with SITE_URL)."""
     path = Path(root) / 'src' / 'data' / 'site.json'
     try:
         config = json.loads(read_text(path)) if path.exists() else {}
@@ -70,9 +73,11 @@ def load_site_config(root):
     for key, why in REMOVED_SETTINGS.items():
         if key in config:
             raise BuildError(f'src/data/site.json: "{key}" was removed: {why}. Delete it.')
-    mode = str(config.get('project_mode', 'production')).strip().lower()
+    env_mode = os.environ.get('PROJECT_MODE', '').strip()
+    source = 'the PROJECT_MODE environment variable' if env_mode else 'src/data/site.json: project_mode'
+    mode = (env_mode or str(config.get('project_mode', 'production'))).strip().lower()
     if mode not in PROJECT_MODES:
-        raise BuildError('src/data/site.json: project_mode must be \"starter\" or \"production\"')
+        raise BuildError(f'{source} must be \"starter\" or \"production\" (current value: {mode!r})')
     config['project_mode'] = mode
     return config
 

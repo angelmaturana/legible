@@ -32,6 +32,7 @@ Environment defaults:
   CSS_MINIFY=FALSE      Disable CSS minification (default: enabled)
   CHECK_STRICT=FALSE    Disable strict warning promotion (default: enabled)
   SITE_URL              Override site_url from src/data/site.json
+  PROJECT_MODE          Override project_mode (starter or production) from src/data/site.json
 EOF
 }
 

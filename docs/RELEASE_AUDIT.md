@@ -42,7 +42,7 @@ These are source-review findings, not a penetration test or a guarantee against 
 - Runtime and test code use the Python standard library plus Legible's own sibling modules.
 - No third-party import dependency, dependency manifest or package installation step is required by the inspected source tree.
 - Supported minimum: Python 3.10, as declared by `MIN_PYTHON` in `legible/common.py`.
-- The complete suite ran as one process on Python 3.10.20 and on Python 3.13 (2026-12-16): 997 tests, 993 passed, 4 skipped, 0 failed on both. The minimum version is therefore verified at runtime, not only at syntax level.
+- The complete suite ran as one process on Python 3.10.20 and on Python 3.13 (2026-12-16): 1001 tests, 997 passed, 4 skipped, 0 failed on both. The minimum version is therefore verified at runtime, not only at syntax level.
 - The candidate ZIP was extracted into a new directory and checked independently. `check_site.py --readiness --allow-not-ready --minify` passed its technical checks and reported the intended starter state. `design.py blueprint validate` validated all 10 blueprints. The local server returned HTTP 200 for `/` and `/architecture/`, and HTTP 404 with the custom page for a missing route. The final extracted archive also passed 31 focused safety/write-boundary tests.
 - Focused regression groups were run for filesystem safety, page generation, design tools, build, image optimisation, accessibility, reporting, readiness, legal review, publication, validator rules and documentation contracts. The recorded groups passed: 93 tests; 308 tests (304 passed, 4 skipped); 168 tests; 71 tests; 53 tests; 29 final-documentation/security tests; and 31 security/write-boundary tests from the extracted candidate. Some groups intentionally overlap, so these counts must not be added as a unique test total. The complete suite was later run as one process, as recorded above; running it once more on the maintainer's machine remains good practice.
 
@@ -58,7 +58,7 @@ These are source-review findings, not a penetration test or a guarantee against 
 
 1. Python 3.10 and 3.13 passed the complete suite. Other interpreters between them were not run.
 2. The test suite takes about one minute. It no longer writes into the repository's own `dist/`.
-3. Hosts that run `bash legible/build.sh` report a failed build while the project is in `starter` mode: the gate exits 1 by design. Deploying the Legible website needs its real HTTPS `site_url` and `project_mode: production`.
+3. Hosts that run `bash legible/build.sh` report a failed build while the project is in `starter` mode: the gate exits 1 by design. Deploying the Legible website needs its real HTTPS URL and production mode, in `site.json` or as the host's `SITE_URL` and `PROJECT_MODE` build variables.
 4. The included project has no public domain yet. Do not remove `noindex` or unlock production until the owner configures and verifies the real HTTPS domain.
 5. Legal pages are deliberately unpublished drafts. Their applicability and final content must be determined for the actual deployment and reviewed by the responsible owner or qualified professional.
 6. The repository has an MIT license and a separate `NOTICE` for adapted theme inspiration. Preserve both in source distributions and substantial copies.

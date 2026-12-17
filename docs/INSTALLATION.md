@@ -71,7 +71,7 @@ Before a public deployment:
 
 1. Obtain and control the domain that will host the site.
 2. Set `site_url` in `src/data/site.json` to the real HTTPS origin (or provide `SITE_URL` for the build environment).
-3. Change `project_mode` from `starter` to `production`.
+3. Change `project_mode` from `starter` to `production` (or provide `PROJECT_MODE=production` for the build environment).
 4. Review the real site's pages, identity, contact channels, assets, external services and conversion paths.
 5. Decide which legal notices and policies apply to the actual owner, hosting, forms, analytics and other deployed services. Complete and review only the pages that apply; do not invent legal identity or processing facts.
 6. Run the strict readiness/prepublication checks and resolve every blocking item.
