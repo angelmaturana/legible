@@ -208,6 +208,12 @@ class EnvironmentOverrideTests(unittest.TestCase):
         with self.environ(PROJECT_MODE=''):
             self.assertEqual(common.load_site_config(self.root)['project_mode'], 'starter')
 
+    def test_the_environment_mode_ignores_case_and_surrounding_spaces(self):
+        for value, expected in (('PRODUCTION', 'production'), ('production', 'production'),
+                                ('\tProduction\n', 'production'), ('STARTER', 'starter'), (' Starter ', 'starter')):
+            with self.subTest(value=value), self.environ(PROJECT_MODE=value):
+                self.assertEqual(common.load_site_config(self.root)['project_mode'], expected)
+
     def test_an_invalid_environment_mode_is_rejected_and_named(self):
         with self.environ(PROJECT_MODE='demo'), self.assertRaises(common.BuildError) as ctx:
             common.load_site_config(self.root)

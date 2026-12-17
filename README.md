@@ -44,7 +44,7 @@ bash legible/build.sh
 
 Open `http://localhost:3001/` while the server runs (not with `file://`: internal links are absolute paths). Stop it with `Ctrl+C`.
 
-The included Legible website starts with `project_mode: starter` and no public `site_url`. Local builds use the reserved `https://legible.invalid` origin and mark pages `noindex`. Before publishing, set the real HTTPS `site_url`, change `project_mode` to `production` and complete the prepublication review. On a host you can leave `site.json` as it is and set the build variables `SITE_URL` (the URL) and `PROJECT_MODE=production` (the mode) instead; `SITE_URL` alone never switches the mode. The same repository can then build several sites, each with its own URL.
+The included Legible website starts with `project_mode: starter` and no public `site_url`. Local builds use the reserved `https://legible.invalid` origin and mark pages `noindex`. Before publishing, set the real HTTPS `site_url`, change `project_mode` to `production` and complete the prepublication review. On a host you can leave `site.json` as it is and set the build variables `SITE_URL` (the URL) and `PROJECT_MODE=production` (the mode, in any case: `PRODUCTION` works too) instead; `SITE_URL` alone never switches the mode. The same repository can then build several sites, each with its own URL.
 
 ## Build a site with an AI
 
