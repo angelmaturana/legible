@@ -338,7 +338,7 @@ Front matter primero; JSON-LD con marcadores (nunca URLs ni fechas a mano); cont
 - **Imágenes:** `alt` real y breve (≤ 125; decorativas, `alt=""`), `width` y `height` siempre, `loading="lazy"` bajo el primer pantallazo, `loading="eager"` + `fetchpriority="high"` solo en el elemento LCP, `decoding="async"`.
 - **Enlaces internos:** rutas **absolutas** con barra final (`/contact/`), nunca `http://`, nunca relativas; las anclas deben existir.
 - **Externos:** `https://`; con `target="_blank"`, siempre `rel="noopener noreferrer"`.
-- **`mailto:` y `tel:` bien formados.** Con teléfono hay enlace `tel:` además del de WhatsApp.
+- **`mailto:` y `tel:` bien formados.** El teléfono (`phone_e164`) da `tel:`; WhatsApp solo aparece con `whatsapp_e164`.
 - **Cada página fuera de menú/pie** necesita ≥ 1 enlace **contextual** desde el `<main>` de otra página.
 - **Datos por marcador** (`{{site_name}}`, `{{contact_email}}`, `{{page_url}}`, `{{ui_*}}`…). Si una página usa `{{contact_email}}` y el email está vacío, el build falla nombrando la página: es intencionado.
 

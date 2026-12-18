@@ -112,6 +112,8 @@ The starter's identity assets have one canonical set of files and paths. These n
 | `src/static/images/og-image.jpg` | JPEG, 1200×630 | Open Graph, Twitter and Schema.org `image`; Open Graph declares `image/jpeg`. |
 | `src/static/images/apple-touch-icon.png` | PNG, 180×180 | The `rel="apple-touch-icon"` link. |
 
+The logo can have any proportion: the build reads its `viewBox` and writes the `width`/`height` of both logo images, so the partials never carry hand-written sizes. On a site that is no longer the Legible website, the readiness report lists any of these four files that is still byte-for-byte the shipped one.
+
 The theme tool changes CSS tokens and theme metadata only; it never creates, swaps, converts or modifies brand images. Do not add a second favicon or restore alternate/obsolete site-logo and social-image paths. The repository-level `readme-logo.svg` is solely README artwork, outside `src/static/` and outside production output.
 
 ## Lossless image optimisation
@@ -158,7 +160,7 @@ The regular `python3 legible/build.py --all` invokes the same implementation aut
 |---|---|
 | `project_mode` | `starter` or `production`. The default project is Legible itself and starts in `starter`; production builds require the owner to switch explicitly to `production`. The `PROJECT_MODE` environment variable overrides it without editing `site.json` (see "Default website and project modes"). |
 | `site_url`, `site_name`, `site_description`, `language`, `theme_color` | Identity. `site_url` is `https://` with no trailing slash. In `starter` mode an empty URL uses the reserved `https://legible.invalid` origin only for local preview; `theme_color` equals `--bg` in `:root`. |
-| `contact_email`, `phone_e164`, `whatsapp_message` | Contact. All optional: an empty one removes everything that uses it |
+| `contact_email`, `phone_e164`, `phone_display`, `whatsapp_e164`, `whatsapp_message` | Contact. All optional: an empty one removes everything that uses it. `phone_e164` is the phone (`tel:`), `phone_display` how it is written for visitors (same digits, with or without the country code), `whatsapp_e164` the WhatsApp number or `https://` link; the phone and WhatsApp are independent, so a number without WhatsApp never gets a WhatsApp button |
 | `city`, `region`, `country_code` | Place. `country_code` is ISO 3166-1 alpha-2 (the base ships `XX` on purpose) |
 | `legal_name`, `legal_tax_id`, `legal_address`, `legal_jurisdiction` | Used by the legal pages |
 | `nav`, `legal_nav` | Menus (see below) |
@@ -177,7 +179,7 @@ A list of JSON-LD nodes added to the graph of every page: the main node (`@id` `
 Write `{{name}}` in a page, a partial, `layout.html`, `entity.json`, `src/static/robots.txt` or `src/static/llms.txt` and the build replaces it, once. Other static files are copied as they are.
 
 - **Site texts:** every top-level key of `site.json` whose value is text is a marker. A value that contains `{{` is an error; a key that takes a reserved name or starts with `ui_` is an error.
-- **Derived from the site:** `lang`, `og_locale`, `in_language`, `location` (city and region, only the parts that exist), `whatsapp_link`, `whatsapp_base`, `phone_digits`, `year`, `og_image_width`, `og_image_height`.
+- **Derived from the site:** `lang`, `og_locale`, `in_language`, `location` (city and region, only the parts that exist), `whatsapp_link`, `whatsapp_base`, `phone_digits`, `phone_display` (the text, or `+` and the digits), `year`, `og_image_width`, `og_image_height`, `logo_header_width`, `logo_header_height`, `logo_footer_width`, `logo_footer_height` (the logo's `viewBox` proportion fitted in a 295×72 header box and a 240×57 footer box).
 - **Derived from the page:** `page_title`, `page_description`, `page_url` (`site_url` plus the path), `page_updated` (its `updated`; an error naming the page if used and missing).
 - **Generated HTML:** `nav`, `footer_nav`, `legal_nav`, `legal_footer_nav` (the complete footer legal navigation, omitted when empty), `contact_methods`, `footer_contact`, `whatsapp_float`, `llms_pages`.
 - **Layout:** `title`, `description`, `robots`, `canonical`, `og_url`, `jsonld`, `header`, `content`, `footer`.
