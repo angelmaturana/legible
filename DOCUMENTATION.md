@@ -394,7 +394,7 @@ The command accepts `--skip-tests` or `--no-dev` to omit a step. In normal devel
 
 ## Schema.org type by kind of site
 
-The main node's `@type` in `entity.json` is the real type of the site, as text or as a list (`["Restaurant", "LocalBusiness"]`); everything else about the node (`@id`, fields) stays as the base has it. Use the most specific type that fits; fall back to `LocalBusiness` for a business with no better match, or `Organization` for anything else. Check the type exists on schema.org before writing it.
+The main node's `@type` in `entity.json` is the real type of the site, as text or as a list (`["Restaurant", "LocalBusiness"]`); start from the blueprint's entity template (`design.py entity`), whose fields are all markers. Use the most specific type that fits; fall back to `LocalBusiness` for a business with no better match, or `Organization` for anything else. Check the type exists on schema.org before writing it.
 
 | Kind | Typical `@type` |
 |---|---|
