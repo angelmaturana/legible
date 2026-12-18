@@ -112,6 +112,21 @@ The starter's identity assets have one canonical set of files and paths. These n
 | `src/static/images/og-image.jpg` | JPEG, 1200×630 | Open Graph, Twitter and Schema.org `image`; Open Graph declares `image/jpeg`. |
 | `src/static/images/apple-touch-icon.png` | PNG, 180×180 | The `rel="apple-touch-icon"` link. |
 
+**Without a logo**, `python3 -B -I legible/design.py logo` writes a provisional typographic one: the `site_name` in the theme's display font (system fonts only) and text colour, over a short rule in the accent colour, fitted to a fixed width so every font draws it the same size. It is marked as provisional and the readiness report lists it until the owner's logo replaces it or the owner confirms it; run it again after changing the theme.
+
+**Making the other three files.** Legible uses only the standard library, which cannot draw an SVG into pixels, so these come from an image tool the person already has. Any of them works; for example, with ImageMagick (`magick`) or Inkscape:
+
+```bash
+inkscape logo.svg --export-type=png --export-width=512 -o logo-512.png         # or any editor's PNG export
+magick logo-512.png -background "#FFFFFF" -gravity center -resize 160x160 -extent 180x180 src/static/images/apple-touch-icon.png
+magick logo-512.png -background none -gravity center -resize 48x48 -extent 48x48 \
+       -define icon:auto-resize=48,32,16 src/static/favicon.ico
+magick -size 1200x630 xc:"#FFFFFF" \( logo-512.png -resize 800x400 \) -gravity center -composite \
+       -quality 85 src/static/images/og-image.jpg
+```
+
+Use the theme's background for the touch icon and the social image. The readiness report checks the result: a favicon without the 16, 32 and 48 px images, or a touch icon that is not 180×180, is a conditional task; the validator checks the social image's size.
+
 The logo can have any proportion: crop its `viewBox` to the drawing, because any empty margin inside it shows as a shift against the text. The build reads its `viewBox` and writes the `width`/`height` of both logo images, so the partials never carry hand-written sizes. On a site that is no longer the Legible website, the readiness report lists any of these four files that is still byte-for-byte the shipped one.
 
 The theme tool changes CSS tokens and theme metadata only; it never creates, swaps, converts or modifies brand images. Do not add a second favicon or restore alternate/obsolete site-logo and social-image paths. The repository-level `readme-logo.svg` is solely README artwork, outside `src/static/` and outside production output.
@@ -392,6 +407,7 @@ The audit classifies unique source-level tasks as **blocking**, **conditional** 
 | Plan a page from a blueprint | `python3 -B -I legible/design.py plan <blueprint> [--theme T] [--action KIND] [--omit ID="reason"]… [--format json]` |
 | Replace the main entity with a template | `python3 -B -I legible/design.py entity <template> [--type SchemaType]` |
 | Add the legal drafts in a language | `python3 -B -I legible/design.py legal <language>` (`en`, `es`) |
+| Write a provisional logo | `python3 -B -I legible/design.py logo` |
 
 `run_all.py` runs the tests, then `check_site.py --readiness --show-build-report`, then `dev.py`, in that order. Unittest progress dots and its final summary remain visible in real time. Successful test stdout is suppressed because it can contain reports for temporary fixture projects; the actual source build report is shown once in the readiness phase. When tests fail, captured test stdout is replayed for diagnosis. The readiness source build report reflects the same minification settings as the build.
 
