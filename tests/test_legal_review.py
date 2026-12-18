@@ -241,3 +241,32 @@ class TestLegalReviewCLI(LegalReviewFixture):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class IdentityNotice(unittest.TestCase):
+    """A non-blocking reminder of the publisher's identity data, with a country pointer where one is known."""
+
+    def notice(self, level='minimal', pages=(), **config):
+        return legal_review.identity_notice({'site_name': 'Bar Colón', **config}, level, pages)
+
+    def test_spain_gets_the_lssi_pointer(self):
+        message = self.notice(country_code='es')['message']
+        self.assertIn('LSSI', message)
+        self.assertIn('minimal', message)
+
+    def test_another_eu_country_gets_the_directive_and_others_only_the_general_reminder(self):
+        self.assertIn('2000/31/EC', self.notice(country_code='FR')['message'])
+        message = self.notice(country_code='US')['message']
+        self.assertNotIn('2000/31/EC', message)
+        self.assertNotIn('LSSI', message)
+
+    def test_it_goes_away_with_full_data_a_decided_legal_notice_or_on_the_legible_website(self):
+        self.assertIsNone(self.notice(level='full'))
+        for review in ('owner-reviewed', 'professional-reviewed', 'not-applicable'):
+            with self.subTest(review=review):
+                self.assertIsNone(self.notice(pages=[{'kind': 'legal-notice', 'review': review}]))
+        self.assertIsNotNone(self.notice(pages=[{'kind': 'legal-notice', 'review': 'pending'}]))
+        self.assertIsNone(self.notice(site_name='Legible'))
+
+    def test_it_never_reads_as_legal_advice(self):
+        self.assertIn('not legal advice', self.notice()['action'])

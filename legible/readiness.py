@@ -54,7 +54,7 @@ def _prelaunch_groups(findings):
 
 
 def _legal_actions(inventory):
-    actions = []
+    actions = [inventory['identity_notice']] if inventory.get('identity_notice') else []
     for page in inventory['pages']:
         review = page['review']
         if review in ('pending', 'not recorded', 'missing page') or review.startswith('invalid status:'):

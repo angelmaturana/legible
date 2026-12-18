@@ -287,6 +287,37 @@ def detect_integrations(root):
     return sorted(output, key=lambda x: (x['category'], x['label']))
 
 
+REVIEWED_OR_NOT_APPLICABLE = {'owner-reviewed', 'professional-reviewed', 'not-applicable'}
+EU_COUNTRIES = frozenset('AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK'.split())
+# Where a country has a well-known rule, one sentence pointing to it. Information, never a legal opinion.
+IDENTITY_NOTES = {
+    'ES': 'In Spain, the LSSI (Ley 34/2002, article 10) asks a website that offers goods or services for the '
+          'name or company name, the tax identification number (NIF), an address and a contact email.',
+}
+EU_NOTE = ('In the EU, the e-Commerce Directive (2000/31/EC, article 5) asks an information-society service for '
+           'its name, geographic address, email and, where they apply, its registration and VAT numbers.')
+
+
+def identity_notice(config, data_level, pages=()):
+    """A one-time reminder when the publisher's legal identity is incomplete, or None.
+
+    Many jurisdictions ask a business website to say who is behind it. The reminder never blocks and never says
+    the rule applies: it names what is usually asked for and, for a known country, where the rule is.
+    It disappears once the owner has decided: the legal notice is reviewed or recorded as not applicable. The
+    shipped Legible website (a software project) is left out."""
+    if data_level == 'full' or str(config.get('site_name', '')).strip() == 'Legible':
+        return None
+    if any(page.get('kind') == 'legal-notice' and page.get('review') in REVIEWED_OR_NOT_APPLICABLE for page in pages):
+        return None
+    country = str(config.get('country_code') or '').strip().upper()
+    note = IDENTITY_NOTES.get(country) or (EU_NOTE if country in EU_COUNTRIES else '')
+    message = (f'Publisher identity data is {data_level}: many jurisdictions ask a business website for the legal '
+               'name or company name and a tax or registration number, not only a trade name and a phone.')
+    return {'file': 'src/data/site.json', 'message': message + (f' {note}' if note else ''),
+            'action': 'Ask the owner whether the rule applies and, if so, add legal_name, legal_tax_id, '
+                      'legal_address and legal_jurisdiction. This is information, not legal advice.'}
+
+
 def legal_inventory(root):
     """Build a structured, non-legal inventory suitable for CLI display or later readiness integration."""
     root = Path(root)
@@ -322,6 +353,7 @@ def legal_inventory(root):
     return {
         'legal_data_level': data_level,
         'identity': identity,
+        'identity_notice': identity_notice(config, data_level, pages),
         'pages': pages,
         'integrations': integrations,
         'limitations': [
