@@ -371,7 +371,7 @@ Una hoja, *mobile-first*, 10 secciones numeradas: 1 Tokens · 2 Base · 3 Tipogr
 
 ### 9.2 Tokens (`:root`)
 
-La lista vive en el propio `:root` de `site.css`; no la copies aquí. Familias: **superficies** (`--bg*`, `--surface-2`), **líneas** (`--line`, `--edge`, `--nav-line`), **texto** (`--text*`), **marca y estado** (`--accent*`, `--success`, `--warn`, brillos y solapes, `--whatsapp*`), **tipografía** (`--font-*`) y **medidas** (`--header-h`, `--r-*`, `--z-*`, `--gap`, `--hero-top`, `--breadcrumb-*`, `--logo-ratio`). `color-scheme` también se declara en `:root` pero no cuenta como token.
+La lista vive en el propio `:root` de `site.css`; no la copies aquí. Familias: **superficies** (`--bg*`, `--surface-2`), **líneas** (`--line`, `--edge`, `--nav-line`), **texto** (`--text*`), **marca y estado** (`--accent*`, `--success`, `--warn`, brillos y solapes, `--whatsapp*`), **tipografía** (`--font-*`) y **medidas** (`--header-h`, `--r-*`, `--z-*`, `--gap`, `--hero-top`, `--breadcrumb-*`; el tamaño del logo sale de su `viewBox`). `color-scheme` también se declara en `:root` pero no cuenta como token.
 
 **Nombres antiguos prohibidos** (un test falla si reaparecen): `--ink`, `--soft`, `--muted`, `--accent-ink`, `--blue`, `--blue-2`, `--glow-teal`, `--glow-amber`, `--s1`, `--s2`, `--s3`, `--term`, `--deep`, `--deep-line`, `--line-2`, `--green`, `--amber`, `--font-mono`.
 
