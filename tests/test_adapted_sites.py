@@ -462,7 +462,7 @@ class LegalDraftsPerLanguage(unittest.TestCase):
     def test_installing_never_overwrites(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = fixtures.copy_starter(Path(tmp) / 'site')
-            written = design.install_legal_drafts(root, 'es')
+            written, _ = design.install_legal_drafts(root, 'es')
             self.assertEqual(sorted(p.parent.name for p in written), sorted(SPANISH_LEGAL.values()))
             inventory = legal_review.legal_inventory(root)
             self.assertTrue(any(page['file'] == 'src/pages/aviso-legal/index.html' for page in inventory['pages']))
@@ -470,6 +470,73 @@ class LegalDraftsPerLanguage(unittest.TestCase):
                 design.install_legal_drafts(root, 'es')
             with self.assertRaises(design.Problem):
                 design.install_legal_drafts(root, 'xx')
+
+
+    def _publish_drafts(self, language, config, informational):
+        """Install the drafts on a site with `config` in site.json, publish them all and build."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = fixtures.copy_starter(Path(tmp) / 'site')
+            site = root / 'src' / 'data' / 'site.json'
+            data = json.loads(site.read_text(encoding='utf-8'))
+            for key in design.LEGAL_DRAFT_FIELDS + ('phone_e164',):
+                data.pop(key, None)
+            data.update(config)
+            write_json(site, data)
+            for kind in LEGAL_KINDS:
+                shutil.rmtree(root / 'src' / 'pages' / kind)
+            paths, left_out = design.install_legal_drafts(root, language, informational)
+            for page in paths:
+                set_front(page, 'publish', 'true')
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                ok = build.build(root, no_validate=True)
+            return ok, out.getvalue(), left_out, {p.parent.name: p.read_text(encoding='utf-8') for p in paths}
+
+    def test_drafts_publish_without_email_tax_id_or_address(self):
+        for language in design.legal_languages():
+            for informational in (False, True):
+                with self.subTest(language=language, informational=informational):
+                    ok, output, left_out, pages = self._publish_drafts(language, {}, informational)
+                    self.assertTrue(ok, output)
+                    self.assertEqual(sorted(left_out), sorted(design.LEGAL_DRAFT_FIELDS))
+                    for text in pages.values():
+                        self.assertNotRegex(text, r'\{\{(?:legal_name|legal_tax_id|legal_address|contact_email)\}\}')
+
+    def test_without_email_the_contact_line_shows_the_phone(self):
+        ok, output, left_out, pages = self._publish_drafts('es', {'phone_e164': '+34652148546'}, False)
+        self.assertTrue(ok, output)
+        self.assertNotIn('contact_email', left_out)
+        self.assertIn('<li><strong>Contacto:</strong> {{phone_display}}</li>', pages['aviso-legal'])
+
+    def test_filled_fields_keep_their_lines(self):
+        config = dict(legal_name='Bar Colon S.L.', legal_tax_id='B00000000', legal_address='Calle Mayor 1',
+                      contact_email='hola@example.com')
+        ok, output, left_out, pages = self._publish_drafts('es', config, False)
+        self.assertTrue(ok, output)
+        self.assertEqual(left_out, [])
+        self.assertIn('{{legal_tax_id}}', pages['aviso-legal'])
+
+    def test_the_informational_base_covers_real_sections_in_every_language(self):
+        """Each base names only sections its draft has, and every language covers the same ones."""
+        shapes = []
+        for language in design.legal_languages():
+            base = design.read_legal_base(language)
+            drafts = sorted(path.parent.name for path in (self.LEGAL / language).glob('*/index.html'))
+            self.assertEqual(sorted(key for key in base if not key.startswith('_')), drafts)
+            shape = []
+            for draft in drafts:
+                text = (self.LEGAL / language / draft / 'index.html').read_text(encoding='utf-8')
+                written = design.apply_legal_base(text, base[draft])
+                self.assertNotIn('class="page-note"', written)
+                self.assertNotIn('Borrador', written)
+                self.assertNotIn('Draft', written)
+                shape.append(len(re.findall(r'\[CONFIRM:', written)))
+            shapes.append(shape)
+        self.assertEqual(len(set(map(tuple, shapes))), 1, shapes)
+
+    def test_the_informational_base_names_whatsapp_in_the_privacy_policy(self):
+        """The third-party channel check looks for the channel's name in the published privacy policy."""
+        for language, draft in (('en', 'privacy-policy'), ('es', 'privacidad')):
+            self.assertIn('WhatsApp', json.dumps(design.read_legal_base(language)[draft]))
 
 
 class TheReportSurvivesABrokenBuild(unittest.TestCase):

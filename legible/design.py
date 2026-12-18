@@ -1011,9 +1011,68 @@ def legal_languages():
     return sorted(path.name for path in LEGAL_DRAFTS.iterdir() if path.is_dir())
 
 
-def install_legal_drafts(root, language):
+# Identity lines of the legal drafts that print a site.json value. A draft published with one of them empty
+# would fail the build (`{{contact_email}}`) or print an empty line, so `legal` leaves those lines out.
+LEGAL_DRAFT_FIELDS = ('legal_name', 'legal_tax_id', 'legal_address', 'contact_email')
+LEGAL_FIELD_LINE = re.compile(r'^[ \t]*<li>.*\{\{(' + '|'.join(LEGAL_DRAFT_FIELDS) + r')\}\}.*</li>\n', re.M)
+CONFIRM_LINE = re.compile(r'^([ \t]*)<p>\[CONFIRM:[^\]]*\]</p>\n', re.M)
+
+
+def fit_legal_draft(text, config):
+    """Leave out the identity lines whose site.json value is empty. Without an email the contact line shows
+    the phone (`{{phone_display}}`) when there is one. Returns the text and the fields left out."""
+    left_out = []
+
+    def fit(match):
+        key = match.group(1)
+        if str(config.get(key) or '').strip():
+            return match.group(0)
+        if key == 'contact_email' and str(config.get('phone_e164') or '').strip():
+            return match.group(0).replace('{{contact_email}}', '{{phone_display}}')
+        left_out.append(key)
+        return ''
+    return LEGAL_FIELD_LINE.sub(fit, text), left_out
+
+
+def read_legal_base(language):
+    """The base text of `language` for an informational site (no forms, accounts, analytics or cookies)."""
+    path = LEGAL_DRAFTS / language / 'informational.json'
+    if not path.is_file():
+        raise Problem(f'there is no informational base text in "{language}"')
+    return json.loads(path.read_text(encoding='utf-8'))
+
+
+def apply_legal_base(text, base):
+    """Write the base text of one draft: its description, lead and SAMPLE COPY comment, and, in each section
+    the base names, its paragraphs in place of the [CONFIRM: ...] notes. Other sections keep their notes.
+    Values are HTML written by hand; they may hold markers such as {{site_name}}."""
+    if 'description' in base:
+        text = re.sub(r'^description: .*$', lambda m: 'description: ' + base['description'], text, count=1, flags=re.M)
+    if 'lead' in base:
+        text = re.sub(r'<p class="lead">.*?</p>', lambda m: f'<p class="lead">{base["lead"]}</p>', text, count=1)
+        text = re.sub(r'^[ \t]*<p class="page-note">.*?</p>\n', '', text, count=1, flags=re.M)
+    if 'comment' in base:
+        text = re.sub(r'<!-- SAMPLE COPY:.*?-->', lambda m: f'<!-- {base["comment"]} -->', text, count=1)
+    for section, paragraphs in base.items():
+        if section in ('description', 'lead', 'comment'):
+            continue
+        found = re.search(r'aria-labelledby="' + re.escape(section) + r'">.*?</section>', text, re.S)
+        if not found:
+            raise Problem(f'the base text names section "{section}", which the draft does not have')
+        body, first = found.group(0), CONFIRM_LINE.search(found.group(0))
+        if first:
+            indent = first.group(1)
+            written = ''.join(f'{indent}<p>{paragraph}</p>\n' for paragraph in paragraphs)
+            body = body[:first.start()] + written + CONFIRM_LINE.sub('', body[first.end():])
+        text = text[:found.start()] + body + text[found.end():]
+    return text
+
+
+def install_legal_drafts(root, language, informational=False):
     """Copy the three legal drafts of `language` into src/pages/ at that language's routes, unpublished and
-    pending review. Nothing is overwritten: an existing folder stops the command before anything is written."""
+    pending review, without the identity lines site.json leaves empty. `informational` writes the base text
+    for an informational site in place of most [CONFIRM: ...] notes. Nothing is overwritten: an existing folder
+    stops the command before anything is written. Returns the files written and the fields left out."""
     if language not in legal_languages():
         raise Problem(f'there are no legal drafts in "{language}". Available: {", ".join(legal_languages())}')
     root = Path(root).resolve()
@@ -1023,11 +1082,21 @@ def install_legal_drafts(root, language):
     taken = [target.parent.relative_to(root).as_posix() for target in targets if target.parent.exists()]
     if taken:
         raise Problem(f'{", ".join(taken)} already exist; rename or remove them first')
+    site_path = root / 'src' / 'data' / 'site.json'
+    try:
+        config = json.loads(site_path.read_text(encoding='utf-8')) if site_path.is_file() else {}
+    except ValueError as exc:
+        raise Problem(f'src/data/site.json is not valid JSON: {exc}') from exc
+    base = read_legal_base(language) if informational else {}
     today = datetime.date.today().isoformat()
-    writes = []
+    writes, left_out = [], []
     for source, target in zip(sources, targets):
         text = source.read_text(encoding='utf-8')
         text = re.sub(r'^updated: .*$', f'updated: {today}', text, count=1, flags=re.M)
+        if informational:
+            text = apply_legal_base(text, base.get(source.parent.name, {}))
+        text, fields = fit_legal_draft(text, config)
+        left_out += [field for field in fields if field not in left_out]
         writes.append((target, text))
     created = []
     try:
@@ -1040,7 +1109,7 @@ def install_legal_drafts(root, language):
             if folder.is_dir() and not any(folder.iterdir()):
                 folder.rmdir()
         raise
-    return targets
+    return targets, left_out
 
 
 def show_blueprint_list(catalogue=CATALOGUE):
@@ -1091,6 +1160,8 @@ def parse_args(argv):
     sub.add_parser('logo', help='write a provisional typographic logo from site_name and the active theme')
     legal = sub.add_parser('legal', help="add the three legal drafts in a language at that language's routes")
     legal.add_argument('language')
+    legal.add_argument('--informational', action='store_true',
+                       help='write the base text of an informational site: no forms, accounts, analytics or cookies')
     e = sub.add_parser('entity', help='replace src/data/entity.json with a catalogue template')
     e.add_argument('template')
     e.add_argument('--type', dest='schema_type', help='the Schema.org @type of the main node (e.g. BarOrPub)')
@@ -1139,8 +1210,15 @@ def run(args):
               're-run this command after changing the theme.')
         return 0
     if args.command == 'legal':
-        for path in install_legal_drafts(root, args.language):
+        paths, left_out = install_legal_drafts(root, args.language, args.informational)
+        for path in paths:
             print(f'  wrote {path.relative_to(root.resolve()).as_posix()}')
+        if left_out:
+            print(f'  left out the lines of {", ".join(left_out)}: empty in src/data/site.json. Write them there '
+                  'and add the lines back if the owner confirms them.')
+        if args.informational:
+            print('  wrote the base text of an informational site (no forms, accounts, analytics or cookies). '
+                  'Confirm every sentence with the owner; the [CONFIRM: ...] notes left still need facts.')
         print('✓ Legal drafts added, unpublished and pending review. Remove the drafts of the other language if '
               'they are not needed, then run: python3 legible/check_site.py --legal-review')
         return 0
