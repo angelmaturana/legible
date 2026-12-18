@@ -64,10 +64,9 @@ def _legal_actions(inventory):
                 'action': 'Complete and review the page if applicable, or record legal_review: not-applicable and keep it unpublished.',
             })
     if inventory['integrations']:
-        privacy_cookie = {page['slug']: page for page in inventory['pages']
-                          if page['slug'] in ('privacy-policy', 'cookie-policy')}
-        reviewed = all(privacy_cookie.get(slug, {}).get('review') in ('owner-reviewed', 'professional-reviewed')
-                       for slug in ('privacy-policy', 'cookie-policy'))
+        reviewed = all(any(page['review'] in ('owner-reviewed', 'professional-reviewed')
+                           for page in inventory['pages'] if page.get('kind') == kind)
+                       for kind in ('privacy-policy', 'cookie-policy'))
         if not reviewed:
             providers = ', '.join(item['label'] for item in inventory['integrations'])
             actions.append({
@@ -299,6 +298,31 @@ def readiness_exit_code(report, allow_not_ready=False):
         report.get('build', {}).get('warnings') or report.get('validation', {}).get('warnings'))
     return 1 if hard_failure or strict_warning_failure else 0
 
+def _starter_legal_section(box, legal_pages):
+    """The starter report's legal block: drafts are no blocker for a local preview, published pages are listed."""
+    box.section('LEGAL REVIEW')
+    published = [page for page in legal_pages if page['published']]
+    if published:
+        box.row('Local preview', f'NO BLOCKER — {len(published)} legal page(s) published; review below')
+    elif any(page['exists'] for page in legal_pages):
+        box.row('Local preview', 'NO BLOCKER — legal pages remain unpublished drafts')
+    else:
+        box.row('Local preview', 'NO BLOCKER — no legal pages in src/pages/')
+    box.row('Before deployment', 'OWNER REVIEW REQUIRED')
+    advice = ('Before public deployment, decide which notices apply to the real domain, hosting, forms, '
+              'analytics and deployed services. No legal identity or policy is invented.')
+    if published:
+        box.centered('LEGAL PAGES')
+        for page in legal_pages:
+            state = 'PUBLIC' if page['published'] else 'EXCLUDED' if page['exists'] else 'MISSING'
+            box.lines([(page['label'], f'{state}; review={page["review"]}')])
+        box.paragraph(advice)
+    elif any(page['exists'] for page in legal_pages):
+        box.paragraph('These draft pages are intentionally excluded from the local preview. ' + advice)
+    else:
+        box.paragraph(advice)
+
+
 def format_readiness_report(report, exit_code=None, allow_not_ready=False):
     """Render readiness through the same width-aware frame as build/check reports."""
     output = io.StringIO()
@@ -312,6 +336,8 @@ def format_readiness_report(report, exit_code=None, allow_not_ready=False):
             return
         section(title)
         for item in items:
+            if isinstance(item, str):  # build errors and warnings are plain "file: message" strings
+                item = {'file': 'build', 'message': item}
             file = item.get('file', 'project')
             message = item.get('message', '')
             box.lines([(file, message)])
@@ -323,12 +349,19 @@ def format_readiness_report(report, exit_code=None, allow_not_ready=False):
         box.empty()
         box.centered(REPORT_BANNER)
         box.empty()
-        box.section('LEGIBLE STARTER PROJECT')
-        box.paragraph('This is the real Legible project website and documentation, not a fictional business template.')
-        box.paragraph('It is configured for local preview. No public domain has been assigned.')
+        domain_configured = report.get('project', {}).get('domain_configured', False)
+        # The shipped base is the Legible website itself; after `legible start` the same starter mode previews the
+        # owner's site, so nothing below may assume which site this is.
+        shipped_base = report['project'].get('name') == 'Legible' and not domain_configured
+        if shipped_base:
+            box.section('LEGIBLE STARTER PROJECT')
+            box.paragraph('This is the real Legible project website and documentation, not a fictional business template.')
+        else:
+            box.section('STARTER PROJECT')
+        box.paragraph('It is configured for local preview.' + ('' if domain_configured
+                                                                else ' No public domain has been assigned.'))
         box.row('Project', report['project']['name'])
         box.row('Mode', 'STARTER / LOCAL PREVIEW')
-        domain_configured = report.get('project', {}).get('domain_configured', False)
         public_domain_status = ('CONFIGURED — pages remain noindex in starter mode' if domain_configured
                                 else 'PENDING — owner configuration')
         box.row('Public domain', public_domain_status)
@@ -352,12 +385,8 @@ def format_readiness_report(report, exit_code=None, allow_not_ready=False):
         box.paragraph('Before deployment: configure the real HTTPS site_url, change project_mode to "production", '
                       'review legal applicability and run the full prepublication audit.')
 
-        section('LEGAL REVIEW')
-        box.row('Local preview', 'NO BLOCKER — legal pages remain unpublished drafts')
-        box.row('Before deployment', 'OWNER REVIEW REQUIRED')
-        box.paragraph('These draft pages are intentionally excluded from the local preview. Before public deployment, '
-                      'decide which notices apply to the real domain, hosting, forms, analytics and deployed services. '
-                      'No legal identity or policy is invented.')
+        legal_pages = report['legal'].get('pages', [])
+        _starter_legal_section(box, legal_pages)
 
         optional_count = len(report.get('optional', []))
         if optional_count:
@@ -371,6 +400,10 @@ def format_readiness_report(report, exit_code=None, allow_not_ready=False):
         append_items('ACCESSIBILITY ERRORS', report['accessibility']['errors'])
         append_items('ACCESSIBILITY VISUAL REVIEW NOTES', [{'file': 'css/site.css', 'message': item}
                                                             for item in report['accessibility']['review_notes']])
+        # Drafts that stay unpublished are not tasks of a local preview; anything the preview publishes is.
+        draft_files = {page['file'] for page in legal_pages if not page['published']}
+        append_items('LEGAL REVIEW TASKS', [item for item in report['legal'].get('findings', [])
+                                            if item.get('file') not in draft_files], include_action=True)
         if exit_code is None:
             exit_code = readiness_exit_code(report)
         box.hr()

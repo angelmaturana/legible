@@ -13,6 +13,9 @@ import re
 from common import read_text
 from reporting import Box, REPORT_BANNER
 
+# The three legal page kinds. A page declares its kind with `legal_page: <kind>` in its front matter, so it can live
+# at any route (`/aviso-legal/`, `/privacidad/`...). A kind no page declares falls back to the folder of the same
+# name, which keeps projects written before `legal_page` existed working unchanged.
 LEGAL_PAGES = {
     'legal-notice': 'Legal notice',
     'privacy-policy': 'Privacy policy',
@@ -313,25 +316,7 @@ def legal_inventory(root):
                and any(identity[key] == 'configured; owner confirmation still required' for key in CONTACT_FIELDS))
     data_level = 'full' if full else ('minimal' if minimal else 'pending')
 
-    pages = []
-    for slug, label in LEGAL_PAGES.items():
-        path = root / 'src' / 'pages' / slug / 'index.html'
-        if not path.is_file():
-            pages.append({'slug': slug, 'label': label, 'exists': False, 'published': False,
-                          'review': 'missing page', 'file': f'src/pages/{slug}/index.html'})
-            continue
-        front = _front_matter(read_text(path))
-        review = front.get('legal_review', 'not recorded')
-        published = _is_published(front)
-        if review not in LEGAL_REVIEW_STATES:
-            review_state = f'invalid status: {review}'
-        elif published and review == 'not-applicable':
-            review_state = 'invalid status: publicly published but marked not-applicable'
-        else:
-            review_state = review
-        pages.append({'slug': slug, 'label': label, 'exists': True, 'published': published,
-                      'review': review_state,
-                      'file': f'src/pages/{slug}/index.html'})
+    pages = _legal_pages(root)
 
     integrations = detect_integrations(root)
     return {
@@ -346,6 +331,51 @@ def legal_inventory(root):
             'The inventory is not legal advice, a compliance opinion or a guarantee that every applicable disclosure has been identified.',
         ],
     }
+
+
+def _legal_page_entry(root, path, kind, front):
+    review = front.get('legal_review', 'not recorded')
+    published = _is_published(front)
+    if kind not in LEGAL_PAGES:
+        review_state = (f'invalid status: unknown legal_page "{kind}"; '
+                        f'use one of {", ".join(LEGAL_PAGES)}')
+    elif review not in LEGAL_REVIEW_STATES:
+        review_state = f'invalid status: {review}'
+    elif published and review == 'not-applicable':
+        review_state = 'invalid status: publicly published but marked not-applicable'
+    else:
+        review_state = review
+    return {'kind': kind, 'slug': path.parent.relative_to(root / 'src' / 'pages').as_posix(),
+            'label': LEGAL_PAGES.get(kind, f'Legal page "{kind}"'), 'exists': True, 'published': published,
+            'review': review_state, 'file': path.relative_to(root).as_posix()}
+
+
+def _legal_pages(root):
+    """One entry per legal page kind, in LEGAL_PAGES order: the pages that declare it with `legal_page`, else the
+    page in the folder of the same name, else a 'missing page' entry. Pages with an unknown `legal_page` follow."""
+    pages_dir = root / 'src' / 'pages'
+    declared = {}
+    if pages_dir.is_dir():
+        for path in sorted(pages_dir.rglob('index.html')):
+            front = _front_matter(read_text(path))
+            kind = str(front.get('legal_page', '')).strip()
+            if kind:
+                declared.setdefault(kind, []).append((path, front))
+    pages = []
+    for kind, label in LEGAL_PAGES.items():
+        if kind in declared:
+            pages.extend(_legal_page_entry(root, path, kind, front) for path, front in declared[kind])
+            continue
+        path = pages_dir / kind / 'index.html'
+        if path.is_file():
+            pages.append(_legal_page_entry(root, path, kind, _front_matter(read_text(path))))
+        else:
+            pages.append({'kind': kind, 'slug': kind, 'label': label, 'exists': False, 'published': False,
+                          'review': 'missing page',
+                          'file': f'src/pages/{kind}/index.html (or any page with legal_page: {kind})'})
+    for kind in sorted(set(declared) - set(LEGAL_PAGES)):
+        pages.extend(_legal_page_entry(root, path, kind, front) for path, front in declared[kind])
+    return pages
 
 
 def format_legal_report(inventory):

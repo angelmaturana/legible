@@ -67,6 +67,39 @@ class TestLegalInventory(LegalReviewFixture):
         self.assertTrue(pages['legal-notice']['published'])
         self.assertEqual(pages['legal-notice']['review'], 'professional-reviewed')
 
+    def test_legal_page_front_matter_finds_translated_routes(self):
+        self.write('src/pages/aviso-legal/index.html',
+                   '---\ntitle: Aviso\ndescription: Aviso legal description long enough\n'
+                   'publish: true\nlegal_page: legal-notice\nlegal_review: owner-reviewed\n---\n<p>Aviso</p>')
+        self.write('src/pages/legal/privacidad/index.html',
+                   '---\ntitle: Privacidad\ndescription: Privacy description long enough\n'
+                   'publish: false\nlegal_page: privacy-policy\nlegal_review: pending\n---\n<p>Borrador</p>')
+        pages = {p['kind']: p for p in legal_review.legal_inventory(self.root)['pages']}
+        self.assertEqual(pages['legal-notice']['file'], 'src/pages/aviso-legal/index.html')
+        self.assertEqual(pages['legal-notice']['slug'], 'aviso-legal')
+        self.assertEqual(pages['legal-notice']['review'], 'owner-reviewed')
+        self.assertTrue(pages['legal-notice']['published'])
+        self.assertEqual(pages['privacy-policy']['file'], 'src/pages/legal/privacidad/index.html')
+        self.assertFalse(pages['cookie-policy']['exists'])
+        self.assertIn('legal_page: cookie-policy', pages['cookie-policy']['file'])
+
+    def test_legal_page_wins_over_the_folder_name_and_an_unknown_kind_is_reported(self):
+        self.write('src/pages/legal-notice/index.html',
+                   '---\ntitle: Old\ndescription: Old notice description long enough\n'
+                   'publish: false\nlegal_review: pending\n---\n<p>Old</p>')
+        self.write('src/pages/aviso/index.html',
+                   '---\ntitle: Aviso\ndescription: Aviso legal description long enough\n'
+                   'legal_page: legal-notice\nlegal_review: pending\n---\n<p>Aviso</p>')
+        self.write('src/pages/terminos/index.html',
+                   '---\ntitle: Terms\ndescription: Terms description long enough\n'
+                   'legal_page: terms\nlegal_review: pending\n---\n<p>Terms</p>')
+        pages = legal_review.legal_inventory(self.root)['pages']
+        notices = [p for p in pages if p['kind'] == 'legal-notice']
+        self.assertEqual([p['slug'] for p in notices], ['aviso'])
+        unknown = [p for p in pages if p['kind'] == 'terms']
+        self.assertEqual(len(unknown), 1)
+        self.assertTrue(unknown[0]['review'].startswith('invalid status: unknown legal_page "terms"'))
+
     def test_analytics_tag_manager_maps_video_ads_forms_and_payment_are_detected(self):
         self.write('src/pages/index.html', '''---
 title: Home

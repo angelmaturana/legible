@@ -314,7 +314,7 @@ class TestStaticTreeAndBuildIntegration(unittest.TestCase):
             sentinel = project / 'dist' / 'index.html'
             sentinel.write_text('built site', encoding='utf-8')
             result = subprocess.run(
-                [sys.executable, str(ROOT / 'legible' / 'images.py'), '--source', str(ROOT / 'src' / 'static')],
+                [sys.executable, str(ROOT / 'legible' / 'images.py'), '--source', str(fixtures.STARTER_SRC / 'static')],
                 cwd=project, capture_output=True, text=True,
             )
             self.assertNotEqual(result.returncode, 0)
