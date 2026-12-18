@@ -18,6 +18,30 @@
     "placement": "hero-and-end",
     "description": "Use the actual booking link or confirmed contact route; do not imply instant availability."
   },
+  "action_options": [
+    {
+      "kind": "booking",
+      "label": "Request an appointment"
+    },
+    {
+      "kind": "call",
+      "label": "Call to book an appointment"
+    },
+    {
+      "kind": "contact",
+      "label": "Ask a question before booking"
+    }
+  ],
+  "entity": {
+    "template": "local-business",
+    "types": [
+      "MedicalClinic",
+      "Dentist",
+      "Physiotherapy",
+      "Optician",
+      "VeterinaryCare"
+    ]
+  },
   "theme_suggestions": [
     "desk",
     "estate",

@@ -19,6 +19,28 @@
     "placement": "hero-and-end",
     "description": "Use a real registration or ticket route and only confirmed event details."
   },
+  "action_options": [
+    {
+      "kind": "booking",
+      "label": "Register or reserve a place"
+    },
+    {
+      "kind": "register",
+      "label": "Register or buy a ticket through the existing platform"
+    },
+    {
+      "kind": "contact",
+      "label": "Ask the organisers"
+    }
+  ],
+  "entity": {
+    "template": "organization",
+    "types": [
+      "Organization",
+      "PerformingGroup",
+      "SportsOrganization"
+    ]
+  },
   "theme_suggestions": [
     "mediterranean",
     "play",

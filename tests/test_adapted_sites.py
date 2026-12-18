@@ -43,7 +43,7 @@ SITES = {
     'bar-es-starter-translated-legal': dict(
         name='Bar Colón', language='es', blueprint='hospitality', theme='orchard', type='BarOrPub',
         mode='starter', url='https://bar-colon.example', legal='translated', contact='phone-and-whatsapp',
-        logo='wide'),
+        place='venue', logo='wide'),
     'consultancy-en-production-english-legal': dict(
         name='Northgate Advisory', language='en', blueprint='professional', theme='swiss',
         type='AccountingService', mode='production', url='https://northgate.example', legal='english',
@@ -53,7 +53,7 @@ SITES = {
         mode='starter', url='', legal='none', contact='whatsapp', logo='square'),
     'clinic-en-starter-drafts': dict(
         name='Riverside Dental', language='en', blueprint='clinic', theme='terminal', type='Dentist',
-        mode='starter', url='', legal='drafts', contact='different-numbers', logo='tall'),
+        mode='starter', url='', legal='drafts', contact='different-numbers', place='office', logo='tall'),
     'software-es-production-translated-legal': dict(
         name='Cobalto Software', language='es', blueprint='saas', theme='noir', type='Organization',
         mode='production', url='https://cobalto.example', legal='translated', contact='email', logo='wide'),
@@ -69,7 +69,7 @@ SITES = {
         mode='starter', url='https://festival-sur.example', legal='drafts', contact='email', logo='wide'),
     'estate-en-starter-no-legal': dict(
         name='Kestrel Homes', language='en', blueprint='real-estate', theme='estate', type='RealEstateAgent',
-        mode='starter', url='', legal='none', contact='phone', logo='square'),
+        mode='starter', url='', legal='none', contact='phone', place='office', logo='square'),
 }
 
 # Each `contact` value: the site.json contact keys, and which channels must therefore be published.
@@ -84,6 +84,16 @@ CONTACTS = {
     'different-numbers': (dict(contact_email='hello@owner.example', phone_e164='+15550000003',
                                whatsapp_e164='+15550000004'), {'tel', 'whatsapp'}),
 }
+# Each `place` value: the address and opening hours of a site that has a place to visit.
+PLACES = {
+    'venue': dict(street_address='Calle Real 1', postal_code='28340', city='Valdemoro', region='Madrid',
+                  country_code='ES', opening_hours=[
+                      {'days': ['Tu', 'We', 'Th', 'Fr', 'Sa'], 'opens': '12:00', 'closes': '16:00'},
+                      {'days': ['Fr', 'Sa'], 'opens': '20:00', 'closes': '23:30'}]),
+    'office': dict(street_address='12 River Street', postal_code='SW1A 1AA', city='London', country_code='GB',
+                   opening_hours=[{'days': ['Mo', 'Tu', 'We', 'Th', 'Fr'], 'opens': '09:00', 'closes': '17:30'}]),
+}
+
 # Each `logo` value: the owner's logo proportion (viewBox width, height).
 LOGOS = {'wide': (400, 50), 'square': (100, 100), 'tall': (60, 100)}
 
@@ -156,7 +166,7 @@ def adapt(root, spec):
     config = json.loads((src / 'data' / 'site.json').read_text(encoding='utf-8'))
     config.update(site_name=spec['name'], language=spec['language'], project_mode=spec['mode'],
                   site_url=spec['url'], site_description=f'{spec["name"]}, {spec["blueprint"]}.',
-                  **CONTACTS[spec['contact']][0],
+                  **CONTACTS[spec['contact']][0], **PLACES.get(spec.get('place'), {}),
                   nav=[{'label': 'Inicio' if spanish else 'Home', 'url': '/'},
                        {'label': 'Contacto' if spanish else 'Contact', 'url': f'/{contact}/'}],
                   legal_nav=[])
@@ -184,10 +194,7 @@ def adapt(root, spec):
 
     own_brand_files(src / 'static', spec)
 
-    entity_path = src / 'data' / 'entity.json'
-    nodes = json.loads(entity_path.read_text(encoding='utf-8'))
-    next(n for n in nodes if str(n.get('@id', '')).endswith('/#business'))['@type'] = spec['type']
-    write_json(entity_path, nodes)
+    design.write_entity(root, plan['entity']['template'], spec['type'])
 
 
 class AdaptedSites(unittest.TestCase):
@@ -308,14 +315,37 @@ class AdaptedSites(unittest.TestCase):
                     if line.startswith('║') and line.endswith('║') and len(line) > 2:
                         self.assertEqual(line[-2], ' ', line)
 
+    def test_address_and_hours_reach_page_footer_json_ld_and_llms(self):
+        for name, site in self.sites.items():
+            with self.subTest(site=name):
+                place = PLACES.get(site['spec'].get('place'))
+                out = site['root'] / 'dist'
+                home = (out / 'index.html').read_text(encoding='utf-8')
+                llms = (out / 'llms.txt').read_text(encoding='utf-8')
+                graph = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', home, re.S).group(1))
+                node = next(n for n in graph['@graph'] if str(n.get('@id', '')).endswith('/#business'))
+                self.assertEqual(node['@type'], site['spec']['type'])
+                if place is None:
+                    self.assertNotIn('address', node)
+                    self.assertNotIn('Opening hours', llms)
+                    continue
+                self.assertEqual(node['address']['streetAddress'], place['street_address'])
+                self.assertIn(place['street_address'], home)  # the footer
+                self.assertIn('**Address:** ' + place['street_address'], llms)
+                if 'openingHoursSpecification' in json.dumps(json.loads(
+                        (site['root'] / 'src/data/entity.json').read_text(encoding='utf-8'))):
+                    self.assertEqual(len(node['openingHoursSpecification']), len(place['opening_hours']))
+
     def test_the_sites_really_differ(self):
         """Guard for the matrix itself: themes, blueprints, languages, modes and legal set-ups all vary."""
         specs = [site['spec'] for site in self.sites.values()]
         for key in ('theme', 'blueprint'):  # one site per theme and blueprint used
             self.assertEqual(len({spec[key] for spec in specs}), len(specs), key)
+        specs = [dict(spec, place=spec.get('place')) for spec in specs]
         for key, values in (('language', {'es', 'en'}), ('mode', {'starter', 'production'}),
                             ('legal', {'drafts', 'none', 'english', 'translated'}),
-                            ('contact', set(CONTACTS)), ('logo', set(LOGOS))):
+                            ('contact', set(CONTACTS)), ('logo', set(LOGOS)),
+                            ('place', {None, *PLACES})):
             self.assertEqual({spec[key] for spec in specs}, values, key)
         homes = {(site['root'] / 'src/css/site.css').read_text(encoding='utf-8') for site in self.sites.values()}
         self.assertEqual(len(homes), len(specs))

@@ -19,6 +19,34 @@
     "placement": "hero-and-end",
     "description": "Use a real booking link, phone number or contact method. Do not imply online booking exists if it does not."
   },
+  "action_options": [
+    {
+      "kind": "booking",
+      "label": "Reserve a table or plan a visit"
+    },
+    {
+      "kind": "visit",
+      "label": "Come in: no booking needed"
+    },
+    {
+      "kind": "call",
+      "label": "Call to book or order"
+    },
+    {
+      "kind": "order",
+      "label": "Order through an existing takeaway or delivery route"
+    }
+  ],
+  "entity": {
+    "template": "local-business",
+    "types": [
+      "Restaurant",
+      "BarOrPub",
+      "CafeOrCoffeeShop",
+      "Bakery",
+      "FoodEstablishment"
+    ]
+  },
   "theme_suggestions": [
     "orchard",
     "coast",

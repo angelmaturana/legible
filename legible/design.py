@@ -58,6 +58,29 @@ COMP_CLOSE = '/* ---- end of composition: {} ---- */'
 HEADER_RE = re.compile(r'^\s*(?:/\*|<!--)(.*?)(?:\*/|-->)', re.S)
 
 
+ENTITY_TEMPLATES = LEGIBLE / 'resources' / 'entity'
+SCHEMA_TYPE = re.compile(r'[A-Z][A-Za-z]+$')
+
+# The primary action a page can lead to, and the site.json keys that can carry its real route: the action is
+# only honest when at least one of them is set (an empty list means no channel is needed, e.g. viewing work).
+# `booking_url`, `order_url`, `registration_url` and `demo_url` are optional text keys of site.json.
+ACTIONS = {
+    'contact': ('a real contact channel', ('contact_email', 'phone_e164', 'whatsapp_e164')),
+    'quote': ('a real channel to request a quote', ('contact_email', 'phone_e164', 'whatsapp_e164')),
+    'booking': ('an existing booking route: a booking link, or a channel that takes bookings',
+                ('booking_url', 'phone_e164', 'whatsapp_e164', 'contact_email')),
+    'visit': ('the street address of a place that can be visited', ('street_address',)),
+    'call': ('a phone number that takes calls', ('phone_e164',)),
+    'order': ('an existing order route: a shop or delivery link, or a channel that takes orders',
+              ('order_url', 'phone_e164', 'whatsapp_e164')),
+    'purchase-inquiry': ('a channel to ask about a product, or an existing shop link',
+                         ('contact_email', 'phone_e164', 'whatsapp_e164', 'order_url')),
+    'register': ('an existing registration or sign-up page', ('registration_url',)),
+    'demo': ('an existing scheduler link, or an email that books demonstrations', ('demo_url', 'contact_email')),
+    'view-work': ('published work on the site itself', ()),
+}
+
+
 class Problem(Exception):
     """A request that cannot be carried out; nothing has been written."""
 
@@ -571,8 +594,8 @@ def read_blueprint(slug, catalogue=CATALOGUE):
     if not isinstance(data, dict):
         raise Problem(f'blueprints/{slug}.json must contain a JSON object')
 
-    required_keys = {'version', 'name', 'summary', 'for', 'primary_goal', 'primary_action',
-                     'theme_suggestions', 'sections', 'avoid'}
+    required_keys = {'version', 'name', 'summary', 'for', 'primary_goal', 'primary_action', 'action_options',
+                     'entity', 'theme_suggestions', 'sections', 'avoid'}
     missing = sorted(required_keys - set(data))
     unknown = sorted(set(data) - required_keys)
     if missing:
@@ -599,8 +622,28 @@ def read_blueprint(slug, catalogue=CATALOGUE):
     action_keys = {'kind', 'label', 'placement', 'description'}
     if not isinstance(action, dict) or set(action) != action_keys:
         raise Problem(f'blueprints/{slug}.json: "primary_action" must contain exactly {", ".join(sorted(action_keys))}')
-    if action.get('kind') not in ('contact', 'quote', 'booking', 'visit', 'purchase-inquiry'):
+    if action.get('kind') not in ACTIONS:
         raise Problem(f'blueprints/{slug}.json: primary_action.kind is not supported')
+    options = data['action_options']
+    if not isinstance(options, list) or not options:
+        raise Problem(f'blueprints/{slug}.json: "action_options" must be a non-empty list')
+    for option in options:
+        if (not isinstance(option, dict) or set(option) != {'kind', 'label'} or option['kind'] not in ACTIONS
+                or not isinstance(option['label'], str) or not option['label'].strip()):
+            raise Problem(f'blueprints/{slug}.json: each action option needs a supported "kind" and a "label" '
+                          f'(kinds: {", ".join(ACTIONS)})')
+    option_kinds = [option['kind'] for option in options]
+    if len(set(option_kinds)) != len(option_kinds):
+        raise Problem(f'blueprints/{slug}.json: an action kind is repeated in "action_options"')
+    if action['kind'] not in option_kinds:
+        raise Problem(f'blueprints/{slug}.json: primary_action.kind must be one of its action_options')
+    entity = data['entity']
+    if (not isinstance(entity, dict) or set(entity) != {'template', 'types'}
+            or not (ENTITY_TEMPLATES / f'{entity.get("template")}.json').is_file()
+            or not isinstance(entity['types'], list) or not entity['types']
+            or not all(isinstance(t, str) and SCHEMA_TYPE.fullmatch(t) for t in entity['types'])):
+        raise Problem(f'blueprints/{slug}.json: "entity" needs an existing "template" '
+                      f'({", ".join(entity_template_names())}) and a list of Schema.org "types"')
     if action.get('placement') not in ('hero-and-end', 'end'):
         raise Problem(f'blueprints/{slug}.json: primary_action.placement must be hero-and-end or end')
     for key in ('label', 'description'):
@@ -713,13 +756,49 @@ def show_blueprint(slug, output_format='text', catalogue=CATALOGUE):
     return '\n'.join(lines)
 
 
-def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE):
+def entity_template_names():
+    return sorted(path.stem for path in ENTITY_TEMPLATES.glob('*.json'))
+
+
+def parse_omissions(items):
+    """`["gallery=no photos yet", ...]` -> {"gallery": "no photos yet"}; every item needs an id and a reason."""
+    omitted = {}
+    for item in items or []:
+        section_id, _, reason = str(item).partition('=')
+        if not section_id.strip() or not reason.strip():
+            raise Problem(f'--omit "{item}" needs a section id and a reason: --omit gallery="no photos yet"')
+        omitted[section_id.strip()] = reason.strip()
+    return omitted
+
+
+def route_status(action_kind, config):
+    """Which site.json keys can carry the action's route, and which of them the project already sets."""
+    _need, keys = ACTIONS[action_kind]
+    if config is None:
+        return list(keys), None
+    return list(keys), [key for key in keys if str(config.get(key) or '').strip()]
+
+
+def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE, action=None, omit=None, config=None):
     """Resolve a blueprint into one ordered theme + section plan for an AI author.
 
     This is deliberately read-only. It combines existing catalogue contracts; it does not generate HTML,
-    select facts, decide whether optional evidence exists, or modify the target site.
+    select facts, decide whether optional evidence exists, or modify the target site. `action` chooses one of the
+    blueprint's action options (the owner's real conversion, not the blueprint's default); `omit` maps the ids
+    of conditional sections left out to the reason, so the proposal can show them; `config` (site.json) lets the
+    plan say whether the action's route already exists.
     """
     blueprint = read_blueprint(blueprint_slug, catalogue)
+    options = {option['kind']: option for option in blueprint['action_options']}
+    if action is not None and action not in options:
+        raise Problem(f'the {blueprint_slug} blueprint has no "{action}" action. Its options: {", ".join(options)}')
+    omitted = omit or {}
+    section_ids = {section['id']: section for section in blueprint['sections']}
+    for section_id in omitted:
+        if section_id not in section_ids:
+            raise Problem(f'--omit {section_id}: the blueprint has no such section ({", ".join(section_ids)})')
+        if section_ids[section_id]['required']:
+            raise Problem(f'--omit {section_id}: that section is required')
     suggestions = list(blueprint['theme_suggestions'])
     selected_theme = suggestions[0] if theme_slug is None else theme_slug
     _, _, theme_fields, _ = _theme_metadata(selected_theme, catalogue)
@@ -744,7 +823,22 @@ def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE):
                 f'Use the {source["composition"]} composition only when the conditions below are supported. '
                 'Place it in this order relative to the preceding section.'
             )
+        if source['id'] in omitted:
+            section['status'] = 'omitted'
+            section['omitted_because'] = omitted[source['id']]
         planned_sections.append(section)
+
+    if action is None:
+        primary = dict(blueprint['primary_action'])
+        primary['selection'] = 'blueprint-default'
+    else:
+        default = blueprint['primary_action']
+        primary = {'kind': action, 'label': options[action]['label'], 'placement': default['placement'],
+                   'description': f'Lead to {ACTIONS[action][0]}. Do not imply a route that does not exist.',
+                   'selection': 'owner-confirmed'}
+    keys, configured = route_status(primary['kind'], config)
+    primary['route_keys'] = keys
+    primary['route_configured'] = configured
 
     return {
         'plan_version': 1,
@@ -762,7 +856,11 @@ def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE):
             'recommended_by_blueprint': selected_theme in suggestions,
             'suggestions_in_preference_order': suggestions,
         },
-        'primary_action': dict(blueprint['primary_action']),
+        'primary_action': primary,
+        'action_options': [dict(option, needs=ACTIONS[option['kind']][0]) for option in blueprint['action_options']],
+        'entity': {'template': blueprint['entity']['template'], 'types': list(blueprint['entity']['types']),
+                   'command': f'python3 -B -I legible/design.py entity {blueprint["entity"]["template"]} '
+                              f'--type {blueprint["entity"]["types"][0]}'},
         'avoid': list(blueprint['avoid']),
         'sections': planned_sections,
         'authoring_rules': [
@@ -773,6 +871,8 @@ def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE):
             'The owner-provided brand, logo, palette or explicit visual direction takes precedence over theme suggestions.',
             'Use the existing design.py add command with --before/--after to place chosen compositions in the planned order.',
             'Keep one primary action and use only a contact or booking route that actually exists.',
+            'Choose the action with the owner (--action): the blueprint default is a starting point, not a fact.',
+            'Show the omitted conditional sections and why in the proposal (--omit id="reason").',
         ],
     }
 
@@ -791,12 +891,30 @@ def format_design_plan(plan):
         f'Theme selection: {theme["selection"]}' +
         ('' if theme['recommended_by_blueprint'] else ' (explicit override; not in this blueprint’s suggestions)'),
         'Other theme suggestions: ' + ', '.join(theme['suggestions_in_preference_order']),
-        f'Primary action: {action["label"]} ({action["kind"]}; {action["placement"]})',
+        f'Primary action: {action["label"]} ({action["kind"]}; {action["placement"]}; {action["selection"]})',
         f'    {action["description"]}',
+    ]
+    if action['route_keys']:
+        if action['route_configured'] is None:
+            lines.append('    Route: one of ' + ', '.join(action['route_keys']) + ' in site.json')
+        elif action['route_configured']:
+            lines.append('    Route configured: ' + ', '.join(action['route_configured']))
+        else:
+            lines.append('    ⚠ No route yet: set one of ' + ', '.join(action['route_keys'])
+                         + ' in site.json, or choose another action')
+    lines.append('Action options (--action): ' + '; '.join(
+        f'{option["kind"]} = {option["label"]}' for option in plan['action_options']))
+    lines.append(f'Main entity: {plan["entity"]["template"]} template, @type one of '
+                 + ', '.join(plan['entity']['types']))
+    lines.append(f'    {plan["entity"]["command"]}')
+    lines += [
         '',
         'Ordered page structure:',
     ]
+    omitted = [section for section in plan['sections'] if section['status'] == 'omitted']
     for section in plan['sections']:
+        if section['status'] == 'omitted':
+            continue
         name = section.get('composition') or section.get('label') or section['kind']
         lines.append(f'{section["order"]:02d}. {section["kind"].upper()} — {name} [{section["status"]}]')
         lines.append(f'    {section["purpose"]}')
@@ -808,11 +926,31 @@ def format_design_plan(plan):
             lines.append('    Catalogue use: ' + section['catalogue_use'])
         if section.get('catalogue_avoid'):
             lines.append('    Catalogue avoid: ' + section['catalogue_avoid'])
+    if omitted:
+        lines.extend(['', 'Omitted sections:'])
+        lines.extend(f'- {section["id"]} ({section.get("composition") or section["kind"]}): '
+                     f'{section["omitted_because"]}' for section in omitted)
     lines.extend(['', 'Avoid:'])
     lines.extend(f'- {item}' for item in plan['avoid'])
     lines.extend(['', 'Authoring rules:'])
     lines.extend(f'- {rule}' for rule in plan['authoring_rules'])
     return '\n'.join(lines)
+
+
+def write_entity(root, template, schema_type=None):
+    """Replace src/data/entity.json with a catalogue template, optionally refining the main node's @type."""
+    if template not in entity_template_names():
+        raise Problem(f'there is no entity template "{template}". Available: {", ".join(entity_template_names())}')
+    if schema_type is not None and not SCHEMA_TYPE.fullmatch(schema_type):
+        raise Problem(f'"{schema_type}" is not a Schema.org type name (for example Restaurant, Dentist)')
+    nodes = json.loads((ENTITY_TEMPLATES / f'{template}.json').read_text(encoding='utf-8'))
+    if schema_type:
+        nodes[0]['@type'] = schema_type
+    root = Path(root).resolve()
+    target = root / 'src' / 'data' / 'entity.json'
+    _assert_safe_project_paths(root, [target])
+    _write_transaction([(target, json.dumps(nodes, ensure_ascii=False, indent=2) + '\n')])
+    return target
 
 
 def show_blueprint_list(catalogue=CATALOGUE):
@@ -857,6 +995,12 @@ def parse_args(argv):
     plan.add_argument('blueprint')
     plan.add_argument('--theme', help="use an explicit theme instead of the blueprint's first suggestion")
     plan.add_argument('--format', choices=('text', 'json'), default='text')
+    plan.add_argument('--action', help="the owner's real primary action, one of the blueprint's action options")
+    plan.add_argument('--omit', action='append', metavar='ID=REASON',
+                      help='a conditional section left out and why (repeatable), shown in the proposal')
+    e = sub.add_parser('entity', help='replace src/data/entity.json with a catalogue template')
+    e.add_argument('template')
+    e.add_argument('--type', dest='schema_type', help='the Schema.org @type of the main node (e.g. BarOrPub)')
     b = sub.add_parser('blueprint', help='inspect the page-structure catalogue (read-only)')
     blueprint_commands = b.add_subparsers(dest='blueprint_command', required=True)
     blueprint_commands.add_parser('list', help='list available page blueprints')
@@ -873,7 +1017,13 @@ def run(args):
         show_list()
         return 0
     if args.command == 'plan':
-        plan = build_design_plan(args.blueprint, args.theme)
+        config_path = root / 'src' / 'data' / 'site.json'
+        try:
+            config = json.loads(config_path.read_text(encoding='utf-8')) if config_path.is_file() else None
+        except (OSError, ValueError):
+            config = None
+        plan = build_design_plan(args.blueprint, args.theme, action=args.action,
+                                 omit=parse_omissions(args.omit), config=config)
         if args.format == 'json':
             print(json.dumps(plan, ensure_ascii=False, indent=2))
         else:
@@ -888,6 +1038,11 @@ def run(args):
             return 0
         valid = validate_blueprints()
         print(f'✓ {len(valid)} page blueprints valid; all theme and composition references resolve.')
+        return 0
+    if args.command == 'entity':
+        path = write_entity(root, args.template, args.schema_type)
+        print(f'  wrote {path.relative_to(root.resolve()).as_posix()}')
+        print('✓ Main entity replaced. Every empty value is left out of the JSON-LD; fill only confirmed facts.')
         return 0
     if args.command == 'theme':
         changed = apply_theme(root, args.name)
