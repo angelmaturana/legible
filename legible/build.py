@@ -59,6 +59,15 @@ UI = {
         'not_found_lead': 'The address does not match any page currently published on this website.',
         'not_found_next': 'Where to go next',
         'not_found_home': 'Return to the home page',
+        'closed': 'Closed',
+        'llms_contact': 'Contact and location',
+        'llms_address': 'Address',
+        'llms_hours': 'Opening hours',
+        'llms_phone': 'Phone',
+        'llms_email': 'Email',
+        'llms_pages': 'Pages',
+        'llms_files': 'Generated technical files',
+        'llms_no_pages': 'No indexable pages yet: every page carries `noindex`.',
     },
     'es': {
         'skip_to_content': 'Saltar al contenido',
@@ -79,6 +88,15 @@ UI = {
         'not_found_lead': 'La dirección no corresponde a ninguna página publicada en esta web.',
         'not_found_next': 'Por dónde seguir',
         'not_found_home': 'Volver a la página de inicio',
+        'closed': 'Cerrado',
+        'llms_contact': 'Contacto y ubicación',
+        'llms_address': 'Dirección',
+        'llms_hours': 'Horario',
+        'llms_phone': 'Teléfono',
+        'llms_email': 'Correo',
+        'llms_pages': 'Páginas',
+        'llms_files': 'Archivos técnicos generados',
+        'llms_no_pages': 'Todavía no hay páginas indexables: todas llevan `noindex`.',
     },
 }
 
@@ -308,6 +326,7 @@ def _site_values(site):
     region = str(config.get('region', '')).strip()
     location = ', '.join(part for part in (city, region) if part)  # only the parts that exist
     periods = business.read_opening_hours(config)
+    show_closed = business.read_show_closed(config)
     og_width, og_height, og_problem = read_jpeg_size(site.root / 'src' / 'static' / 'images' / 'og-image.jpg')
     logo_w, logo_h, logo_problem = read_svg_ratio(site.root / 'src' / 'static' / 'images' / 'logo.svg')
     derived = {
@@ -329,7 +348,7 @@ def _site_values(site):
         '{{postal_code}}': str(config.get('postal_code') or '').strip(),
         '{{address}}': business.address_line(config),
         '{{llms_details}}': business.llms_details(config, periods, '+' + phone_digits if phone_digits else '',
-                                                  whatsapp_link, contact_email),
+                                                  whatsapp_link, contact_email, site.ui, site.lang, show_closed),
         '{{og_image_width}}': str(og_width or ''),
         '{{og_image_height}}': str(og_height or ''),
         **logo_sizes(logo_w, logo_h),
@@ -337,7 +356,8 @@ def _site_values(site):
     # Whole JSON-LD values (an object, a list) for entity.json, and generated HTML for the pages.
     structured = {'{{postal_address}}': business.postal_address(config),
                   '{{opening_hours_spec}}': business.opening_hours_spec(periods)}
-    generated_html = {'{{opening_hours}}': business.opening_hours_html(periods, site.lang)}
+    generated_html = {'{{opening_hours}}': business.opening_hours_html(periods, site.lang, show_closed,
+                                                                             site.ui['closed'])}
     return SimpleNamespace(derived=derived, og_problem=og_problem, logo_problem=logo_problem,
                            structured=structured, generated_html=generated_html)
 
@@ -1110,13 +1130,13 @@ def _page_summary(rel, html_text):
     return tuple(found)
 
 
-def render_llms_pages(pages, nav_urls, site_url):
+def render_llms_pages(pages, nav_urls, site_url, no_pages=UI['en']['llms_no_pages']):
     """The `{{llms_pages}}` list of llms.txt: `- [Title](URL): description`, the pages that are in the menu first (in
     the order of `nav`) and then the rest by URL. `pages` maps the route of each indexable page to its
     `(title, description)`; a menu address with no indexable page is skipped. With no indexable page (a starter
     preview, where every page carries noindex) it says so, instead of leaving an empty section."""
     if not pages:
-        return '_No indexable pages yet: every page carries `noindex`._'
+        return f'_{no_pages}_'
     first = [url for url in dict.fromkeys(nav_urls) if url in pages]
     rest = sorted((url for url in pages if url not in first), key=lambda url: (url != '/', url))
     return '\n'.join(f'- [{pages[url][0]}]({site_url}{url}): {pages[url][1]}' for url in first + rest)
@@ -1140,7 +1160,8 @@ def _write_site_files(out, pages_data, replacements, site):
     nav = site.config.get('nav') or []
     nav_urls = [e['url'] for entry in nav for e in [entry] + (entry.get('children') or [])]
     replacements = {**replacements, '{{llms_pages}}': render_llms_pages(
-        {rel: _page_summary(rel, read_text(paths[rel])) for rel in indexable}, nav_urls, site.site_url)}
+        {rel: _page_summary(rel, read_text(paths[rel])) for rel in indexable}, nav_urls, site.site_url,
+        site.ui['llms_no_pages'])}
     robots_path = out / 'robots.txt'
     if robots_path.exists():
         write_text(robots_path, _apply_markers(read_text(robots_path), replacements))

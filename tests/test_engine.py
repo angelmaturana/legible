@@ -716,18 +716,28 @@ class TestInterfaceTexts(Project):
         """Build the fixture (a page with a breadcrumb included) and return the text of everything it wrote."""
         fixtures.make_project(self.root, site=site)
         fixtures.write(self.root, 'src/pages/inner/index.html', fixtures.page('Inner page of the fixture', self.BREADCRUMB))
-        fixtures.write(self.root, 'src/pages/contact/index.html', fixtures.page('Contact page of the fixture', '{{contact_methods}}'))
+        fixtures.write(self.root, 'src/pages/contact/index.html',
+                       fixtures.page('Contact page of the fixture',
+                                     '{{contact_methods}}' + ('{{opening_hours}}' if 'opening_hours' in site else '')))
+        fixtures.write(self.root, 'src/static/llms.txt', '# {{site_name}}\n\n{{llms_details}}\n## {{ui_llms_pages}}\n\n'
+                                                         '{{llms_pages}}\n\n## {{ui_llms_files}}\n')
         ok, stdout, _ = self.run_build()
         self.assertTrue(ok, stdout)
         return {f.relative_to(self.root / 'dist'): f.read_text(encoding='utf-8')
-                for f in (self.root / 'dist').rglob('*.html')}
+                for pattern in ('*.html', '*.txt') for f in (self.root / 'dist').rglob(pattern)}
+
+    # Texts that a normal build cannot publish: llms.txt says there are no indexable pages only when every
+    # page carries noindex (render_llms_pages is tested with it on its own).
+    UNPUBLISHED = {'llms_no_pages'}
+    HOURS = dict(street_address='Calle Real 1', opening_hours=[{'days': ['Mo', 'Tu'], 'opens': '09:00', 'closes': '14:00'}],
+                 opening_hours_closed=True)
 
     def everything(self, **site):
         """The text of every page of two builds: one with email and phone, one with no contact data at all (so
         that every interface text, `contact_empty` included, has a place where it is published)."""
         with_contact = self.built(contact_email='hello@fixture.test', phone_e164='+34600111222',
-                                  whatsapp_e164='+34600111222', **site)
-        without_contact = self.built(contact_email='', phone_e164='', **site)
+                                  whatsapp_e164='+34600111222', **self.HOURS, **site)
+        without_contact = self.built(contact_email='', phone_e164='', **self.HOURS, **site)
         return '\n'.join(list(with_contact.values()) + list(without_contact.values()))
 
     def test_every_language_has_the_same_interface_keys(self):
@@ -741,7 +751,8 @@ class TestInterfaceTexts(Project):
         everything = self.everything()
         for key, text in build.UI['en'].items():
             with self.subTest(key=key):
-                self.assertIn(text, everything)
+                if key not in self.UNPUBLISHED:
+                    self.assertIn(text, everything)
 
     def test_spanish_site_gets_the_language_attributes_and_every_text_in_spanish(self):
         pages = self.built(language='es')
@@ -751,7 +762,8 @@ class TestInterfaceTexts(Project):
         everything = self.everything(language='es')
         for key, text in build.UI['es'].items():
             with self.subTest(key=key):
-                self.assertIn(text, everything, 'every interface text must reach the pages')
+                if key not in self.UNPUBLISHED:
+                    self.assertIn(text, everything, 'every interface text must reach the pages')
 
     def test_spanish_site_publishes_no_english_interface_text(self):
         """The content of the fixture is made neutral (no word of the English table in it), so any English text

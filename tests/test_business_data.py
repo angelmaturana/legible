@@ -65,7 +65,25 @@ class BusinessData(Project):
         home, _node, llms = self.build_site({**PLACE, 'language': 'es'})
         self.assertIn('Lunes–viernes', home)
         self.assertIn('Domingo', home)
-        self.assertIn('Monday–Friday', llms)  # llms.txt stays in English
+        self.assertIn('- **Horario:** Lunes–viernes', llms)  # llms.txt speaks the site's language, like the pages
+        self.assertIn('## Contacto y ubicación', llms)
+        self.assertNotIn('Opening hours', llms)
+
+    def test_llms_says_there_are_no_pages_in_the_site_language(self):
+        import build
+        self.assertEqual(build.render_llms_pages({}, [], '', build.UI['es']['llms_no_pages']),
+                         '_Todavía no hay páginas indexables: todas llevan `noindex`._')
+
+    def test_closed_days_are_listed_only_when_asked(self):
+        hours = {'opening_hours': [{'days': ['Mo', 'Tu', 'Th', 'Fr', 'Sa', 'Su'], 'opens': '08:00', 'closes': '16:00'}]}
+        home, _node, llms = self.build_site({**PLACE, **hours, 'language': 'es'})
+        self.assertNotIn('Cerrado', home)
+        home, _node, llms = self.build_site({**PLACE, **hours, 'language': 'es', 'opening_hours_closed': True})
+        self.assertIn('<span class="opening-hours-days">Miércoles</span> '
+                      '<span class="opening-hours-time">Cerrado</span>', home)
+        self.assertIn('Lunes, martes, jueves–domingo 08:00–16:00; Miércoles cerrado', llms)
+        with self.assertRaisesRegex(Exception, 'opening_hours_closed must be true or false'):
+            self.build_site({**PLACE, **hours, 'opening_hours_closed': 'yes'})
 
     def test_without_the_data_nothing_empty_is_published(self):
         _home, node, llms = self.build_site(body='<p>Welcome.</p>')

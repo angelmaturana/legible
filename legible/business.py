@@ -8,7 +8,8 @@ leaves an empty sentence, heading or JSON-LD property behind.
 From these the build derives the page markers `{{address}}` (one line of text) and `{{opening_hours}}` (an HTML
 list in the site's language), the JSON-LD values `{{postal_address}}` and `{{opening_hours_spec}}` (a
 `PostalAddress` and a list of `OpeningHoursSpecification`, used as whole values in `entity.json`) and the
-"Contact and location" section of `llms.txt`.
+"Contact and location" section of `llms.txt`, in the site's language like the pages. `opening_hours_closed: true`
+lists the days without a period as closed ("Wednesday: Closed").
 """
 import html
 import re
@@ -68,6 +69,20 @@ def read_opening_hours(config):
     return result
 
 
+def read_show_closed(config):
+    """`opening_hours_closed`: whether the days without a period are listed as closed. Off by default."""
+    value = config.get('opening_hours_closed', False)
+    if not isinstance(value, bool):
+        raise BuildError(f'{WHERE} › opening_hours_closed must be true or false')
+    return value
+
+
+def closed_days(periods):
+    """The days of the week that no period covers, in week order."""
+    open_days = {day for days, _opens, _closes in periods for day in days}
+    return [day for day in DAYS if day not in open_days]
+
+
 def _day_label(days, names):
     """`Monday–Friday` for a run of consecutive days, `Monday, Wednesday` otherwise (runs of 3+ are ranges)."""
     runs, run = [], [days[0]]
@@ -116,31 +131,41 @@ def opening_hours_spec(periods):
              'opens': opens, 'closes': closes} for days, opens, closes in periods]
 
 
-def opening_hours_html(periods, language):
-    """`{{opening_hours}}`: one list item per period, in the site's language; empty without hours."""
+def _hour_rows(periods, names, show_closed, closed):
+    """`(days label, hours)` per period, then the closed days as one row when `show_closed`."""
+    rows = [(_day_label(days, names), f'{opens}–{closes}') for days, opens, closes in periods]
+    shut = closed_days(periods) if show_closed else []
+    if shut:
+        rows.append((_day_label(shut, names), closed))
+    return rows
+
+
+def opening_hours_html(periods, language, show_closed=False, closed='Closed'):
+    """`{{opening_hours}}`: one list item per period, in the site's language, and the closed days last when
+    `show_closed`; empty without hours."""
     if not periods:
         return ''
     names = DAY_NAMES.get(language, DAY_NAMES['en'])
-    items = ''.join(f'<li><span class="opening-hours-days">{html.escape(_day_label(days, names))}</span> '
-                    f'<span class="opening-hours-time">{opens}–{closes}</span></li>'
-                    for days, opens, closes in periods)
+    items = ''.join(f'<li><span class="opening-hours-days">{html.escape(days)}</span> '
+                    f'<span class="opening-hours-time">{html.escape(hours)}</span></li>'
+                    for days, hours in _hour_rows(periods, names, show_closed, closed))
     return f'<ul class="opening-hours">{items}</ul>'
 
 
-def llms_details(config, periods, phone, whatsapp_link, email):
-    """The "Contact and location" section of llms.txt (English, like the rest of the file); empty without data."""
+def llms_details(config, periods, phone, whatsapp_link, email, ui, language='en', show_closed=False):
+    """The "Contact and location" section of llms.txt, with the labels in the site's language (`ui`), like
+    the pages; empty without data."""
     lines = []
     address = address_line(config) or ', '.join(p for p in (_text(config, 'city'), _text(config, 'region')) if p)
     if address:
-        lines.append(f'- **Address:** {address}')
+        lines.append(f'- **{ui["llms_address"]}:** {address}')
     if periods:
-        names = DAY_NAMES['en']
-        hours = '; '.join(f'{_day_label(days, names)} {opens}–{closes}' for days, opens, closes in periods)
-        lines.append(f'- **Opening hours:** {hours}')
+        rows = _hour_rows(periods, DAY_NAMES.get(language, DAY_NAMES['en']), show_closed, ui['closed'].lower())
+        lines.append(f'- **{ui["llms_hours"]}:** ' + '; '.join(f'{days} {hours}' for days, hours in rows))
     if phone:
-        lines.append(f'- **Phone:** {phone}')
+        lines.append(f'- **{ui["llms_phone"]}:** {phone}')
     if whatsapp_link:
         lines.append(f'- **WhatsApp:** {whatsapp_link}')
     if email:
-        lines.append(f'- **Email:** {email}')
-    return '## Contact and location\n\n' + '\n'.join(lines) + '\n' if lines else ''
+        lines.append(f'- **{ui["llms_email"]}:** {email}')
+    return f'## {ui["llms_contact"]}\n\n' + '\n'.join(lines) + '\n' if lines else ''
