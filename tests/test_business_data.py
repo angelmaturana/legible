@@ -79,9 +79,12 @@ class BusinessData(Project):
         home, _node, llms = self.build_site({**PLACE, **hours, 'language': 'es'})
         self.assertNotIn('Cerrado', home)
         home, _node, llms = self.build_site({**PLACE, **hours, 'language': 'es', 'opening_hours_closed': True})
-        self.assertIn('<span class="opening-hours-days">Miércoles</span> '
-                      '<span class="opening-hours-time">Cerrado</span>', home)
-        self.assertIn('Lunes, martes, jueves–domingo 08:00–16:00; Miércoles cerrado', llms)
+        self.assertIn('<li><span class="opening-hours-days">Lunes, martes</span> '
+                      '<span class="opening-hours-time">08:00–16:00</span></li>'
+                      '<li><span class="opening-hours-days">Miércoles</span> '
+                      '<span class="opening-hours-time">Cerrado</span></li>'
+                      '<li><span class="opening-hours-days">Jueves–domingo</span> ', home)
+        self.assertIn('Lunes, martes 08:00–16:00; miércoles cerrado; jueves–domingo 08:00–16:00', llms)
         with self.assertRaisesRegex(Exception, 'opening_hours_closed must be true or false'):
             self.build_site({**PLACE, **hours, 'opening_hours_closed': 'yes'})
 

@@ -83,8 +83,8 @@ def closed_days(periods):
     return [day for day in DAYS if day not in open_days]
 
 
-def _day_label(days, names):
-    """`Monday–Friday` for a run of consecutive days, `Monday, Wednesday` otherwise (runs of 3+ are ranges)."""
+def _runs(days):
+    """The days split into runs of consecutive days of the week."""
     runs, run = [], [days[0]]
     for day in days[1:]:
         if DAYS.index(day) == DAYS.index(run[-1]) + 1:
@@ -93,6 +93,12 @@ def _day_label(days, names):
             runs.append(run)
             run = [day]
     runs.append(run)
+    return runs
+
+
+def _day_label(days, names, capitalize=True):
+    """`Monday–Friday` for a run of consecutive days, `Monday, Wednesday` otherwise (runs of 3+ are ranges)."""
+    runs = _runs(days)
     parts = []
     for run in runs:
         if len(run) >= 3:
@@ -100,7 +106,7 @@ def _day_label(days, names):
         else:
             parts.extend(names[day] for day in run)
     label = ', '.join(parts)
-    return label[:1].upper() + label[1:]
+    return label[:1].upper() + label[1:] if capitalize else label
 
 
 def address_line(config):
@@ -131,24 +137,29 @@ def opening_hours_spec(periods):
              'opens': opens, 'closes': closes} for days, opens, closes in periods]
 
 
-def _hour_rows(periods, names, show_closed, closed):
-    """`(days label, hours)` per period, then the closed days as one row when `show_closed`."""
-    rows = [(_day_label(days, names), f'{opens}–{closes}') for days, opens, closes in periods]
-    shut = closed_days(periods) if show_closed else []
-    if shut:
-        rows.append((_day_label(shut, names), closed))
-    return rows
+def _hour_rows(periods, show_closed, closed):
+    """`(first day, days, hours)` rows in week order. With `show_closed` each period is split into runs of
+    consecutive days and the closed days get rows of their own, so a closed day sits in its place in the week
+    ("Monday, Tuesday 08:00–16:00", "Wednesday Closed", "Thursday–Sunday 08:00–16:00")."""
+    groups = [(days, f'{opens}–{closes}') for days, opens, closes in periods]
+    if show_closed:
+        groups = [(run, hours) for days, hours in groups for run in _runs(days)]
+        shut = closed_days(periods)
+        groups += [(run, closed) for run in (_runs(shut) if shut else [])]
+    groups.sort(key=lambda group: DAYS.index(group[0][0]))  # stable: periods of one day keep their order
+    return [(days, hours) for days, hours in groups]
 
 
 def opening_hours_html(periods, language, show_closed=False, closed='Closed'):
-    """`{{opening_hours}}`: one list item per period, in the site's language, and the closed days last when
-    `show_closed`; empty without hours."""
+    """`{{opening_hours}}`: one list item per row of `_hour_rows`, in week order and in the site's language;
+    empty without hours."""
     if not periods:
         return ''
     names = DAY_NAMES.get(language, DAY_NAMES['en'])
+    rows = ((_day_label(days, names), hours) for days, hours in _hour_rows(periods, show_closed, closed))
     items = ''.join(f'<li><span class="opening-hours-days">{html.escape(days)}</span> '
                     f'<span class="opening-hours-time">{html.escape(hours)}</span></li>'
-                    for days, hours in _hour_rows(periods, names, show_closed, closed))
+                    for days, hours in rows)
     return f'<ul class="opening-hours">{items}</ul>'
 
 
@@ -160,8 +171,11 @@ def llms_details(config, periods, phone, whatsapp_link, email, ui, language='en'
     if address:
         lines.append(f'- **{ui["llms_address"]}:** {address}')
     if periods:
-        rows = _hour_rows(periods, DAY_NAMES.get(language, DAY_NAMES['en']), show_closed, ui['closed'].lower())
-        lines.append(f'- **{ui["llms_hours"]}:** ' + '; '.join(f'{days} {hours}' for days, hours in rows))
+        names = DAY_NAMES.get(language, DAY_NAMES['en'])
+        rows = _hour_rows(periods, show_closed, ui['closed'].lower())
+        # After a semicolon a day name keeps its own case: "miércoles" in Spanish, "Wednesday" in English.
+        lines.append(f'- **{ui["llms_hours"]}:** ' + '; '.join(
+            f'{_day_label(days, names, capitalize=number == 0)} {hours}' for number, (days, hours) in enumerate(rows)))
     if phone:
         lines.append(f'- **{ui["llms_phone"]}:** {phone}')
     if whatsapp_link:

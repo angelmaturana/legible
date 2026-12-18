@@ -179,7 +179,7 @@ The regular `python3 legible/build.py --all` invokes the same implementation aut
 | `city`, `region`, `country_code` | Place. `country_code` is ISO 3166-1 alpha-2 (the base ships `XX` on purpose) |
 | `street_address`, `postal_code` | The address of a place visitors can go to. With `street_address` the footer shows the address, `{{address}}` prints it in a page, `{{postal_address}}` gives the JSON-LD `PostalAddress` and `llms.txt` lists it |
 | `opening_hours` | A list of periods `{"days": ["Mo", "Tu", "We", "Th", "Fr"], "opens": "12:00", "closes": "16:00"}` (days `Mo`…`Su`, 24-hour times; a day may have several periods). `{{opening_hours}}` prints them as a list in the site's language, `{{opening_hours_spec}}` gives the JSON-LD `openingHoursSpecification` and `llms.txt` lists them. A wrong period stops the build and names it |
-| `opening_hours_closed` | `true` to list the days that no period covers as closed ("Wednesday Closed"), in `{{opening_hours}}` and `llms.txt`. Off by default |
+| `opening_hours_closed` | `true` to list the days that no period covers as closed, in their place in the week ("Monday, Tuesday 08:00–16:00", "Wednesday Closed", "Thursday–Sunday 08:00–16:00"), in `{{opening_hours}}` and `llms.txt`. Off by default |
 | `booking_url`, `order_url`, `registration_url`, `demo_url` | Optional texts: an existing external route for the primary action. `design.py plan --action` says whether the chosen action has one |
 | `legal_name`, `legal_tax_id`, `legal_address`, `legal_jurisdiction` | Used by the legal pages |
 | `nav`, `legal_nav` | Menus (see below) |
