@@ -1393,6 +1393,60 @@ def _prelaunch_output(out):
     return found
 
 
+FAVICON_SIZES = {16, 32, 48}
+TOUCH_ICON_SIZE = (180, 180)
+
+
+def _ico_sizes(data):
+    """The square sizes in an ICO file's directory, or None if it is not an ICO."""
+    if len(data) < 6 or data[:4] != b'\x00\x00\x01\x00':
+        return None
+    count = int.from_bytes(data[4:6], 'little')
+    sizes = set()
+    for index in range(count):
+        entry = data[6 + 16 * index: 22 + 16 * index]
+        if len(entry) < 16:
+            return None
+        width, height = entry[0] or 256, entry[1] or 256
+        if width == height:
+            sizes.add(width)
+    return sizes
+
+
+def _png_size(data):
+    if len(data) < 24 or data[:8] != b'\x89PNG\r\n\x1a\n' or data[12:16] != b'IHDR':
+        return None
+    return int.from_bytes(data[16:20], 'big'), int.from_bytes(data[20:24], 'big')
+
+
+def _prelaunch_brand(root):
+    """Brand files of the wrong size, and a provisional logo still in place. Conditional: they do not break the
+    site, but each one shows in a browser tab, a phone's home screen or the header."""
+    images = Path(root) / 'src' / 'static'
+    found = []
+    favicon = images / 'favicon.ico'
+    if favicon.is_file():
+        sizes = _ico_sizes(favicon.read_bytes())
+        missing = sorted(FAVICON_SIZES - (sizes or set()))
+        if sizes is None or missing:
+            found.append(('src/static/favicon.ico', 'brand file size: the favicon should hold 16, 32 and 48 px images'
+                          + (f' (missing {", ".join(map(str, missing))})' if sizes is not None else ' (not an ICO file)'),
+                          'make a multi-size ICO from the logo (see "Starter brand asset contract" in DOCUMENTATION.md)'))
+    touch = images / 'images' / 'apple-touch-icon.png'
+    if touch.is_file():
+        size = _png_size(touch.read_bytes())
+        if size != TOUCH_ICON_SIZE:
+            shown = f'{size[0]}x{size[1]}' if size else 'not a PNG'
+            found.append(('src/static/images/apple-touch-icon.png',
+                          f'brand file size: the touch icon is {shown}, not 180x180',
+                          'save a 180x180 PNG of the logo on a solid background'))
+    logo = images / 'images' / 'logo.svg'
+    if logo.is_file() and 'legible:provisional-logo' in read_text(logo):
+        found.append(('src/static/images/logo.svg', 'is a provisional logo made by design.py logo',
+                      "replace it with the owner's own logo, or confirm with the owner that this wordmark is the logo"))
+    return found
+
+
 BASE_FINGERPRINTS = Path(__file__).resolve().parent / 'resources' / 'base' / 'fingerprints.json'
 
 
@@ -1438,6 +1492,8 @@ def prelaunch_severity(finding):
     file, message, _action = finding
     if 'excluded from the built output' in message:
         return 'optional'
+    if message.startswith('brand file size:') or 'is a provisional logo made by design.py logo' in message:
+        return 'conditional'
     if file == 'src/data/site.json' and ('no real email or phone is configured' in message
                                          or 'no longer publishes a WhatsApp button' in message):
         return 'conditional'
@@ -1492,7 +1548,7 @@ def prelaunch_findings(root, out, site_url_override=None):
     """
     root, out = Path(root), Path(out)
     url_given = bool(site_url_override or os.environ.get('SITE_URL'))
-    found = _prelaunch_site_json(root, url_given) + _prelaunch_pages(root, out)
+    found = _prelaunch_site_json(root, url_given) + _prelaunch_pages(root, out) + _prelaunch_brand(root)
     incomplete = _incomplete_output_finding(out)
     if incomplete:
         found.append(incomplete)

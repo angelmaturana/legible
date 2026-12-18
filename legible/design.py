@@ -25,6 +25,7 @@ src/ and never touches the build, the validator or the tests. The catalogue stat
 composition is sample copy to replace with what the user gave.
 """
 import argparse
+from html import escape as html_escape
 import datetime
 import json
 import os
@@ -956,6 +957,56 @@ def write_entity(root, template, schema_type=None):
     return target
 
 
+PROVISIONAL_LOGO = 'legible:provisional-logo'
+
+
+def _root_tokens(css):
+    """The custom properties of :root in a stylesheet: {'--text': '#123456', ...}."""
+    found = ROOT_RE.search(css)
+    return dict((name, value.strip()) for name, value in DECL_RE.findall(found.group(1))) if found else {}
+
+
+def provisional_logo(name, text_color, accent_color, font_stack):
+    """A typographic SVG logo: the name in the theme's display font and text colour, over a short accent rule.
+
+    The text is fitted to a fixed width with textLength, so the logo keeps the same size whatever system font
+    draws it. The root carries a marker that readiness reports until the owner's own logo replaces it."""
+    name = ' '.join(str(name).split())
+    if not name:
+        raise Problem('site.json has no site_name to write in the logo')
+    size = 64
+    width = max(2, round(len(name) * size * 0.58))
+    height = round(size * 1.5)
+    font = html_escape(font_stack.replace('"', "'"), quote=True)
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="100%" height="100%" '
+            f'role="img" aria-label="{html_escape(name, quote=True)}" data-legible="{PROVISIONAL_LOGO}">'
+            f'<title>{html_escape(name)}</title>'
+            f'<text x="0" y="{round(size * 0.95)}" textLength="{width}" lengthAdjust="spacingAndGlyphs" '
+            f'font-family="{font}" font-size="{size}" font-weight="700" fill="{html_escape(text_color, quote=True)}">'
+            f'{html_escape(name)}</text>'
+            f'<rect x="0" y="{round(size * 1.2)}" width="{round(size * 1.2)}" height="{round(size * 0.12)}" '
+            f'fill="{html_escape(accent_color, quote=True)}"/></svg>\n')
+
+
+def write_provisional_logo(root):
+    """Replace src/static/images/logo.svg with a provisional logo made from site_name and the active theme."""
+    root = Path(root).resolve()
+    css_path, site_path = root / 'src' / 'css' / 'site.css', root / 'src' / 'data' / 'site.json'
+    target = root / 'src' / 'static' / 'images' / 'logo.svg'
+    _assert_safe_project_paths(root, [target])
+    try:
+        tokens = _root_tokens(css_path.read_text(encoding='utf-8'))
+        config = json.loads(site_path.read_text(encoding='utf-8'))
+    except (OSError, ValueError) as exc:
+        raise Problem(f'cannot read the stylesheet or site.json: {exc}') from exc
+    missing = [token for token in ('--text', '--accent', '--font-display') if token not in tokens]
+    if missing:
+        raise Problem(f'src/css/site.css has no {", ".join(missing)} in :root')
+    svg = provisional_logo(config.get('site_name', ''), tokens['--text'], tokens['--accent'], tokens['--font-display'])
+    _write_transaction([(target, svg)])
+    return target
+
+
 def legal_languages():
     return sorted(path.name for path in LEGAL_DRAFTS.iterdir() if path.is_dir())
 
@@ -1037,6 +1088,7 @@ def parse_args(argv):
     plan.add_argument('--action', help="the owner's real primary action, one of the blueprint's action options")
     plan.add_argument('--omit', action='append', metavar='ID=REASON',
                       help='a conditional section left out and why (repeatable), shown in the proposal')
+    sub.add_parser('logo', help='write a provisional typographic logo from site_name and the active theme')
     legal = sub.add_parser('legal', help="add the three legal drafts in a language at that language's routes")
     legal.add_argument('language')
     e = sub.add_parser('entity', help='replace src/data/entity.json with a catalogue template')
@@ -1079,6 +1131,12 @@ def run(args):
             return 0
         valid = validate_blueprints()
         print(f'✓ {len(valid)} page blueprints valid; all theme and composition references resolve.')
+        return 0
+    if args.command == 'logo':
+        path = write_provisional_logo(root)
+        print(f'  wrote {path.relative_to(root.resolve()).as_posix()}')
+        print("✓ Provisional logo written. Readiness lists it until the owner's own logo replaces it; "
+              're-run this command after changing the theme.')
         return 0
     if args.command == 'legal':
         for path in install_legal_drafts(root, args.language):

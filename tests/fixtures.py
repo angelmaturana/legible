@@ -287,7 +287,9 @@ def make_clean_project(root):
     write(root, 'src/pages/404.html', NOT_FOUND)
     write(root, 'src/static/robots.txt', 'User-agent: *\nAllow: /\n\nSitemap: {{site_url}}/sitemap.xml\n')
     write(root, 'src/static/llms.txt', '# {{site_name}}\n\n> {{site_description}}\n\n## Pages\n\n{{llms_pages}}\n')
-    write_bytes(root, 'src/static/favicon.ico', b'\x00\x00\x01\x00')
+    # An ICO directory with the 16, 32 and 48 px entries the brand contract asks for (no image data needed).
+    write_bytes(root, 'src/static/favicon.ico', b'\x00\x00\x01\x00\x03\x00' + b''.join(
+        bytes([size, size]) + bytes(14) for size in (16, 32, 48)))
     write_bytes(root, 'src/static/images/apple-touch-icon.png', png_header(180, 180))
     write_bytes(root, 'src/static/images/og-image.jpg', jpeg_header(1200, 630))
     return root
