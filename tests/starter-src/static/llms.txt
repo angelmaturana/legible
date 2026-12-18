@@ -1,0 +1,19 @@
+# {{site_name}}
+
+> {{site_description}}
+
+## Project
+
+- **Type:** Static-site generator
+- **Runtime:** Python 3.10+ and the standard library
+- **Output:** Static HTML and CSS
+- **Client-side JavaScript:** None
+
+## Documentation pages
+
+{{llms_pages}}
+
+## Generated technical files
+
+- **sitemap.xml:** {{site_url}}/sitemap.xml
+- **robots.txt:** {{site_url}}/robots.txt

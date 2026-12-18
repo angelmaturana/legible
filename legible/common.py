@@ -9,12 +9,16 @@ import os
 import re
 import subprocess
 import sys
-import textwrap
 from pathlib import Path
 
 # The version of legible: the single source of the number. A release changes it here and in the heading of
 # CHANGELOG.md in the same commit (a test checks that they agree); the Git tag is `v` + this value.
-__version__ = '1.0.2'
+__version__ = '2.0.0'
+
+# Reserved non-public origin used only while the real project has no deployment domain.
+# The starter build also marks pages noindex; publication requires a real HTTPS URL and production mode.
+STARTER_PREVIEW_URL = 'https://legible.invalid'
+PROJECT_MODES = frozenset(('starter', 'production'))
 
 # Single place that says which Python the project supports. Raising it (for example to 3.11 when 3.10
 # stops being supported) means changing this tuple.
@@ -55,17 +59,26 @@ REMOVED_SETTINGS = {
 
 
 def load_site_config(root):
-    """Load `<root>/src/data/site.json`; a missing file is an empty configuration."""
+    """Load `<root>/src/data/site.json`; a missing file is an empty configuration.
+
+    A non-empty PROJECT_MODE environment variable replaces `project_mode`, so one repository can be built as a
+    starter preview on one host and as a production site on another (set it together with SITE_URL)."""
     path = Path(root) / 'src' / 'data' / 'site.json'
     try:
         config = json.loads(read_text(path)) if path.exists() else {}
     except (OSError, ValueError) as exc:
-        raise BuildError(f'could not read src/data/site.json: {exc}')
+        raise BuildError(f'could not read src/data/site.json: {exc}') from exc
     if not isinstance(config, dict):
         raise BuildError('src/data/site.json must contain a JSON object')
     for key, why in REMOVED_SETTINGS.items():
         if key in config:
             raise BuildError(f'src/data/site.json: "{key}" was removed: {why}. Delete it.')
+    env_mode = os.environ.get('PROJECT_MODE', '').strip()
+    source = 'the PROJECT_MODE environment variable' if env_mode else 'src/data/site.json: project_mode'
+    mode = (env_mode or str(config.get('project_mode', 'production'))).strip().lower()
+    if mode not in PROJECT_MODES:
+        raise BuildError(f'{source} must be \"starter\" or \"production\" (current value: {mode!r})')
+    config['project_mode'] = mode
     return config
 
 
@@ -75,7 +88,9 @@ def resolve_site_url(config, override=None):
     Precedence: `override` (a command-line option), the SITE_URL environment variable, `site_url` in
     site.json. An empty value counts as not set. Raises BuildError if the result is not an https URL.
     """
-    url = (override or os.environ.get('SITE_URL') or config.get('site_url', '')).strip().rstrip('/')
+    url = (override or os.environ.get('SITE_URL') or config.get('site_url', '') or '').strip().rstrip('/')
+    if not url and config.get('project_mode', 'production') == 'starter':
+        return STARTER_PREVIEW_URL
     if not re.fullmatch(r'https://[^\s/]+(?::\d+)?(?:/[^\s]*)?', url):
         raise BuildError(f'SITE_URL must start with https:// (current value: {url!r}); check src/data/site.json', label='')
     return url
@@ -137,12 +152,9 @@ def get_git_info(root):
 
 
 def report_lines(items, width):
-    """Lines of a boxed report: each message is wrapped to `width` columns (not truncated) so the whole error is readable."""
-    out = []
-    for where, msg in items:
-        out.extend(textwrap.wrap(f'• {where} → {msg}', width=width, subsequent_indent='  ',
-                                 break_long_words=True, break_on_hyphens=False) or [''])
-    return out
+    """Compatibility wrapper for the shared, Unicode-aware report formatter."""
+    from reporting import report_lines as _report_lines
+    return _report_lines(items, width)
 
 
 def fail(error):

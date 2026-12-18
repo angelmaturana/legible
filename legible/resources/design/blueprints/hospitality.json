@@ -1,0 +1,140 @@
+{
+  "version": 1,
+  "name": "hospitality",
+  "summary": "A restaurant, café, bar or food venue website that helps visitors choose, visit or reserve.",
+  "for": [
+    "restaurant",
+    "cafe",
+    "bar",
+    "bakery",
+    "bistro",
+    "food venue",
+    "hotel restaurant",
+    "catering business"
+  ],
+  "primary_goal": "Help visitors decide whether the venue suits them, understand the offer and reserve or visit.",
+  "primary_action": {
+    "kind": "booking",
+    "label": "Reserve a table or plan a visit",
+    "placement": "hero-and-end",
+    "description": "Use a real booking link, phone number or contact method. Do not imply online booking exists if it does not."
+  },
+  "theme_suggestions": [
+    "orchard",
+    "coast",
+    "mediterranean",
+    "atelier",
+    "play",
+    "sticker"
+  ],
+  "sections": [
+    {
+      "id": "hero",
+      "kind": "hero",
+      "required": true,
+      "purpose": "Communicate the venue identity, food or experience and the real booking or visit action."
+    },
+    {
+      "id": "concept",
+      "kind": "composition",
+      "composition": "statement",
+      "required": false,
+      "purpose": "Give visitors one memorable, factual reason to consider the venue.",
+      "include_if": [
+        "The venue has a distinctive concept or offer that can be described accurately."
+      ],
+      "omit_if": [
+        "It would be only a generic slogan."
+      ]
+    },
+    {
+      "id": "menu",
+      "kind": "composition",
+      "composition": "price-list",
+      "required": false,
+      "purpose": "Present a short, useful selection of menu items or services with confirmed prices.",
+      "include_if": [
+        "The owner supplied current items and prices, or clearly confirmed that prices are available on request."
+      ],
+      "omit_if": [
+        "Prices or menu contents are not confirmed."
+      ]
+    },
+    {
+      "id": "gallery",
+      "kind": "composition",
+      "composition": "gallery",
+      "required": false,
+      "purpose": "Show the real venue, dishes, products or atmosphere.",
+      "include_if": [
+        "There are genuine photographs the owner is allowed to publish."
+      ],
+      "omit_if": [
+        "Only generic stock or unrelated images are available."
+      ]
+    },
+    {
+      "id": "practical-details",
+      "kind": "composition",
+      "composition": "facts",
+      "required": false,
+      "purpose": "Answer practical visit questions: address, hours, booking method and accepted payment methods.",
+      "include_if": [
+        "The relevant facts are confirmed."
+      ],
+      "omit_if": [
+        "The facts are unknown or not relevant to visitors."
+      ]
+    },
+    {
+      "id": "questions",
+      "kind": "composition",
+      "composition": "faq",
+      "required": false,
+      "purpose": "Answer common questions such as dietary options, groups or reservations.",
+      "include_if": [
+        "The owner can confirm useful answers to real visitor questions."
+      ],
+      "omit_if": [
+        "Answers would require assumptions."
+      ]
+    },
+    {
+      "id": "guest-feedback",
+      "kind": "composition",
+      "composition": "testimonials",
+      "required": false,
+      "purpose": "Show genuine visitor feedback with approval and attribution.",
+      "include_if": [
+        "Exact statements and permission are available."
+      ],
+      "omit_if": [
+        "No attributable, approved feedback exists."
+      ]
+    },
+    {
+      "id": "find-the-venue",
+      "kind": "composition",
+      "composition": "location",
+      "required": false,
+      "purpose": "Help visitors find the venue using confirmed details.",
+      "include_if": [
+        "Address and access details are confirmed."
+      ],
+      "omit_if": [
+        "Location details are unknown or not approved."
+      ]
+    },
+    {
+      "id": "conversion",
+      "kind": "conversion",
+      "required": true,
+      "purpose": "Make the booking, visit or contact action clear and consistent with the actual venue process."
+    }
+  ],
+  "avoid": [
+    "Invented menu items, ingredients, allergens, prices, opening hours or booking availability.",
+    "Stock photography presented as the venue.",
+    "Fake reviews or unsupported awards."
+  ]
+}

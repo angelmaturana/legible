@@ -1,0 +1,125 @@
+{
+  "version": 1,
+  "name": "events",
+  "summary": "An event website that makes the programme, speakers, venue and registration details easy to understand.",
+  "for": [
+    "conference",
+    "festival",
+    "exhibition",
+    "community event",
+    "workshop",
+    "trade show",
+    "live event",
+    "cultural event"
+  ],
+  "primary_goal": "Help the right audience decide to attend and register using confirmed event information.",
+  "primary_action": {
+    "kind": "booking",
+    "label": "Register or reserve a place",
+    "placement": "hero-and-end",
+    "description": "Use a real registration or ticket route and only confirmed event details."
+  },
+  "theme_suggestions": [
+    "mediterranean",
+    "play",
+    "noir",
+    "atelier"
+  ],
+  "sections": [
+    {
+      "id": "hero",
+      "kind": "hero",
+      "required": true,
+      "purpose": "Identify the organisation or offer, explain who it serves and state the most useful next action."
+    },
+    {
+      "id": "event-highlights",
+      "kind": "composition",
+      "composition": "features",
+      "required": false,
+      "purpose": "Highlight the confirmed reasons to attend and practical benefits.",
+      "include_if": [
+        "The programme or organiser can substantiate each highlight."
+      ],
+      "omit_if": [
+        "A highlight is only promotional language without a concrete basis."
+      ]
+    },
+    {
+      "id": "event-programme",
+      "kind": "composition",
+      "composition": "timeline",
+      "required": false,
+      "purpose": "Present the published schedule and milestones in chronological order.",
+      "include_if": [
+        "The timetable and dates are confirmed for publication."
+      ],
+      "omit_if": [
+        "The schedule is provisional or unavailable."
+      ]
+    },
+    {
+      "id": "speakers",
+      "kind": "composition",
+      "composition": "team",
+      "required": false,
+      "purpose": "Introduce confirmed speakers, performers or organisers.",
+      "include_if": [
+        "Names, roles, biographies and images have been approved."
+      ],
+      "omit_if": [
+        "Participation is not confirmed or assets lack permission."
+      ]
+    },
+    {
+      "id": "event-venue",
+      "kind": "composition",
+      "composition": "location",
+      "required": false,
+      "purpose": "Explain the confirmed venue, access and visitor arrangements.",
+      "include_if": [
+        "Venue and access information has been verified."
+      ],
+      "omit_if": [
+        "Venue, accessibility or travel details are unknown."
+      ]
+    },
+    {
+      "id": "event-questions",
+      "kind": "composition",
+      "composition": "faq",
+      "required": false,
+      "purpose": "Answer practical questions about entry, cancellation, accessibility and attendance.",
+      "include_if": [
+        "The organiser has confirmed the policy and answers."
+      ],
+      "omit_if": [
+        "Policies are not agreed or would need legal assumptions."
+      ]
+    },
+    {
+      "id": "registration-prompt",
+      "kind": "composition",
+      "composition": "cta-band",
+      "required": false,
+      "purpose": "Give visitors one clear mid-page route to register or ask the organiser a question.",
+      "include_if": [
+        "A real registration or enquiry route is active and the prompt adds value before the final close."
+      ],
+      "omit_if": [
+        "Registration is closed or the section would repeat the hero and final action without useful context."
+      ]
+    },
+    {
+      "id": "conversion",
+      "kind": "conversion",
+      "required": true,
+      "purpose": "Finish with one clear next step supported by the real contact, booking or registration route."
+    }
+  ],
+  "avoid": [
+    "Do not invent dates, venues, performers, speakers, ticket prices or ticket availability.",
+    "Do not claim accessibility features or cancellation policies without confirmation.",
+    "Do not fabricate sponsors or endorsements."
+  ]
+}

@@ -1,0 +1,54 @@
+/* theme: play
+   summary: Optimistic and expressive. Soft lilac paper, vivid violet actions, bright citrus details and friendly rounded forms.
+   for: education, creative workshops, family activities, events, playful consumer brands
+   origin: Legible original design; palette, typography and component character created for this catalogue.
+   fonts: "Trebuchet MS", "Avenir Next", system-ui, sans-serif; body "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif; labels "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif.
+*/
+:root {
+  color-scheme: light;
+  --bg: #F6F2FF;
+  --bg-header: #FCFAFF;
+  --surface-2: #ECE5FA;
+  --line: #D9CEED;
+  --edge: #75638F;
+  --text: #261C35;
+  --text-soft: #3A2D4D;
+  --text-muted: #5A4D6D;
+  --accent: #6337A8;
+  --accent-hi: #4A257F;
+  --accent-text: #FFFFFF;
+  --info-soft: #51417E;
+  --success: #3D6239;
+  --warn: #805000;
+  --glow-1: #E8DFF9;
+  --glow-2: #F6F2FF;
+  --bg-alt: #ECE5FA;
+  --nav-line: #D9CEED;
+  --overlay-1: #261C3508;
+  --overlay-2: #261C3510;
+  --font-display: "Trebuchet MS", "Avenir Next", system-ui, sans-serif;
+  --font-text: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --font-label: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --r-sm: 999px;
+  --r-md: 18px;
+  --r-lg: 26px;
+}
+
+/* ---- Character ---- */
+body { background: var(--bg); }
+h1, h2 { font-family: var(--font-display); font-weight: 800; letter-spacing: -.04em; }
+h1 { line-height: 1.02; }
+h3 { font-family: var(--font-text); font-weight: 750; letter-spacing: -.02em; }
+.eyebrow { gap: 8px; color: var(--accent); font: 700 .75rem/1.3 var(--font-label); letter-spacing: .04em; text-transform: none; }
+.eyebrow::before { content: "✳"; color: var(--warn); }
+.hero .lead { color: var(--text-soft); font-family: var(--font-text); max-width: 48rem; }
+.section > h2 + .lead { padding-left: 12px; border-left: 3px solid var(--accent); }
+.card { background: var(--surface-2); border: 2px solid var(--line); border-radius: var(--r-lg); box-shadow: 4px 4px 0 var(--edge); }
+.card-number { color: var(--accent); font: 800 2.25rem/1 var(--font-display); }
+.dark-band { color: var(--accent-text); background: var(--accent); border: 0; border-radius: var(--r-lg); }
+.dark-band .lead { color: var(--accent-text); }
+.button { border-radius: var(--r-sm); font-weight: 750; }
+.button.secondary { border-color: var(--accent); background: var(--surface-2); }
+.gallery-item img, .split-media img { border: 2px solid var(--edge); border-radius: var(--r-lg); }
+.footer-nav-title { color: var(--accent); font: 750 .75rem/1.2 var(--font-label); letter-spacing: .04em; }
+.footer-contact-item { color: var(--accent); }

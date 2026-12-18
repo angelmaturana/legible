@@ -1,88 +1,72 @@
 ---
-title: {{site_name}} | Clear information for your visitors
-description: {{site_name}} presents what it does, how it works and how to get in touch, in plain language and with every fact written down.
-updated: 2026-11-02
+title: Legible — Python Static Site Generator
+description: Build fast, accessible static websites with Python. Explore a structured build pipeline, a flexible design system and integrated technical validation.
+updated: 2026-12-15
 ---
 
 <script type="application/ld+json">
 {
-    "@context": "https://schema.org",
-    "@graph": [
-        {
-            "@type": "WebPage",
-            "@id": "{{page_url}}#webpage",
-            "url": "{{page_url}}",
-            "name": "{{page_title}}",
-            "description": "{{page_description}}",
-            "inLanguage": "{{in_language}}",
-            "isPartOf": {
-                "@id": "{{site_url}}/#website"
-            },
-            "about": {
-                "@id": "{{site_url}}/#business"
-            },
-            "dateModified": "{{page_updated}}"
-        }
-    ]
+  "@context": "https://schema.org",
+  "@graph": [{
+    "@type": "WebPage",
+    "@id": "{{page_url}}#webpage",
+    "url": "{{page_url}}",
+    "name": "{{page_title}}",
+    "description": "{{page_description}}",
+    "inLanguage": "{{in_language}}",
+    "isPartOf": {"@id": "{{site_url}}/#website"},
+    "about": {"@id": "{{site_url}}/#business"},
+    "dateModified": "{{page_updated}}"
+  }]
 }
 </script>
 
 <main id="main">
-        <!-- SAMPLE COPY: replace every descriptive text on this page with the real one. -->
-        <section class="hero page-width">
-            <div class="hero-copy">
-                <p class="eyebrow">Welcome</p>
-                <h1>{{site_name}}</h1>
-                <p class="lead">This is the starting point of the site. Say in two sentences who you are, what you do and who it is for, so that a visitor understands the page in a few seconds.</p>
-                <div class="actions">
-                    <a class="button primary" href="/contact/">Get in touch</a>
-                    <a class="button secondary" href="/example/">See an example page</a>
-                </div>
-            </div>
-        </section>
+  <section class="hero inner-hero page-width">
+    <p class="eyebrow">Python static-site generator · Python 3.10+</p>
+    <h1>A clear, testable path from source files to a static website.</h1>
+    <p class="lead">Legible builds fast, inspectable websites from ordinary project files. It combines structured content, reusable design resources and integrated validation without adding a client-side JavaScript application.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="what-title">
+    <h2 id="what-title">A static-site generator built around clarity</h2>
+    <p class="lead">Legible turns a small, explicit project structure into a production-ready set of static files. It is designed for websites whose content can be prepared at build time and whose public experience does not require a database or a client-side application.</p>
+    <div class="card-grid">
+      <article class="card"><span class="card-number">01</span><h3>Static by design</h3><p>The output is HTML, CSS and static assets. Once deployed, pages are served directly by a static host; Python is not needed to handle visitor requests.</p></article>
+      <article class="card"><span class="card-number">02</span><h3>Small runtime footprint</h3><p>The build, validation and test tools use Python 3.10+ and its standard library. The generated site requires no client-side JavaScript, downloaded fonts or mandatory third-party runtime resources.</p></article>
+      <article class="card"><span class="card-number">03</span><h3>Evidence-led quality checks</h3><p>Legible validates the generated output, including document structure, metadata, links, resources, structured data, SEO signals and selected accessibility requirements.</p></article>
+    </div>
+  </section>
 
-        <section class="section page-width" aria-labelledby="what-title">
-            <h2 id="what-title">What we do</h2>
-            <p class="lead">Describe your main activity in plain words. Write what a person receives, not how you feel about it, and give only facts you can stand behind.</p>
-            <p class="lead-follow">A good home page answers four questions: what is this, who is it for, why should I trust it and what do I do next. Each of the sections below answers one of them. Delete the ones you do not need and keep the rest short. The <a href="/example/">example page</a> shows a longer layout that you can copy for every other page of the site.</p>
-        </section>
+  <section class="section page-width" aria-labelledby="pipeline-title">
+    <h2 id="pipeline-title">From source files to a publishable site</h2>
+    <p class="lead">The workflow is explicit: describe the project, author its pages, build the output, inspect the result and only then publish.</p>
+    <div class="card-grid">
+      <article class="card"><h3>1. Describe</h3><p>Set the site's name, language, navigation and project mode in <code>src/data/site.json</code>. Describe the main entity in <code>src/data/entity.json</code>.</p></article>
+      <article class="card"><h3>2. Author</h3><p>Write one HTML source file per page under <code>src/pages/</code>. Use shared partials, a common layout and the project's single stylesheet.</p></article>
+      <article class="card"><h3>3. Build</h3><p>Resolve page metadata and markers, compose the HTML, copy static resources, apply supported lossless optimisation and generate crawl-related files.</p></article>
+      <article class="card"><h3>4. Verify</h3><p>Inspect the generated site with the validator and unified readiness report. Technical correctness and publication readiness remain separate decisions.</p></article>
+    </div>
+  </section>
 
-        <section class="section page-width" aria-labelledby="who-title">
-            <h2 id="who-title">Who it is for</h2>
-            <p>Name the people you work with and the situations in which they come to you. A sentence such as "we help people who need X when Y happens" is clearer than a list of adjectives. If there are people you do not work with, say so: it saves time for everyone.</p>
-        </section>
+  <section class="section page-width dark-band" aria-labelledby="design-title">
+    <h2 id="design-title">A design system with room for distinct identities</h2>
+    <p class="lead">Choose a visual theme, plan each page around its purpose and assemble sections from reusable compositions. The three decisions are independent, so a change of visual identity does not require rewriting the content structure.</p>
+    <p>The catalogue contains 12 themes, 10 page blueprints and 20 section compositions. Each theme uses the same component and accessibility contract; blueprints describe a page strategy rather than a fixed template; compositions provide focused HTML and CSS patterns.</p>
+    <div class="actions"><a class="button primary" href="/design/">Explore the design system</a><a class="button secondary" href="/design/#themes-title">Compare theme palettes</a></div>
+  </section>
 
-        <section class="section page-width" aria-labelledby="how-title">
-            <h2 id="how-title">How it works</h2>
-            <div class="card-grid">
-                <article class="card">
-                    <span class="card-number">01</span>
-                    <h3>You get in touch</h3>
-                    <p>Explain the first step in one or two sentences, for example how a visitor contacts you and what to include in the first message.</p>
-                </article>
-                <article class="card">
-                    <span class="card-number">02</span>
-                    <h3>We agree what to do</h3>
-                    <p>Explain what happens next: who replies, what is agreed and what is written down before any work starts.</p>
-                </article>
-                <article class="card">
-                    <span class="card-number">03</span>
-                    <h3>You receive the result</h3>
-                    <p>Explain what the visitor gets at the end and how they can ask questions afterwards.</p>
-                </article>
-            </div>
-        </section>
+  <section class="section page-width" aria-labelledby="technical-title">
+    <h2 id="technical-title">Built for inspection and maintenance</h2>
+    <p>The source project remains readable: configuration and entity data are separate from page content, shared layout and partials, project CSS, static assets and the engine itself. The <code>dist/</code> directory is generated output, not the source of truth. This makes it possible to review the inputs, understand the transformations and test the resulting files before deployment.</p>
+    <p>Legible also makes its boundaries explicit. It does not provide a CMS, user accounts, a database, dynamic search, form processing, payments or a hosting account. Those capabilities require an application or external service. A link to a third-party service is not represented as a native integration.</p>
+    <div class="actions"><a class="button secondary" href="/architecture/">Read the technical architecture</a><a class="button secondary" href="/documentation/">Open the documentation</a></div>
+  </section>
 
-        <section class="section page-width dark-band" aria-labelledby="trust-title">
-            <h2 id="trust-title">Why trust us</h2>
-            <p class="lead">Use this space for facts that can be checked: who runs the business, how long it has existed, what is in writing and how a complaint is handled. Leave it out if you have none to give.</p>
-        </section>
+  <section class="section page-width" aria-labelledby="start-title">
+    <h2 id="start-title">Start with the included Legible project</h2>
+    <p class="lead">The default project is the real Legible website and documentation, not a fictional business. It can be built and previewed locally without owning a domain.</p>
+    <p>This starter uses <code>project_mode: starter</code>, an empty public <code>site_url</code> and a reserved <code>.invalid</code> origin for local metadata only. Generated pages are marked <code>noindex</code>. The production gate remains locked until the owner configures a real HTTPS domain, changes the project mode and completes the relevant reviews.</p>
+    <div class="actions"><a class="button primary" href="/getting-started/">Get started</a><a class="button secondary" href="/scope/">Check capabilities and limits</a></div>
+  </section>
 
-        <section class="section page-width" aria-labelledby="next-title">
-            <h2 id="next-title">Next step</h2>
-            <p>The best way to continue is to write to us. The <a href="/contact/">contact page</a> lists every way to reach {{site_name}} and what to say in the first message.</p>
-            <div class="actions">
-                <a class="button primary" href="/contact/">Contact {{site_name}}</a>
-            </div>
-        </section>
-    </main>
+</main>

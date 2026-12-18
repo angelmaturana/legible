@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "name": "clinic",
+  "summary": "A healthcare practice website that explains its real services, team and appointment process.",
+  "for": [
+    "clinic",
+    "medical practice",
+    "dental practice",
+    "physiotherapy",
+    "veterinary clinic",
+    "healthcare provider",
+    "therapy practice"
+  ],
+  "primary_goal": "Help visitors understand the practice, identify the appropriate service and request an appointment.",
+  "primary_action": {
+    "kind": "booking",
+    "label": "Request an appointment",
+    "placement": "hero-and-end",
+    "description": "Use the actual booking link or confirmed contact route; do not imply instant availability."
+  },
+  "theme_suggestions": [
+    "desk",
+    "estate",
+    "coast",
+    "atelier"
+  ],
+  "sections": [
+    {
+      "id": "hero",
+      "kind": "hero",
+      "required": true,
+      "purpose": "Identify the organisation or offer, explain who it serves and state the most useful next action."
+    },
+    {
+      "id": "specialties",
+      "kind": "composition",
+      "composition": "features",
+      "required": false,
+      "purpose": "Explain the clinic’s confirmed specialties and the services offered.",
+      "include_if": [
+        "Each listed service is actually provided by the practice."
+      ],
+      "omit_if": [
+        "A service, treatment or outcome is not confirmed or would imply a medical promise."
+      ]
+    },
+    {
+      "id": "clinical-team",
+      "kind": "composition",
+      "composition": "team",
+      "required": false,
+      "purpose": "Introduce the clinicians and their verified roles or credentials.",
+      "include_if": [
+        "Team members have approved their names, biographies and qualifications."
+      ],
+      "omit_if": [
+        "The profile, role or qualification cannot be verified or published."
+      ]
+    },
+    {
+      "id": "patient-journey",
+      "kind": "composition",
+      "composition": "steps",
+      "required": false,
+      "purpose": "Explain the actual appointment and first-visit process.",
+      "include_if": [
+        "The practice has confirmed the steps and what patients should bring."
+      ],
+      "omit_if": [
+        "The process varies too much or details are not confirmed."
+      ]
+    },
+    {
+      "id": "practice-location",
+      "kind": "composition",
+      "composition": "location",
+      "required": false,
+      "purpose": "Present confirmed location, hours and access information.",
+      "include_if": [
+        "Address, hours and practical visit details are accurate."
+      ],
+      "omit_if": [
+        "The information is unavailable or not approved for publication."
+      ]
+    },
+    {
+      "id": "patient-questions",
+      "kind": "composition",
+      "composition": "faq",
+      "required": false,
+      "purpose": "Answer common administrative questions without giving personal medical advice.",
+      "include_if": [
+        "The practice has approved clear administrative answers."
+      ],
+      "omit_if": [
+        "An answer would amount to diagnosis, personalised medical advice or an unsupported outcome claim."
+      ]
+    },
+    {
+      "id": "conversion",
+      "kind": "conversion",
+      "required": true,
+      "purpose": "Finish with one clear next step supported by the real contact, booking or registration route."
+    }
+  ],
+  "avoid": [
+    "Do not promise a cure, guaranteed result or clinical outcome.",
+    "Do not publish patient information, images or testimonials without valid permission.",
+    "Do not invent clinician qualifications, opening hours or treatment availability."
+  ]
+}

@@ -144,16 +144,15 @@ class TestAtomicWriting(_Base):
         self.assertIn('could not restore', err)
         self.assertNotIn('Nothing was left behind', err)
 
-    def test_a_failure_while_writing_the_temporary_file_of_the_index_leaves_nothing_behind(self):
-        real, calls = Path.write_text, []
+    def test_a_failure_while_flushing_the_temporary_index_file_leaves_nothing_behind(self):
+        real, calls = new_page.os.fsync, []
 
-        def write_text(path, *args, **kwargs):
-            if path.name.endswith('.tmp'):
-                calls.append(path)
-                if len(calls) == 2:
-                    raise OSError('simulated disk full')
-            return real(path, *args, **kwargs)
-        with mock.patch.object(Path, 'write_text', write_text):
+        def fsync(fd):
+            calls.append(fd)
+            if len(calls) == 2:
+                raise OSError('simulated disk full')
+            return real(fd)
+        with mock.patch.object(new_page.os, 'fsync', fsync):
             code, _, err = kit.run(self.root, kit.numbered(0, '2026-11-10'))
         self.assertEqual(code, 1)
         self.assertIn('Could not write', err)

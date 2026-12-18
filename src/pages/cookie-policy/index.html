@@ -1,8 +1,11 @@
 ---
 title: Cookie Policy | {{site_name}}
-description: Cookie policy of {{site_name}}: this website sets no cookies and uses no trackers, and this page explains what changes if that ever happens.
+description: Draft cookie and similar-technology information for {{site_name}}. Complete from the deployed site and its actual third-party services before publication.
 robots: noindex, follow
-updated: 2026-10-25
+updated: 2026-12-13
+publish: false
+legal_page: cookie-policy
+legal_review: pending
 ---
 
 <script type="application/ld+json">
@@ -49,58 +52,42 @@ updated: 2026-10-25
 </script>
 
 <main id="main">
+        <!-- SAMPLE COPY: complete this inventory from the deployed site and actual storage/consent behaviour before publication. -->
         <section class="inner-hero page-width">
             <h1>Cookie Policy</h1>
-            <p class="lead">This website does not set cookies and does not use trackers, visitor statistics or advertising tools.</p>
-            <p class="page-note">This text is a template that describes the sample site as it is built. If you add anything that stores or reads data in the visitor's browser, update it before you publish and have it reviewed by a qualified lawyer.</p>
+            <p class="lead">Draft information about cookies and similar technologies used by {{site_name}}. The actual behaviour must be checked in the deployed site and in every relevant user flow.</p>
+            <p class="page-note">This is a working template, not legal advice. A source-code scan cannot prove that no cookies, trackers or browser storage are used.</p>
         </section>
 
-        <section class="section page-width" aria-labelledby="what-title">
-            <h2 id="what-title">1. What are cookies?</h2>
-            <p>Cookies are small text files that a website saves in your browser to remember information about your visit. Similar technologies, such as local storage, work in the same way and are covered by this policy too.</p>
+        <section class="section page-width" aria-labelledby="technologies-title">
+            <h2 id="technologies-title">1. Cookies and similar technologies</h2>
+            <p>[CONFIRM: describe the cookies, local storage, session storage, pixels, SDKs and similar technologies actually used. Include first-party and third-party technologies.]</p>
         </section>
 
-        <section class="section page-width" aria-labelledby="use-title">
-            <h2 id="use-title">2. What this website uses</h2>
-            <p><strong>This website does not set any cookies, first-party or third-party, and does not use local storage or similar technologies.</strong></p>
-            <ul>
-                <li>No visitor statistics, advertising or social media tracking tools are installed.</li>
-                <li>The pages run no scripts in your browser. The mobile menu works with plain HTML and CSS.</li>
-                <li>Fonts and images are served from the same domain as the pages, not from an external service.</li>
-            </ul>
-            <p>Because nothing is stored on your device, there is no cookie banner and nothing to accept or reject.</p>
+        <section class="section page-width" aria-labelledby="inventory-title">
+            <h2 id="inventory-title">2. Inventory</h2>
+            <p>[CONFIRM: provide an accurate inventory. For each item record its name or key, provider, purpose, category, duration, whether it is necessary, and when it is loaded.]</p>
+            <p>[CONFIRM: remove this section's placeholder only after testing the deployed site and all embedded or externally loaded services.]</p>
         </section>
 
-        <section class="section page-width" aria-labelledby="links-title">
-            <h2 id="links-title">3. Links to other services</h2>
-            <p>The contact buttons (email, phone and WhatsApp, when the site offers them) are plain links, not embedded widgets, so they do not load anything from those services while you read a page.</p>
-            <p>If you follow a link to another website or open WhatsApp, that service applies its own cookie policy, which we do not control.</p>
+        <section class="section page-width" aria-labelledby="third-party-title">
+            <h2 id="third-party-title">3. Third-party services and embedded content</h2>
+            <p>[CONFIRM: review analytics, tag managers, maps, videos, social embeds, chat, advertising, forms, booking tools and other third-party resources. Distinguish a plain link from content that loads on the page.]</p>
+        </section>
+
+        <section class="section page-width" aria-labelledby="consent-title">
+            <h2 id="consent-title">4. Consent and user controls</h2>
+            <p>[CONFIRM: explain whether consent is required, how users can accept, reject or change optional technologies, and how the site prevents those technologies from loading before the required choice. Do not claim a consent mechanism exists unless it has been implemented and tested.]</p>
         </section>
 
         <section class="section page-width" aria-labelledby="manage-title">
-            <h2 id="manage-title">4. Managing cookies in your browser</h2>
-            <p>You can allow, block or delete cookies for any website in your browser settings. Look for the cookies option in the privacy or security section of the settings of your browser, or search its help pages for "delete cookies". This applies to every site you visit, not only this one.</p>
-        </section>
-
-        <section class="section page-width" aria-labelledby="later-title">
-            <h2 id="later-title">5. If cookies are added later</h2>
-            <p>Adding a contact form with a session, a visitor statistics tool, an embedded map or video, a chat widget or any advertising pixel changes the answer above. Before you publish such a change:</p>
-            <ul>
-                <li>List every cookie or storage key in this page: name, who sets it, purpose, duration and whether it is strictly necessary.</li>
-                <li>Check whether the law that applies to you requires prior consent. If it does, add a consent mechanism that lets visitors accept or reject non-essential cookies, and load those tools only after consent.</li>
-                <li>Update the privacy policy so it names the new tool and the data it collects.</li>
-                <li>Replace the statements in sections 2 and 3 and in the lead of this page, and change the <code>updated</code> date in the page header.</li>
-            </ul>
+            <h2 id="manage-title">5. Browser controls</h2>
+            <p>[CONFIRM: provide accurate information about browser controls and the effects of blocking or deleting technologies used by this site.]</p>
         </section>
 
         <section class="section page-width" aria-labelledby="changes-title">
-            <h2 id="changes-title">6. Changes to this policy</h2>
-            <p>We will update this page whenever the way the website stores data in your browser changes.</p>
-            <p><strong>Last updated:</strong> {{page_updated}}</p>
-        </section>
-
-        <section class="section page-width" aria-labelledby="contact-title">
-            <h2 id="contact-title">7. Contact</h2>
-            <p>If you have questions about this Cookie Policy, use the <a href="/contact/">contact page</a>.</p>
+            <h2 id="changes-title">6. Updates and contact</h2>
+            <p>[CONFIRM: identify who maintains the inventory, when it was last tested and how users can ask questions.]</p>
+            <p><strong>Last reviewed:</strong> {{page_updated}}</p>
         </section>
     </main>

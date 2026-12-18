@@ -1,0 +1,69 @@
+---
+title: Legible Capabilities and Limitations
+description: Understand what Legible generates and validates, where static sites fit, and when a CMS, application backend or specialist platform is required.
+updated: 2026-12-15
+---
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [{
+    "@type": "WebPage",
+    "@id": "{{page_url}}#webpage",
+    "url": "{{page_url}}",
+    "name": "{{page_title}}",
+    "description": "{{page_description}}",
+    "inLanguage": "{{in_language}}",
+    "isPartOf": {"@id": "{{site_url}}/#website"},
+    "about": {"@id": "{{site_url}}/#business"},
+    "dateModified": "{{page_updated}}"
+  }]
+}
+</script>
+
+<main id="main">
+  <section class="inner-hero page-width">
+    <p class="eyebrow">Scope and boundaries</p>
+    <h1>A focused static generator, with deliberate boundaries.</h1>
+    <p class="lead">Legible is designed to generate and verify small, content-led websites. Its constraints are intentional: understand what is included and what requires another system before choosing it for a project.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="native-title">
+    <h2 id="native-title">What Legible includes</h2>
+    <ul>
+      <li>Static HTML page generation from source pages, shared layout and partials.</li>
+      <li>Project configuration, entity data, page metadata and Schema.org JSON-LD.</li>
+      <li>Navigation, canonical and social metadata, sitemap, robots instructions and <code>llms.txt</code>.</li>
+      <li>Generated-output validation for structure, metadata, links, resources, structured data and site integrity.</li>
+      <li>A design catalogue with 12 themes, 10 page blueprints and 20 reusable HTML/CSS compositions.</li>
+      <li>Lossless optimisation for supported static image formats and optional HTML/CSS minification.</li>
+      <li>Automated colour-contrast checks, prepublication findings and a unified readiness report.</li>
+    </ul>
+  </section>
+  <section class="section page-width" aria-labelledby="not-native-title">
+    <h2 id="not-native-title">What Legible does not provide</h2>
+    <ul>
+      <li>No CMS, admin panel, visual editor or live content database.</li>
+      <li>No user accounts, authentication, private areas or visitor-specific pages.</li>
+      <li>No server-side form processing, booking engine, payment workflow, shopping cart or order management.</li>
+      <li>No dynamic database search, live inventory or content feed.</li>
+      <li>No domain registration, DNS management, certificate provisioning, hosting account or automatic deployment.</li>
+      <li>No guarantee of search rankings, indexing, traffic, rich results or citations by AI systems.</li>
+    </ul>
+    <p>Those capabilities require a separate application or an external provider. Legible can publish a link to a real external service, but a link does not create an integration or make the service part of the generated site.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="fit-title">
+    <h2 id="fit-title">Where a static generator is a good fit</h2>
+    <p>Legible works well when content can be prepared before a visitor arrives and the same public information can be served to everyone. Typical examples include product websites, technical documentation, portfolios, professional profiles, small organisation websites, service pages, editorial microsites and curated catalogues that do not need checkout or a dynamic database.</p>
+    <p>Static output can be hosted behind a CDN or a conventional web server. It reduces the public runtime surface because the generated pages do not need a Python application process or a client-side JavaScript framework to render their primary content. The trade-off is that content changes require a new build and deployment, and any interactive workflow must be supplied by another system.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="decision-title">
+    <h2 id="decision-title">When another platform is more appropriate</h2>
+    <p>Choose a CMS when non-technical editors need a structured publishing interface, frequent content updates or collaborative approval workflows. Choose an application framework when visitors need accounts, private data, personalised results, transactions or server-side processing. Choose a dedicated commerce platform when inventory, checkout, tax, shipping and order management are central to the business.</p>
+    <p>Before choosing, list the data that changes, who maintains it, which visitor actions must work and what must remain private. Compare those requirements with the <a href="/architecture/">architecture and runtime boundary</a> and the <a href="/documentation/">configuration and validation workflow</a>. Selecting the simpler tool is useful only when it genuinely covers the project's requirements.</p>
+  </section>
+  <section class="section page-width dark-band" aria-labelledby="quality-title">
+    <h2 id="quality-title">Quality checks do not replace responsibility</h2>
+    <p>Legible checks the generated artifact and selected accessibility properties, but automated tests cannot prove complete WCAG conformance, legal compliance, factual accuracy or search performance. The legal-review command is an evidence-led inventory of source pages and technical indicators; it is not legal advice. The site owner must review actual content, services, hosting, data processing and applicable duties before publication.</p>
+  </section>
+
+</main>

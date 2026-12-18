@@ -2,18 +2,18 @@
 
 > {{site_description}}
 
-## About
+## Project
 
-- **Name:** {{site_name}}
-- **Website:** {{site_url}}/
-- **Email:** {{contact_email}}
-- **Location:** {{location}}
+- **Type:** Static-site generator
+- **Runtime:** Python 3.10+ and the standard library
+- **Output:** Static HTML and CSS
+- **Client-side JavaScript:** None
 
-## Pages
+## Documentation pages
 
 {{llms_pages}}
 
-## Machine-readable files
+## Generated technical files
 
 - **sitemap.xml:** {{site_url}}/sitemap.xml
 - **robots.txt:** {{site_url}}/robots.txt

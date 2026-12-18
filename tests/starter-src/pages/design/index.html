@@ -1,0 +1,122 @@
+---
+title: Legible Design System: Themes and Layouts
+description: Explore 12 visual themes, 10 intent-led page blueprints and 20 reusable section compositions, with built-in contrast checks and token-based palette samples.
+updated: 2026-12-17
+---
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [{
+    "@type": "WebPage",
+    "@id": "{{page_url}}#webpage",
+    "url": "{{page_url}}",
+    "name": "{{page_title}}",
+    "description": "{{page_description}}",
+    "inLanguage": "{{in_language}}",
+    "isPartOf": {"@id": "{{site_url}}/#website"},
+    "about": {"@id": "{{site_url}}/#business"},
+    "dateModified": "{{page_updated}}"
+  }]
+}
+</script>
+
+<main id="main">
+  <section class="inner-hero page-width">
+    <p class="eyebrow">Design system</p>
+    <h1>One engine. Twelve visual identities. A flexible page system.</h1>
+    <p class="lead">Legible separates visual identity, page strategy and individual section patterns. That gives a project room to look distinctive while keeping its content structure reusable, inspectable and accessible by design.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="three-layers-title">
+    <h2 id="three-layers-title">Three independent design decisions</h2>
+    <p class="lead">A visual identity, a page strategy and a section pattern solve different problems. Legible keeps them independent so the site can change its look without losing its information architecture.</p>
+    <div class="card-grid">
+      <article class="card"><span class="card-number">01</span><h3>Theme — how the site feels</h3><p>A theme defines the site-wide visual language: colour tokens, typography stacks, surfaces, borders, corners, labels, buttons and component details.</p></article>
+      <article class="card"><span class="card-number">02</span><h3>Blueprint — how a page works</h3><p>A blueprint describes the audience, objective, primary action and a suggested order of sections. It is a planning contract, not a locked HTML template.</p></article>
+      <article class="card"><span class="card-number">03</span><h3>Composition — how a section communicates</h3><p>A composition supplies one reusable semantic HTML section and its scoped CSS: features, a timeline, a comparison, a gallery or another focused pattern.</p></article>
+    </div>
+    <p>Keeping these layers separate has practical benefits. A product can adopt a new visual identity without rebuilding its pages. A service page can use a different blueprint from a portfolio while sharing the same theme. Individual sections can be added only where their content is supported by real facts or assets.</p>
+    <p class="page-note">The palette strips below use the actual background, surface, accent and text tokens declared by each theme. Full source demonstrations are available in <code>docs/design/previews/</code> in the repository.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="themes-title">
+    <h2 id="themes-title">12 themes: twelve visual directions</h2>
+    <p>All themes use the same project components and are subject to the same accessibility checks. Their differences are expressed through design tokens and component styling, not separate JavaScript applications or external font dependencies.</p>
+    <div class="card-grid">
+      <article class="card"><h3>Terminal</h3><div class="theme-palette theme-palette--terminal" aria-hidden="true"><span></span><span></span><span></span><span></span></div><p>Technical and dark: slate surfaces, cyan actions, monospace labels and figures. The default theme and the visual direction used by this Legible site.</p></article>
+      <article class="card"><h3>Atelier</h3><div class="theme-palette theme-palette--atelier" aria-hidden="true"><span></span><span></span><span></span><span></span></div><p>Refined and understated: warm mineral paper, deep ink, bronze accents and editorial display typography.</p></article>
+      <article class="card"><h3>Coast</h3><div class="theme-palette theme-palette--coast" aria-hidden="true"><span></span><span></span><span></span><span></span></div><p>Calm and open: sea-glass surfaces, deep teal actions, soft rounded cards and spacious humanist typography.</p></article>
+      <article class="card"><h3>Cobalt</h3><div class="theme-palette theme-palette--cobalt" aria-hidden="true"><span></span><span></span><span></span><span></span></div><p>Bold and digital: midnight-blue surfaces, electric-blue actions, crisp borders and compact labels.</p></article>
+      <article class="card"><h3>Desk</h3><div class="theme-palette theme-palette--desk" aria-hidden="true"><span></span><span></span><span></span><span></span></div><p>Modern and minimal: warm grey surfaces, a coral signal colour, restrained cards and clear controls.</p></article>
+      <article class="card"><h3>Estate</h3><div class="theme-palette theme-palette--estate" aria-hidden="true"><span></span><span></span><span></span><span></span></div><p>Quiet luxury: botanical green, limestone surfaces, restrained brass notes and spacious typography.</p></article>
+      <article class="card"><h3>Mediterranean</h3><div class="theme-palette theme-palette--mediterranean" aria-hidden="true"><span></span><span></span><span></span><span></span></div><p>Sunlit and welcoming: chalk surfaces, deep sea-blue accents, terracotta warmth and generous editorial spacing.</p></article>
+      <article class="card"><h3>Noir</h3><div class="theme-palette theme-palette--noir" aria-hidden="true"><span></span><span></span><span></span><span></span></div><p>Dramatic and premium: ink-black surfaces, champagne-gold accents and an editorial display character.</p></article>
+      <article class="card"><h3>Orchard</h3><div class="theme-palette theme-palette--orchard" aria-hidden="true"><span></span><span></span><span></span><span></span></div><p>Editorial and light: oat-paper surfaces, deep-green ink, a leaf-green signal and old-style serif headings.</p></article>
+      <article class="card"><h3>Play</h3><div class="theme-palette theme-palette--play" aria-hidden="true"><span></span><span></span><span></span><span></span></div><p>Optimistic and expressive: soft lilac surfaces, vivid violet actions, citrus details and friendly rounded forms.</p></article>
+      <article class="card"><h3>Sticker</h3><div class="theme-palette theme-palette--sticker" aria-hidden="true"><span></span><span></span><span></span><span></span></div><p>Playful and graphic: off-white surfaces, warm black ink, hot pink and lime, bold capitals and offset card shadows.</p></article>
+      <article class="card"><h3>Swiss</h3><div class="theme-palette theme-palette--swiss" aria-hidden="true"><span></span><span></span><span></span><span></span></div><p>Rational and precise: warm white, a disciplined grid, strong typography and a signal-red accent.</p></article>
+    </div>
+    <p>Choose a theme to support the brand and reading task, not simply because its name matches an industry. The theme is a starting point: project-specific styling remains in <code>src/css/site.css</code> and the owner's actual logo, content and visual references take precedence.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="blueprints-title">
+    <h2 id="blueprints-title">10 page blueprints: structure tied to intent</h2>
+    <p>A blueprint makes the page's job explicit. It defines who the page serves, what the visitor should understand, the primary conversion action and an ordered set of possible sections. Every blueprint has a required hero and a final conversion section; intermediate sections are conditional and should be included only when the project has the evidence they need.</p>
+    <ul>
+      <li><strong><code>professional</code></strong> — a practice or consultancy page focused on credibility, expertise and qualified enquiries.</li>
+      <li><strong><code>local-service</code></strong> — a nearby service page designed to turn a local need into a qualified call or enquiry.</li>
+      <li><strong><code>hospitality</code></strong> — a restaurant, café, bar or food venue page focused on choosing, visiting or reserving.</li>
+      <li><strong><code>clinic</code></strong> — a healthcare practice page explaining real services, professionals and appointment steps.</li>
+      <li><strong><code>education</code></strong> — a school or course page that clarifies the programme, learning approach and enrolment route.</li>
+      <li><strong><code>events</code></strong> — an event page for programme details, speakers, venue and registration information.</li>
+      <li><strong><code>portfolio</code></strong> — a person or studio page where selected work demonstrates capability.</li>
+      <li><strong><code>saas</code></strong> — a software product page explaining the problem, capabilities, plan differences and route to a demo.</li>
+      <li><strong><code>real-estate</code></strong> — a property page that helps people assess a listing and arrange a viewing.</li>
+      <li><strong><code>product-showcase</code></strong> — a maker or catalogue page that generates product enquiries without pretending to be an online shop.</li>
+    </ul>
+    <p>Blueprints guide information architecture; they do not generate verified claims. A team section requires a real team, a price list requires confirmed prices, and a location section requires a confirmed address or service area. If the evidence is absent, the correct decision is to omit the optional section.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="compositions-title">
+    <h2 id="compositions-title">20 compositions: reusable section patterns</h2>
+    <p>Compositions are small, focused building blocks. Each one is a paired HTML and CSS resource. The HTML uses semantic structure and an accessible section label; its stylesheet scopes rules to the composition's own class names and uses the shared theme tokens. No composition requires client-side JavaScript, inline styles or external resources.</p>
+    <div class="card-grid">
+      <article class="card"><h3>Explain and structure</h3><p><code>statement</code> for one key message; <code>facts</code> for practical details; <code>steps</code> for a real process; <code>features</code> for concrete capabilities; <code>specifications</code> for comparable technical or product data.</p></article>
+      <article class="card"><h3>Show evidence</h3><p><code>gallery</code> for genuine photographs; <code>before-after</code> for a documented transformation; <code>quote</code> and <code>testimonials</code> for approved attributed statements; <code>team</code> for real people; <code>metrics</code> for sourced figures.</p></article>
+      <article class="card"><h3>Help a decision</h3><p><code>comparison</code> for confirmed differences; <code>price-list</code> for current prices; <code>faq</code> for real visitor questions; <code>location</code> for verified access information; <code>link-list</code> for an index of related pages.</p></article>
+      <article class="card"><h3>Create a narrative and next step</h3><p><code>split</code> pairs explanatory text with one image; <code>letter</code> provides an approved first-person note; <code>timeline</code> presents real milestones; <code>cta-band</code> highlights one working action.</p></article>
+    </div>
+    <p>Compositions can be placed at the end of a page or inserted before/after an existing section by its unique HTML ID. The insertion tool marks example copy with <code>SAMPLE COPY</code> so the prepublication checks can detect it. Replace sample wording, links and placeholder images with approved project material before removing that marker.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="accessibility-title">
+    <h2 id="accessibility-title">Visual variety with a shared accessibility contract</h2>
+    <p>A design catalogue is only useful if different themes preserve the site's basic usability. Before a theme is applied, its complete candidate stylesheet is checked by <code>legible/accessibility.py</code>. The current policy audits 32 fixed semantic token relationships plus any declared dark-band relationships. It requires at least 4.5:1 for text roles and 3:1 for functional icons, component boundaries and graphical states. Translucent overlays are evaluated against their specified opaque backdrop.</p>
+    <p>The base stylesheet's two-layer static radial glow is also checked with a conservative luminance envelope. If the auditor cannot demonstrate the required separation, the theme application fails without partially changing the project's stylesheet, configuration or layout. This is a focused colour audit, not a certificate of full WCAG 2.2 conformance. Keyboard use, semantics, images, visible focus in context and assistive-technology behaviour still need human review.</p>
+    <p>All themes use system fonts and local CSS. There are no downloaded font files, no mandatory external styling service, no JavaScript-driven menus and no motion effects. The same content and markup remain available when a theme changes, which helps keep visual customisation from becoming a separate application.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="workflow-title">
+    <h2 id="workflow-title">A practical design workflow</h2>
+    <ol>
+      <li>Write down the target visitor, page purpose and one primary action.</li>
+      <li>Choose a blueprint by objective and audience, not only by industry.</li>
+      <li>Run the read-only plan command and inspect its theme suggestion and conditional sections.</li>
+      <li>Respect the owner's brand, logo, reference work and explicit visual preferences.</li>
+      <li>Apply a theme, then add only compositions supported by real facts or assets.</li>
+      <li>Replace every sample marker and image placeholder, then run the test suite and strict readiness checks.</li>
+    </ol>
+    <pre class="code-panel"><code># Inspect the available catalogue
+python3 -B -I legible/design.py list
+python3 -B -I legible/design.py blueprint list
+
+# Create a read-only design plan
+python3 -B -I legible/design.py plan saas --theme cobalt --format json
+
+# Apply a theme and insert a section
+python3 -B -I legible/design.py theme cobalt
+python3 -B -I legible/design.py add features --page src/pages/index.html --after capabilities-title</code></pre>
+    <p>The plan command does not create pages, select unverified claims or decide that optional content exists. It produces a structured hand-off for the author. The owner remains the authority on facts, legal details, brand assets and the final design direction.</p>
+  </section>
+
+  <section class="section page-width" aria-labelledby="credits-title">
+    <h2 id="credits-title">Credits</h2>
+    <p>The idea of dealing each site its own theme comes from <a href="https://github.com/Nutlope/hallmark">Hallmark</a>, a design skill for AI coding agents released under the MIT License. Legible's catalogue is its own implementation of that idea, written for the Python standard library: no Node.js, no client-side JavaScript, no web fonts and no motion. The <code>orchard</code>, <code>desk</code> and <code>sticker</code> themes adapt colour values and design notes from Hallmark's Garden, Coral and Sticker themes; the repository's <code>NOTICE</code> file carries the attribution.</p>
+  </section>
+
+</main>

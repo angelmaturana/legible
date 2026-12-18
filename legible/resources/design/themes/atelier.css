@@ -1,0 +1,57 @@
+/* theme: atelier
+   summary: Refined and understated. Warm mineral paper, deep ink, bronze accents and quiet editorial typography.
+   for: boutique hospitality, architecture, craft studios, premium local services, galleries
+   origin: legible original design; palette, typography and component character created for this catalogue
+   fonts: Georgia / Iowan Old Style for display; Avenir Next or Segoe UI for text; understated uppercase labels.
+*/
+:root {
+  color-scheme: light;
+  --bg: #F5F0E7;
+  --bg-header: #F5F0E7;
+  --surface-2: #EBE4D8;
+  --line: #D4C8B7;
+  --edge: #75624E;
+  --text: #27231E;
+  --text-soft: #40382F;
+  --text-muted: #5E554A;
+  --accent: #79502C;
+  --accent-hi: #5C3B20;
+  --accent-text: #FBF7F0;
+  --info-soft: #5A5146;
+  --success: #315C45;
+  --warn: #805017;
+  --glow-1: #E9E0D3;
+  --glow-2: #F5F0E7;
+  --bg-alt: #E9E0D3;
+  --nav-line: #D4C8B7;
+  --overlay-1: #27231E08;
+  --overlay-2: #27231E10;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-text: "Avenir Next", Avenir, "Segoe UI", "Trebuchet MS", system-ui, sans-serif;
+  --font-label: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --r-sm: 2px;
+  --r-md: 2px;
+  --r-lg: 2px;
+}
+
+/* ---- Character ---- */
+body { background: var(--bg); }
+h1, h2 { font-family: var(--font-display); font-weight: 500; letter-spacing: -.025em; }
+h1 { line-height: 1.06; }
+h2 { line-height: 1.15; }
+h3 { font-family: var(--font-text); font-weight: 600; letter-spacing: -.01em; }
+.eyebrow { gap: 0; color: var(--text-muted); font: 600 .6875rem/1.3 var(--font-label); letter-spacing: .18em; text-transform: uppercase; }
+.eyebrow::before { content: none; }
+.hero .lead { max-width: 48rem; color: var(--text-soft); font-family: var(--font-text); font-size: clamp(1.0625rem, 1rem + .3vw, 1.25rem); }
+.section > h2 + .lead { padding-left: 0; border-left: 0; }
+.card { padding: 26px 0; background: transparent; border: 0; border-top: 1px solid var(--edge); border-radius: 0; }
+.card-number { color: var(--accent); font: 500 2rem/1 var(--font-display); letter-spacing: 0; }
+.dark-band { color: var(--bg); background: var(--text); border: 0; border-radius: 0; }
+.dark-band .lead { color: var(--bg-alt); }
+.button { border-radius: 0; letter-spacing: .025em; }
+.button.secondary { border-color: var(--edge); background: transparent; }
+.gallery-item img, .split-media img { border: 1px solid var(--edge); border-radius: 0; }
+.faq-list { border-top-color: var(--edge); }
+.faq-item { border-bottom-color: var(--line); }
+.footer-nav-title { color: var(--text); font: 600 .6875rem/1.2 var(--font-label); letter-spacing: .16em; text-transform: uppercase; }
+.footer-contact-item { color: var(--accent); }

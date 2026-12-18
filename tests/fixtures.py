@@ -1,11 +1,73 @@
-"""Fixtures for the engine tests: a minimal project in a temporary folder.
+"""Fixtures for the engine tests: a minimal project in a temporary folder, and the frozen starter website.
 
-The tests that use it never read the template in `src/` (only the smoke, adaptation and CSS tests do), so a
-site that renames or removes the sample pages keeps a working suite.
+No test reads the project's own `src/`. That folder ships with the Legible website, but `legible start` replaces
+it with the owner's site, and the engine tests must keep passing on any site. The tests that need a complete,
+realistic site (smoke, adaptation, CSS, themes and compositions) copy `STARTER_SRC` instead: a frozen copy of the
+Legible website that `src/` ships with. `test_starter_project.py` checks that the two stay identical while `src/`
+still holds that website, and stops checking once a real site has replaced it.
 """
 import json
+import os
 import struct
+import zlib
 from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+# The Legible website as `src/` ships it, frozen for the tests. Refresh it after editing that website.
+STARTER_SRC = Path(__file__).resolve().parent / 'starter-src'
+
+
+def copy_starter(dest, engine=False):
+    """Copy the frozen starter website to `<dest>/src` (and, with `engine`, legible/ to `<dest>/legible`, for the
+    tests that run the scripts as commands). Returns `dest`."""
+    import shutil
+    dest = Path(dest)
+    ignore = shutil.ignore_patterns('__pycache__', '*.pyc', 'dist', '.dev-dist')
+    shutil.copytree(STARTER_SRC, dest / 'src', ignore=ignore)
+    if engine:
+        shutil.copytree(REPO / 'legible', dest / 'legible', ignore=ignore)
+    return dest
+
+
+def src_is_the_shipped_base(root=REPO):
+    """True while `<root>/src/` still holds the shipped Legible website (the same test as AGENTS.md uses to tell
+    the base from an adapted site): `site_name` Legible, `project_mode` starter and an empty `site_url`."""
+    try:
+        config = json.loads((Path(root) / 'src' / 'data' / 'site.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return False
+    return (config.get('site_name') == 'Legible' and config.get('project_mode', 'production') == 'starter'
+            and not str(config.get('site_url', '')).strip())
+
+# The caller's PROJECT_MODE would override every fixture's project_mode: keep it out of the tests.
+os.environ.pop('PROJECT_MODE', None)
+
+# Small but complete, accessible palette for engine fixtures. Engine tests intentionally use a
+# minimal site rather than the production template; it must still satisfy the engine's mandatory design contract.
+FIXTURE_CSS = """:root {
+  color-scheme: dark;
+  --bg: #080D17;
+  --bg-header: #060A11;
+  --bg-alt: #0E1624;
+  --surface-2: #111C2C;
+  --text: #F8FAFC;
+  --text-soft: #DBE4EF;
+  --text-muted: #B6C4D6;
+  --accent: #5BD6FF;
+  --accent-hi: #A0EDFF;
+  --accent-text: #00243A;
+  --info-soft: #7CB5FF;
+  --success: #5CE096;
+  --warn: #FFBF69;
+  --edge: #8C9DB1;
+  --overlay-1: #FFFFFF08;
+  --overlay-2: #FFFFFF0F;
+  --whatsapp: #087A3B;
+  --whatsapp-hover: #066B34;
+  --whatsapp-icon: #FFFFFF;
+}
+body { margin: 0; color: var(--text); background: var(--bg); }
+"""
 
 SITE = {
     'site_url': 'https://fixture.test',
@@ -50,7 +112,7 @@ HEADER = ('<header><a href="/" aria-label="{{site_name}}, {{ui_home_aria}}">logo
 FOOTER = ('<footer><p><strong>{{site_name}}</strong> {{ui_footer_based_in}} <strong>{{location}}</strong>.</p>'
           '{{footer_contact}}'
           '<nav aria-label="{{ui_footer_site}}">{{footer_nav}}</nav>'
-          '<nav aria-label="{{ui_footer_legal}}">{{legal_nav}}</nav>'
+          '{{legal_footer_nav}}'
           '<p>&copy; {{year}} {{site_name}}. {{ui_rights_reserved}}</p></footer>')
 
 HOME = (
@@ -66,9 +128,31 @@ NOT_FOUND = (
 
 
 def png_header(width, height):
-    """The first 33 bytes of a PNG (signature and IHDR chunk): enough for the engine, which reads only the size."""
-    return (b'\x89PNG\r\n\x1a\n' + struct.pack('>I', 13) + b'IHDR' + struct.pack('>II', width, height)
-            + b'\x08\x06\x00\x00\x00' + b'\x00\x00\x00\x00')
+    """Create a complete, valid transparent RGBA PNG fixture with the requested dimensions."""
+    if width <= 0 or height <= 0:
+        raise ValueError('PNG fixture dimensions must be positive')
+
+    def chunk(kind, payload):
+        crc = zlib.crc32(kind + payload) & 0xFFFFFFFF
+        return struct.pack('>I', len(payload)) + kind + payload + struct.pack('>I', crc)
+
+    ihdr = struct.pack('>IIBBBBB', width, height, 8, 6, 0, 0, 0)
+    # A fully transparent image compresses very well while remaining structurally
+    # valid for the strict lossless optimizer (including IDAT and IEND CRCs).
+    scanline = b'\x00' + (b'\x00' * (width * 4))
+    raw_pixels = scanline * height
+    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', ihdr)
+            + chunk(b'IDAT', zlib.compress(raw_pixels, level=9)) + chunk(b'IEND', b''))
+
+
+def jpeg_header(width, height):
+    """A minimal marker-valid JPEG fixture carrying dimensions (not intended as a displayable photograph)."""
+    sof_payload = (bytes((8,)) + struct.pack('>HHB', height, width, 3)
+                   + b'\x01\x11\x00\x02\x11\x01\x03\x11\x01')
+    sof = b'\xff\xc0' + struct.pack('>H', len(sof_payload) + 2) + sof_payload
+    sos_payload = b'\x03\x01\x00\x02\x11\x03\x11\x00\x3f\x00'
+    sos = b'\xff\xda' + struct.pack('>H', len(sos_payload) + 2) + sos_payload
+    return b'\xff\xd8' + sof + sos + b'\x00\xff\xd9'
 
 
 def write(root, rel, text):
@@ -105,7 +189,7 @@ def make_project(root, site=None, entity=None):
     write(root, 'src/layout.html', LAYOUT)
     write(root, 'src/partials/header.html', HEADER)
     write(root, 'src/partials/footer.html', FOOTER)
-    write(root, 'src/css/site.css', ':root { --bg: #080d17; }\nbody { margin: 0; }\n')
+    write(root, 'src/css/site.css', FIXTURE_CSS)
     write(root, 'src/pages/index.html', HOME)
     write(root, 'src/pages/404.html', NOT_FOUND)
     write(root, 'src/static/robots.txt', 'User-agent: *\nAllow: /\nSitemap: {{site_url}}/sitemap.xml\n')
@@ -125,20 +209,19 @@ CLEAN_LAYOUT = (
     '<meta name="author" content="{{site_name}}">\n'
     '<meta name="description" content="{{description}}">\n<meta name="robots" content="{{robots}}">\n'
     '{{canonical}}\n'
-    '<link rel="icon" href="/favicon.ico" sizes="48x48">\n'
-    '<link rel="icon" href="/images/favicon.svg" type="image/svg+xml" sizes="any">\n'
+    '<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">\n'
     '<link rel="apple-touch-icon" href="/images/apple-touch-icon.png">\n'
     '<meta property="og:locale" content="{{og_locale}}">\n<meta property="og:type" content="website">\n'
     '<meta property="og:site_name" content="{{site_name}}">\n<meta property="og:title" content="{{title}}">\n'
     '<meta property="og:description" content="{{description}}">\n{{og_url}}\n'
-    '<meta property="og:image" content="{{site_url}}/images/og-image.png">\n'
-    '<meta property="og:image:type" content="image/png">\n'
+    '<meta property="og:image" content="{{site_url}}/images/og-image.jpg">\n'
+    '<meta property="og:image:type" content="image/jpeg">\n'
     '<meta property="og:image:width" content="{{og_image_width}}">\n'
     '<meta property="og:image:height" content="{{og_image_height}}">\n'
     '<meta property="og:image:alt" content="{{site_name}}">\n'
     '<meta name="twitter:card" content="summary_large_image">\n<meta name="twitter:title" content="{{title}}">\n'
     '<meta name="twitter:description" content="{{description}}">\n'
-    '<meta name="twitter:image" content="{{site_url}}/images/og-image.png">\n'
+    '<meta name="twitter:image" content="{{site_url}}/images/og-image.jpg">\n'
     '<title>{{title}}</title>\n<link rel="sitemap" type="application/xml" href="/sitemap.xml">\n{{jsonld}}\n'
     '<link rel="stylesheet" href="/css/site.css">\n</head>\n'
     '<body>\n<a class="skip-link" href="#main">{{ui_skip_to_content}}</a>\n{{header}}\n{{content}}\n{{footer}}\n'
@@ -194,7 +277,7 @@ def make_clean_project(root):
     write(root, 'src/layout.html', CLEAN_LAYOUT)
     write(root, 'src/partials/header.html', HEADER)
     write(root, 'src/partials/footer.html', FOOTER)
-    write(root, 'src/css/site.css', ':root { --bg: #080d17; }\nbody { margin: 0; }\n')
+    write(root, 'src/css/site.css', FIXTURE_CSS)
     links = {'index': [('/about/', 'About us'), ('/legal/', 'Legal notice')],
              'about': [('/', 'Back to the home page')], 'legal': [('/', 'Back to the home page')]}
     for name, (title, desc) in CLEAN_PAGES.items():
@@ -204,7 +287,6 @@ def make_clean_project(root):
     write(root, 'src/static/robots.txt', 'User-agent: *\nAllow: /\n\nSitemap: {{site_url}}/sitemap.xml\n')
     write(root, 'src/static/llms.txt', '# {{site_name}}\n\n> {{site_description}}\n\n## Pages\n\n{{llms_pages}}\n')
     write_bytes(root, 'src/static/favicon.ico', b'\x00\x00\x01\x00')
-    write(root, 'src/static/images/favicon.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>\n')
     write_bytes(root, 'src/static/images/apple-touch-icon.png', png_header(180, 180))
-    write_bytes(root, 'src/static/images/og-image.png', png_header(1200, 630))
+    write_bytes(root, 'src/static/images/og-image.jpg', jpeg_header(1200, 630))
     return root

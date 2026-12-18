@@ -41,31 +41,31 @@ class FixtureProject(unittest.TestCase):
 
 
 class TestOgImageSizeWarning(FixtureProject):
-    def og_warnings(self, png):
-        if png is not None:
-            fixtures.write_bytes(self.root, 'src/static/images/og-image.png', png)
+    def og_warnings(self, jpeg):
+        if jpeg is not None:
+            fixtures.write_bytes(self.root, 'src/static/images/og-image.jpg', jpeg)
         out = self.build()
         _errors, warnings = check_site.run_checks(out, 'https://fixture.test')
         return [msg for rel, msg in warnings if rel == 'index.html' and msg.startswith('og:image')]
 
     def test_a_1200_by_630_image_gives_no_warning(self):
-        self.assertEqual(self.og_warnings(fixtures.png_header(1200, 630)), [])
+        self.assertEqual(self.og_warnings(fixtures.jpeg_header(1200, 630)), [])
 
     def test_a_larger_image_with_the_same_ratio_gives_no_warning(self):
-        self.assertEqual(self.og_warnings(fixtures.png_header(1600, 840)), [])
+        self.assertEqual(self.og_warnings(fixtures.jpeg_header(1600, 840)), [])
 
     def test_a_square_image_warns_about_the_ratio(self):
-        warnings = self.og_warnings(fixtures.png_header(1200, 1200))
+        warnings = self.og_warnings(fixtures.jpeg_header(1200, 1200))
         self.assertEqual(len(warnings), 1)
         self.assertIn('1200x1200', warnings[0])
 
     def test_a_narrow_image_warns_even_with_the_right_ratio(self):
-        warnings = self.og_warnings(fixtures.png_header(800, 420))
+        warnings = self.og_warnings(fixtures.jpeg_header(800, 420))
         self.assertEqual(len(warnings), 1)
         self.assertIn('800x420', warnings[0])
 
     def test_a_size_the_engine_could_not_read_warns_once(self):
-        warnings = self.og_warnings(None)  # the fixture has no og-image.png: the markers are empty
+        warnings = self.og_warnings(None)  # the fixture has no og-image.jpg: the markers are empty
         self.assertEqual(len(warnings), 1)
         self.assertIn('not numbers', warnings[0])
 
@@ -127,6 +127,84 @@ class TestPrelaunch(FixtureProject):
         self.assertEqual(len(findings), 1)
         self.assertIn('build', findings[0][2])
 
+    def test_an_empty_output_folder_is_not_treated_as_a_built_site(self):
+        out = self.root / 'dist'
+        out.mkdir()
+        findings = check_site.prelaunch_findings(self.root, out)
+        self.assertTrue(any('does not contain index.html' in item[1] for item in findings))
+        self.assertEqual(check_site.prelaunch_summary(findings)['status'], 'NOT READY')
+
+    def test_prelaunch_groups_root_causes_and_does_not_count_generated_copies_twice(self):
+        fixtures.make_project(self.root, site={'site_name': 'Your Business'})
+        findings = self.findings()
+        summary = check_site.prelaunch_summary(findings)
+        self.assertEqual(summary['status'], 'NOT READY')
+        self.assertEqual(summary['counts'], {'blocking': 1, 'conditional': 0, 'optional': 0})
+        self.assertEqual(len(findings), 1)
+        self.assertIn('generated occurrences:', findings[0][1])
+
+    def test_location_and_legal_identity_are_conditional_only_when_not_published_as_examples(self):
+        fixtures.make_project(self.root, site={'city': 'Your City', 'legal_name': 'Your legal name'})
+        summary = check_site.prelaunch_summary(self.findings())
+        # The city is rendered in the footer and is therefore a public placeholder (blocking). The
+        # fixture has no legal page that publishes legal_name, so that unanswered field remains conditional.
+        self.assertEqual(summary['counts']['conditional'], 1)
+        self.assertGreaterEqual(summary['counts']['blocking'], 1)
+
+    def test_sample_location_rendered_in_public_output_is_blocking(self):
+        fixtures.make_project(self.root, site={'city': 'Your City'})
+        findings = self.findings()
+        city_finding = next(item for item in findings if 'location field(s)' in item[1])
+        self.assertIn('generated occurrences:', city_finding[1])
+        self.assertEqual(check_site._prelaunch_severity(city_finding), 'blocking')
+
+    def test_sample_legal_identity_rendered_in_public_output_is_blocking(self):
+        fixtures.make_project(self.root, site={'legal_name': 'Your legal name'})
+        fixtures.write(self.root, 'src/pages/legal/index.html',
+                       fixtures.page('Legal information', '<p>{{legal_name}}</p>'))
+        findings = self.findings()
+        legal_finding = next(item for item in findings if 'legal field(s)' in item[1])
+        self.assertIn('generated occurrences:', legal_finding[1])
+        self.assertEqual(check_site._prelaunch_severity(legal_finding), 'blocking')
+
+    def test_sample_copy_on_a_public_example_page_and_contact_page_blocks(self):
+        fixtures.write(self.root, 'src/pages/example/index.html',
+                       fixtures.page('Example page', '<!-- SAMPLE COPY: reusable example -->'))
+        fixtures.write(self.root, 'src/pages/contact/index.html',
+                       fixtures.page('Contact page', '<!-- SAMPLE COPY: contact details -->'))
+        summary = check_site.prelaunch_summary(self.findings())
+        self.assertEqual(summary['counts']['optional'], 0)
+        self.assertEqual(summary['counts']['blocking'], 2)
+
+    def test_an_example_page_excluded_from_built_output_is_optional(self):
+        fixtures.write(self.root, 'src/pages/example/index.html',
+                       fixtures.page('Example page', '<!-- SAMPLE COPY: reusable example -->'))
+        out = self.build()
+        (out / 'example' / 'index.html').unlink()
+        summary = check_site.prelaunch_summary(check_site.prelaunch_findings(self.root, out))
+        self.assertEqual(summary['counts']['optional'], 1)
+        self.assertEqual(summary['status'], 'READY')
+
+    def test_optional_only_audit_is_ready(self):
+        findings = [('src/pages/example/index.html', 'the page still contains sample copy but is excluded from the built output', 'keep it private')]
+        summary = check_site.prelaunch_summary(findings)
+        self.assertEqual(summary['status'], 'READY')
+
+    def test_a_missing_contact_method_requires_review_but_does_not_block(self):
+        fixtures.make_project(self.root, site={'contact_email': '', 'phone_e164': ''})
+        findings = self.findings()
+        text = self.text_of(findings)
+        summary = check_site.prelaunch_summary(findings)
+        self.assertIn('no real email or phone is configured', text)
+        self.assertEqual(summary['counts']['conditional'], 1)
+        self.assertEqual(summary['status'], 'READY WITH REVIEW')
+
+    def test_missing_or_empty_core_identity_is_blocking(self):
+        fixtures.make_project(self.root, site={'site_name': '', 'site_description': ''})
+        text = self.text_of(self.findings())
+        self.assertIn('\"site_name\" is missing or empty', text)
+        self.assertIn('\"site_description\" is missing or empty', text)
+
 
 class TestPrelaunchSiteUrl(FixtureProject):
     """Decision 7: with SITE_URL set (or `--site-url`), the `site_url` of site.json is not an example value."""
@@ -171,7 +249,7 @@ class TemplateBuild(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.project = Path(tmp.name) / 'project'
         self.out = Path(tmp.name) / 'output'
-        shutil.copytree(REPO / 'src', self.project / 'src', ignore=shutil.ignore_patterns('dist'))
+        shutil.copytree(fixtures.STARTER_SRC, self.project / 'src', ignore=shutil.ignore_patterns('dist'))
 
     def build_ok(self):
         with contextlib.redirect_stdout(io.StringIO()) as stdout:
@@ -193,7 +271,7 @@ class TestBrokenMarkupDiagnosis(TemplateBuild):
         self.original = self.home.read_text(encoding='utf-8')
 
     def _home_errors(self):
-        errors, _ = self.check_site.run_checks(self.out, build.load_site(REPO).site_url)
+        errors, _ = self.check_site.run_checks(self.out, build.load_site(self.project).site_url)
         return [msg for rel, msg in errors if rel == 'index.html']
 
     def _break(self, old, new):
@@ -280,13 +358,13 @@ class TestSampleDomainUrls(TemplateBuild):
 
     def test_the_validator_warns_once_per_page_and_the_template_is_clean(self):
         self.build_ok()
-        warnings = self.check_site.run_checks(self.out, build.load_site(REPO).site_url)[1]
+        warnings = self.check_site.run_checks(self.out, build.load_site(self.project).site_url)[1]
         self.assertFalse([w for w in warnings if 'sample domain' in w[1]])
         home = self.out / 'index.html'
         text = home.read_text(encoding='utf-8')
         self.assertIn('</main>', text)
         home.write_text(text.replace('</main>', '<a href="https://example.com/x">x</a></main>', 1), encoding='utf-8')
-        warnings = self.check_site.run_checks(self.out, build.load_site(REPO).site_url)[1]
+        warnings = self.check_site.run_checks(self.out, build.load_site(self.project).site_url)[1]
         mine = [w for w in warnings if 'sample domain' in w[1]]
         self.assertEqual([w[0] for w in mine], ['index.html'])
         self.assertIn('https://example.com/x', mine[0][1])

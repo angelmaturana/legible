@@ -1,0 +1,108 @@
+---
+title: Legible Architecture and Build Pipeline
+description: A technical walkthrough of Legible source ownership, page composition, metadata generation, static optimisation and layered validation.
+updated: 2026-12-15
+---
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [{
+    "@type": "WebPage",
+    "@id": "{{page_url}}#webpage",
+    "url": "{{page_url}}",
+    "name": "{{page_title}}",
+    "description": "{{page_description}}",
+    "inLanguage": "{{in_language}}",
+    "isPartOf": {"@id": "{{site_url}}/#website"},
+    "about": {"@id": "{{site_url}}/#business"},
+    "dateModified": "{{page_updated}}"
+  }]
+}
+</script>
+
+<main id="main">
+  <section class="inner-hero page-width">
+    <p class="eyebrow">Technical architecture</p>
+    <h1>A transparent pipeline from source to verified output.</h1>
+    <p class="lead">Legible keeps project data, page content, shared markup, design resources and build tooling in separate places. The pipeline is designed to be inspectable: each stage has an explicit input, responsibility and output.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="structure-title">
+    <h2 id="structure-title">Source tree and ownership boundaries</h2>
+    <pre class="code-panel"><code>src/
+  data/                        site.json and entity.json
+  pages/                       one HTML source per route
+  partials/                    shared header and footer
+  css/site.css                 project stylesheet and theme tokens
+  static/                      images, icons and crawl-control assets
+  layout.html                  shared HTML document shell
+legible/
+  build.py                     page composition and static output
+  common.py                    configuration, URL and Git helpers
+  design.py                    themes, blueprints and compositions
+  images.py                    lossless static-image optimisation
+  accessibility.py              semantic colour-contrast audit
+  check_site.py                generated-output and prelaunch checks
+  readiness.py                 unified technical/publication report
+  resources/design/             shared design catalogue
+tests/                          unit, integration and regression tests
+docs/                           technical references and source previews
+dist/                           generated deployment artifact only</code></pre>
+    <p><code>src/</code> belongs to the site owner. <code>legible/resources/</code> is the engine-owned catalogue shared by projects. <code>tests/</code> protects engine contracts, and <code>dist/</code> is disposable output that can be rebuilt from source. The build does not modify source pages or source images during normal optimisation.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="pipeline-title">
+    <h2 id="pipeline-title">The build pipeline, step by step</h2>
+    <ol>
+      <li><strong>Load configuration.</strong> The engine reads <code>site.json</code>, resolves the project mode and HTTPS origin, selects the supported language and validates the UI overrides. It then loads the Schema.org entity graph.</li>
+      <li><strong>Discover pages.</strong> It scans <code>src/pages/</code>, parses each page's front matter and determines its route, publication state, indexing policy and modification date. Pages marked <code>publish: false</code> are excluded before output is written.</li>
+      <li><strong>Compose documents.</strong> For each published page, the engine combines <code>layout.html</code>, shared partials and page content. It resolves known markers in one pass, creates navigation and active-page state, and generates canonical, Open Graph, Twitter and JSON-LD metadata. Empty structured-data values are pruned instead of being published as blank facts.</li>
+      <li><strong>Write static output.</strong> The build creates one HTML file per published route, copies static assets and generates supporting files such as <code>sitemap.xml</code>, <code>robots.txt</code> and <code>llms.txt</code>. The configured minifier processes supported generated HTML/CSS output.</li>
+      <li><strong>Optimise eligible images.</strong> The optimiser validates supported source formats and writes a lossless candidate only when it is valid and smaller. Original files remain untouched; skipped or malformed resources are reported rather than silently altered.</li>
+      <li><strong>Validate the artifact.</strong> The generated tree is checked for structural, metadata, link, resource, structured-data, SEO and accessibility issues. The unified readiness layer adds publication and legal-review inventory without confusing those owner decisions with whether the engine can build.</li>
+    </ol>
+    <p>The output directory is prepared safely: the engine rejects dangerous paths and does not treat an arbitrary parent, the project root or the source tree as a disposable build destination. The source project remains the input of record; the generated directory can be removed and recreated.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="modules-title">
+    <h2 id="modules-title">Engine modules and their contracts</h2>
+    <div class="card-grid">
+      <article class="card"><h3><code>common.py</code></h3><p>Centralises version, configuration loading, supported language handling, reserved starter origin, common exceptions, file operations and optional Git metadata.</p></article>
+      <article class="card"><h3><code>build.py</code></h3><p>Owns page discovery, front matter, marker resolution, HTML composition, JSON-LD, navigation, sitemap and generated static output. Its build API is used by the command-line interface and readiness flow.</p></article>
+      <article class="card"><h3><code>design.py</code></h3><p>Validates and exposes the shared theme, blueprint and composition catalogue. It can produce a read-only page plan or apply a theme and insert/remove a composition in the project source.</p></article>
+      <article class="card"><h3><code>images.py</code></h3><p>Performs format-aware lossless optimisation using the Python standard library. It validates image structures and keeps the original whenever a safe smaller result cannot be proven.</p></article>
+      <article class="card"><h3><code>accessibility.py</code></h3><p>Audits semantic colour relationships in the active stylesheet and theme layers. A theme that fails the required relationships is rejected before it is applied.</p></article>
+      <article class="card"><h3><code>check_site.py</code> and <code>readiness.py</code></h3><p>Validate the generated artifact and combine build, technical, SEO/integrity, accessibility, prelaunch and legal-inventory findings into a report with distinct statuses.</p></article>
+    </div>
+  </section>
+  <section class="section page-width" aria-labelledby="contracts-title">
+    <h2 id="contracts-title">Structured results keep the pipeline honest</h2>
+    <p>Pipeline orchestration consumes data returned by the module that owns each check. It does not scrape terminal output to infer whether a build passed or to reconstruct warning messages. The optional <code>BuildDiagnostics</code> collector exposes the build outcome, errors, warnings, page count, output size, destination, minification setting and image report while preserving the established <code>build()</code> boolean return and its normal terminal report.</p>
+    <pre class="code-panel"><code>readiness
+  ├─ build.build(..., no_validate=True, diagnostics=BuildDiagnostics)
+  ├─ check_site.run_checks_detailed(dist/)   # once
+  ├─ check_site.prelaunch_findings(...)      # publication gate
+  └─ legal_review.legal_inventory(...)       # evidence inventory</code></pre>
+    <p>The build performs a source-stylesheet accessibility preflight before touching the previous output. Readiness then audits the generated stylesheet and HTML once, checks publication-specific facts separately and inventories legal drafts without presenting that inventory as legal advice. This separation makes a technically sound local preview distinct from a website approved for deployment.</p>
+    <p>The full ownership table, result fields, compatibility contracts and rules for avoiding duplicate work are available in <a href="/documentation/">the technical documentation</a> and <code>docs/PIPELINE.md</code>.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="metadata-title">
+    <h2 id="metadata-title">Metadata and structured data are generated from source facts</h2>
+    <p>The page front matter supplies the page title, description, update date and publication/indexing choices. The site configuration supplies the name, language, public URL and navigation. The entity graph describes the site owner or product using a matching Schema.org type. The build composes these inputs into canonical URLs, Open Graph and Twitter metadata, JSON-LD page nodes and crawl files.</p>
+    <p>Markers are resolved once, so inserted values are not interpreted as new template instructions. JSON-LD strings are escaped for safe script embedding and empty fields are removed. A missing fact remains missing: the engine does not create an empty phone link, assume a postal address or manufacture a company identity. This is especially important for an unconfigured starter project.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="image-title">
+    <h2 id="image-title">Lossless image optimisation and its limits</h2>
+    <p>PNG optimisation validates chunk boundaries and CRCs, decompresses scanlines, selects filters and recompresses image data. JPEG optimisation performs safe structural compaction, such as removing duplicate active tables and trailing bytes, without requantising image pixels. WebP is checked at the RIFF/container level and SVG receives conservative XML whitespace compaction. ICO and unsupported formats are copied unchanged.</p>
+    <p>The optimiser does not resize images, remove colour profiles, flatten transparency or reduce image quality. JPEG and WebP pixel payloads may show no savings because the standard library does not provide their image encoders. A valid unchanged result is not a failure; a malformed or unsupported resource is reported and copied unchanged. See <code>docs/IMAGE_OPTIMIZER.md</code> for format-level guarantees.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="validation-title">
+    <h2 id="validation-title">Validation is layered, not a single green tick</h2>
+    <p>The build checks that source can be composed into a valid artifact. The generated-output validator checks the files visitors and crawlers receive. Automated accessibility checks cover selected properties, including a semantic colour-contrast policy. The prepublication audit then checks project identity, sample content, contact routes, publication state and owner decisions. Legal review inventories pages and technical indicators but does not decide which laws apply or certify compliance.</p>
+    <p>In starter mode, local preview can be technically ready while the release gate remains locked. The reserved <code>https://legible.invalid</code> origin only gives the local build a stable metadata base; pages remain <code>noindex, follow</code>. Production requires an owner-controlled HTTPS domain, an explicit mode change and review of the real site's content, hosting, services and legal applicability.</p>
+  </section>
+  <section class="section page-width dark-band" aria-labelledby="runtime-title">
+    <h2 id="runtime-title">Build-time Python, static runtime</h2>
+    <p>Python runs when the project is built and checked. It is not part of the visitor-facing runtime. The generated site consists of static files that can be hosted behind a CDN or ordinary web server. If a project needs account sessions, private data, form processing, live search, booking, payments or transactional workflows, it needs an application or external service beyond this generator.</p>
+    <div class="actions"><a class="button primary" href="/documentation/">Read the implementation guide</a><a class="button secondary" href="/scope/">Review scope and limits</a></div>
+  </section>
+
+</main>

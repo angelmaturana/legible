@@ -1,0 +1,4 @@
+.facts-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 0 var(--gap); margin: 24px 0 0; }
+.facts-item { padding: 16px 0; border-top: 1px solid var(--line); }
+.facts-item dt { color: var(--text-muted); font-size: .875rem; font-weight: 600; }
+.facts-item dd { margin: 4px 0 0; color: var(--text); font-size: 1.0625rem; }
