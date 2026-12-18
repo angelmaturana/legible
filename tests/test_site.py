@@ -582,16 +582,14 @@ class TestStylesheetAccessibility(TemplateCopy):
         self.assertIn('max-height: calc(100dvh', panel)
         self.assertIn('overscroll-behavior: contain', panel)
 
-    def test_the_logo_proportion_is_one_token_used_by_header_and_footer(self):
-        width, height = [float(x) for x in re.split(r'\s*/\s*', self.token('logo-ratio'))]
-        self.assertEqual(self.outside_root.count('var(--logo-ratio)'), 2)
+    def test_the_logo_size_comes_from_the_svg_not_from_hand_written_numbers(self):
+        self.assertNotIn('logo-ratio', self.css)
         self.assertNotRegex(self.outside_root, r'aspect-ratio:\s*\d')
         for part in ('header', 'footer'):
             html = (self.root / 'src' / 'partials' / (part + '.html')).read_text(encoding='utf-8')
             img = re.search(r'<img[^>]*logo\.svg[^>]*>', html).group(0)
-            w, h = [float(re.search(r'%s="(\d+)"' % a, img).group(1)) for a in ('width', 'height')]
-            self.assertAlmostEqual((w / h) / (width / height), 1, delta=0.02,
-                                   msg='the %s logo declares %sx%s, not the proportion of the token' % (part, w, h))
+            self.assertIn('width="{{logo_%s_width}}"' % part, img)
+            self.assertIn('height="{{logo_%s_height}}"' % part, img)
 
     def test_home_and_example_use_the_same_card_component(self):
         for page in ('index.html', 'example/index.html'):

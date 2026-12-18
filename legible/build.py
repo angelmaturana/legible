@@ -247,6 +247,7 @@ def replace_placeholders_in_content(content, html_replacements, json_replacement
 # with `ui_` (the prefix of the interface texts).
 RESERVED_MARKERS = frozenset((
     'lang og_locale in_language location whatsapp_link whatsapp_base phone_digits year og_image_width og_image_height '
+    'logo_header_width logo_header_height logo_footer_width logo_footer_height '
     'page_title page_description page_url page_updated '
     'nav footer_nav legal_nav legal_footer_nav contact_methods footer_contact whatsapp_float llms_pages '
     'title description robots canonical og_url jsonld header content footer').split())
@@ -300,6 +301,7 @@ def _site_values(site):
     region = str(config.get('region', '')).strip()
     location = ', '.join(part for part in (city, region) if part)  # only the parts that exist
     og_width, og_height, og_problem = read_jpeg_size(site.root / 'src' / 'static' / 'images' / 'og-image.jpg')
+    logo_w, logo_h, logo_problem = read_svg_ratio(site.root / 'src' / 'static' / 'images' / 'logo.svg')
     derived = {
         '{{site_name}}': site_name,
         '{{site_url}}': site.site_url,
@@ -317,8 +319,9 @@ def _site_values(site):
         '{{location}}': location,
         '{{og_image_width}}': str(og_width or ''),
         '{{og_image_height}}': str(og_height or ''),
+        **logo_sizes(logo_w, logo_h),
     }
-    return SimpleNamespace(derived=derived, og_problem=og_problem)
+    return SimpleNamespace(derived=derived, og_problem=og_problem, logo_problem=logo_problem)
 
 
 def _site_text_markers(config):
@@ -567,6 +570,55 @@ def _jpeg_sof_size(data):
     except (IndexError, struct.error):
         return None
     return None
+
+
+# The box each logo is drawn in, in CSS pixels (width, height). The logo keeps its own proportion and fills the
+# box in one direction: a wide logo takes the full width, a square or tall one the full height.
+LOGO_BOXES = {'header': (295, 72), 'footer': (240, 57)}
+_SVG_ROOT = re.compile(r'<svg\b[^>]*>', re.IGNORECASE | re.DOTALL)
+_SVG_NUMBER = r'\s*([0-9]*\.?[0-9]+)\s*'
+
+
+def read_svg_ratio(path):
+    """The proportion (width, height) of an SVG, from its viewBox or, without one, from numeric width/height.
+
+    Returns `(width, height, problem)`; on a missing, unreadable or unsized file width and height are None and
+    `problem` explains it (the build then keeps the box size, which may stretch the logo)."""
+    try:
+        text = Path(path).read_text(encoding='utf-8', errors='replace')
+    except OSError:
+        return None, None, 'the logo could not be read; its size in the header and footer is a guess'
+    root = _SVG_ROOT.search(text)
+    if not root:
+        return None, None, 'the logo is not an SVG; its size in the header and footer is a guess'
+    tag = root.group(0)
+    box = re.search(r'viewBox\s*=\s*["\']\s*[-0-9.]+[\s,]+[-0-9.]+[\s,]+([0-9]*\.?[0-9]+)[\s,]+([0-9]*\.?[0-9]+)\s*["\']', tag)
+    if box:
+        width, height = float(box.group(1)), float(box.group(2))
+    else:
+        w = re.search(r'\swidth\s*=\s*["\']' + _SVG_NUMBER + r'(?:px)?["\']', tag)
+        h = re.search(r'\sheight\s*=\s*["\']' + _SVG_NUMBER + r'(?:px)?["\']', tag)
+        if not (w and h):
+            return None, None, ('the logo has no viewBox (nor a width and height in pixels), so its proportion is '
+                                'unknown: add a viewBox to the <svg> element')
+        width, height = float(w.group(1)), float(h.group(1))
+    if width <= 0 or height <= 0:
+        return None, None, 'the logo viewBox has no area; add a valid viewBox to the <svg> element'
+    return width, height, None
+
+
+def logo_sizes(width, height):
+    """The `width`/`height` attributes of each logo `<img>`: the logo's proportion fitted inside its box."""
+    sizes = {}
+    for part, (box_w, box_h) in LOGO_BOXES.items():
+        if not width or not height:
+            w, h = box_w, box_h
+        else:
+            scale = min(box_w / width, box_h / height)
+            w, h = max(1, round(width * scale)), max(1, round(height * scale))
+        sizes[f'{{{{logo_{part}_width}}}}'] = str(w)
+        sizes[f'{{{{logo_{part}_height}}}}'] = str(h)
+    return sizes
 
 
 def read_jpeg_size(path):
@@ -1380,6 +1432,8 @@ def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site
     values = _site_values(site)
     if values.og_problem:
         warnings.append(('src/static/images/og-image.jpg', values.og_problem))
+    if values.logo_problem and (Path(root) / 'src' / 'static' / 'images' / 'logo.svg').exists():
+        warnings.append(('src/static/images/logo.svg', values.logo_problem))
     replacements, html_replacements = _marker_tables(site, values.derived)
     layout, header, footer, entity_nodes = _shared_parts(
         layout, header, footer, site.entity, replacements, html_replacements)

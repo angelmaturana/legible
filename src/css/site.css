@@ -76,9 +76,6 @@
   --font-text: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-label: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
 
-  /* Logo proportions (aspect ratio of logo.svg): header and footer reserve the same box */
-  --logo-ratio: 585 / 140;
-
   /* Radius scale */
   --r-sm: 8px;
   --r-md: 12px;
@@ -255,7 +252,8 @@ p { margin: 0; }
 .site-header .page-width { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--header-h); padding-block: 12px; }
 
 .brand { display: inline-flex; align-items: center; gap: 12px; min-width: 0; }
-.brand-logo { width: 230px; height: auto; aspect-ratio: var(--logo-ratio); }
+/* The logo keeps its own proportion: the build writes its width and height from the SVG viewBox. */
+.brand-logo { display: block; max-width: min(230px, 100%); height: auto; }
 
 .nav-toggle {
   position: absolute;
@@ -360,7 +358,7 @@ p { margin: 0; }
    and the menu fit on one row; below that the mobile menu is used. */
 @media (min-width: 960px) {
   .site-header .page-width { gap: 16px; }
-  .brand-logo { width: 295px; }
+  .brand-logo { max-width: 295px; }
   .nav-toggle-label { display: none; }
   .site-nav {
     position: static;
@@ -502,8 +500,8 @@ p { margin: 0; }
 
 .footer-entity { margin: 0 0 20px; line-height: 1.5; }
 .footer-brand-row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 40px; }
-.footer-logo { flex: none; display: inline-flex; align-items: center; width: 240px; min-height: 44px; }
-.footer-logo img { display: block; width: 100%; height: auto; aspect-ratio: var(--logo-ratio); }
+.footer-logo { flex: none; display: inline-flex; align-items: center; max-width: 100%; min-height: 44px; }
+.footer-logo img { display: block; max-width: 100%; height: auto; }
 .footer-contact { display: flex; flex-direction: column; margin: 0; font-style: normal; }
 .footer-contact-item { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--accent); line-height: 1.5; }
 .footer-contact-item:hover, .footer-contact-item:focus-visible { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
@@ -540,6 +538,11 @@ p { margin: 0; }
 @media (min-width: 768px) {
   .whatsapp-float { right: 24px; bottom: 24px; width: 60px; height: 60px; }
   .whatsapp-float svg { width: 34px; height: 34px; }
+}
+/* With the floating button, the end of the footer stays clear of it: button height + its offset + 16 px. */
+.site-footer:has(~ .whatsapp-float) { padding-bottom: 88px; }
+@media (min-width: 768px) {
+  .site-footer:has(~ .whatsapp-float) { padding-bottom: 100px; }
 }
 
 /* ---- 10. Performance: skip rendering what is below the fold --------------- */

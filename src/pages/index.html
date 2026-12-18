@@ -22,12 +22,12 @@ updated: 2026-12-15
 </script>
 
 <main id="main">
-  <section class="hero inner-hero page-width">
+  <section class="hero inner-hero page-width" id="hero">
     <p class="eyebrow">Python static-site generator · Python 3.10+</p>
     <h1>A clear, testable path from source files to a static website.</h1>
     <p class="lead">Legible builds fast, inspectable websites from ordinary project files. It combines structured content, reusable design resources and integrated validation without adding a client-side JavaScript application.</p>
   </section>
-  <section class="section page-width" aria-labelledby="what-title">
+  <section class="section page-width" id="what" aria-labelledby="what-title">
     <h2 id="what-title">A static-site generator built around clarity</h2>
     <p class="lead">Legible turns a small, explicit project structure into a production-ready set of static files. It is designed for websites whose content can be prepared at build time and whose public experience does not require a database or a client-side application.</p>
     <div class="card-grid">
@@ -37,7 +37,7 @@ updated: 2026-12-15
     </div>
   </section>
 
-  <section class="section page-width" aria-labelledby="pipeline-title">
+  <section class="section page-width" id="pipeline" aria-labelledby="pipeline-title">
     <h2 id="pipeline-title">From source files to a publishable site</h2>
     <p class="lead">The workflow is explicit: describe the project, author its pages, build the output, inspect the result and only then publish.</p>
     <div class="card-grid">
@@ -48,21 +48,21 @@ updated: 2026-12-15
     </div>
   </section>
 
-  <section class="section page-width dark-band" aria-labelledby="design-title">
+  <section class="section page-width dark-band" id="design" aria-labelledby="design-title">
     <h2 id="design-title">A design system with room for distinct identities</h2>
     <p class="lead">Choose a visual theme, plan each page around its purpose and assemble sections from reusable compositions. The three decisions are independent, so a change of visual identity does not require rewriting the content structure.</p>
     <p>The catalogue contains 12 themes, 10 page blueprints and 20 section compositions. Each theme uses the same component and accessibility contract; blueprints describe a page strategy rather than a fixed template; compositions provide focused HTML and CSS patterns.</p>
     <div class="actions"><a class="button primary" href="/design/">Explore the design system</a><a class="button secondary" href="/design/#themes-title">Compare theme palettes</a></div>
   </section>
 
-  <section class="section page-width" aria-labelledby="technical-title">
+  <section class="section page-width" id="technical" aria-labelledby="technical-title">
     <h2 id="technical-title">Built for inspection and maintenance</h2>
     <p>The source project remains readable: configuration and entity data are separate from page content, shared layout and partials, project CSS, static assets and the engine itself. The <code>dist/</code> directory is generated output, not the source of truth. This makes it possible to review the inputs, understand the transformations and test the resulting files before deployment.</p>
     <p>Legible also makes its boundaries explicit. It does not provide a CMS, user accounts, a database, dynamic search, form processing, payments or a hosting account. Those capabilities require an application or external service. A link to a third-party service is not represented as a native integration.</p>
     <div class="actions"><a class="button secondary" href="/architecture/">Read the technical architecture</a><a class="button secondary" href="/documentation/">Open the documentation</a></div>
   </section>
 
-  <section class="section page-width" aria-labelledby="start-title">
+  <section class="section page-width" id="start" aria-labelledby="start-title">
     <h2 id="start-title">Start with the included Legible project</h2>
     <p class="lead">The default project is the real Legible website and documentation, not a fictional business. It can be built and previewed locally without owning a domain.</p>
     <p>This starter uses <code>project_mode: starter</code>, an empty public <code>site_url</code> and a reserved <code>.invalid</code> origin for local metadata only. Generated pages are marked <code>noindex</code>. The production gate remains locked until the owner configures a real HTTPS domain, changes the project mode and completes the relevant reviews.</p>

@@ -271,7 +271,8 @@ class Box:
                 pass
         self.W = max(20, chosen_width)
         self.LBL = min(self.DEFAULT_LBL, max(8, (self.W - 4) // 3))
-        self.COL = max(1, self.W - self.LBL - 4)
+        # One blank column always stays before the right border, so text never touches it.
+        self.COL = max(1, self.W - self.LBL - 5)
         if unicode is None:
             encoding = getattr(self.stream, 'encoding', None)
             force_ascii = os.environ.get('LEGIBLE_ASCII', '').strip().lower() in {'1', 'true', 'yes'}
@@ -313,7 +314,7 @@ class Box:
 
     def centered(self, text: object) -> None:
         value = text if self.unicode else _ascii_safe(text)
-        for line in wrap_text(value, self.W):
+        for line in wrap_text(value, max(1, self.W - 2)):
             self._write(self.left + _pad_visible(line, self.W, 'center') + self.right)
 
     def paragraph(self, text: object, indent: int = 2) -> None:
@@ -321,7 +322,7 @@ class Box:
         value = str(text) if self.unicode else _ascii_safe(text)
         indent = min(max(0, int(indent)), max(0, self.W - 1))
         available = max(1, self.W - indent)
-        for line in wrap_text(value, available):
+        for line in wrap_text(value, max(1, available - 1)):
             self._write(self.left + (' ' * indent) + _pad_visible(line, available) + self.right)
 
     def _emit_row(self, label: str, value: str, continuation: bool = False) -> None:
@@ -353,7 +354,7 @@ class Box:
     def lines(self, items: Iterable[tuple[str, str]]) -> None:
         prepared = items if self.unicode else [(_ascii_safe(where), _ascii_safe(message))
                                                for where, message in items]
-        for line in report_lines(prepared, self.W - 2):
-            rendered = [line] if self.unicode else wrap_text(_ascii_safe(line), self.W - 2, '  ')
+        for line in report_lines(prepared, self.W - 3):
+            rendered = [line] if self.unicode else wrap_text(_ascii_safe(line), self.W - 3, '  ')
             for rendered_line in rendered:
                 self._write(self.left + '  ' + _pad_visible(rendered_line, self.W - 2) + self.right)
