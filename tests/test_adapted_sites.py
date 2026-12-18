@@ -329,11 +329,13 @@ class AdaptedSites(unittest.TestCase):
                 self.assertEqual(node['@type'], site['spec']['type'])
                 if place is None:
                     self.assertNotIn('address', node)
-                    self.assertNotIn('Opening hours', llms)
+                    self.assertNotIn(build.UI[site['spec']['language']]['llms_hours'], llms)
                     continue
                 self.assertEqual(node['address']['streetAddress'], place['street_address'])
                 self.assertIn(place['street_address'], home)  # the footer
-                self.assertIn('**Address:** ' + place['street_address'], llms)
+                labels = build.UI[site['spec']['language']]  # llms.txt speaks the site's language
+                self.assertIn(f'**{labels["llms_address"]}:** ' + place['street_address'], llms)
+                self.assertIn(f'## {labels["llms_pages"]}', llms)
                 if 'openingHoursSpecification' in json.dumps(json.loads(
                         (site['root'] / 'src/data/entity.json').read_text(encoding='utf-8'))):
                     self.assertEqual(len(node['openingHoursSpecification']), len(place['opening_hours']))
