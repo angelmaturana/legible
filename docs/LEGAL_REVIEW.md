@@ -80,7 +80,7 @@ The starter legal pages are retained in `src/pages/` as reusable drafts with `pu
 For each page that the owner decides is applicable:
 
 1. Complete the page from confirmed facts and the actual deployed functionality.
-2. Translate/adapt it to the site's chosen language and jurisdiction.
+2. Translate/adapt it to the site's chosen language and jurisdiction. The route may be translated too (`/aviso-legal/`, `/privacidad/`, `/cookies/`): rename the folder and keep its `legal_page` front matter, which is how the review finds the page.
 3. Remove every `SAMPLE COPY` and `[CONFIRM: ...]` marker.
 4. Set `updated: YYYY-MM-DD` to the real review date.
 5. Set `publish: true`.

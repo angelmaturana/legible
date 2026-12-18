@@ -64,6 +64,11 @@ The design release: twelve themes, ten page blueprints and twenty section compos
 
 ### Fixed
 
+- The engine test suite no longer uses `src/` as its fixture. After `legible start` replaced the Legible website with a real site, hundreds of tests checked that site against the Legible website's expectations and the Verify step of `AGENTS.md` could never pass. The tests now copy `tests/starter-src/`, a frozen copy of the starter that a test keeps identical to `src/` while `src/` is still the base, and `tests/test_adapted_sites.py` builds, validates and reports on six different generated sites (blueprints, themes, Spanish and English, starter and production, legal pages published, translated, drafted or removed).
+- The starter readiness report describes the site it is given: the Legible-website paragraph appears only for the shipped base, "No public domain has been assigned" only without a domain, and published legal pages are listed with their review tasks instead of being called unpublished drafts.
+- The readiness text report no longer crashes with `AttributeError` when the build fails; build errors are printed.
+- Legal pages are found by a new `legal_page` front-matter key (`legal-notice`, `privacy-policy`, `cookie-policy`), so a site can translate their routes (`/aviso-legal/`, `/privacidad/`, `/cookies/`). Without the key, the inventory falls back to the English folder names, as before.
+
 - Hardened build-output cleanup against existing project directories, destination symlinks and unsafe path traversal; source symlinks in page/static trees are rejected before destructive output preparation.
 - Hardened theme and composition writes against symlinked project paths, and changed page generation to stage unique temporary files while preserving existing file permissions.
 - Display non-zero optimisation savings below the one-decimal reporting threshold as `<0.1%` (and tiny size increases as `>-0.1%`) instead of rounding a real change to `0.0%`.

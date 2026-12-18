@@ -57,7 +57,7 @@ Commands (run from the project root):
 | `python3 legible/check_site.py --readiness [--format text\|json] [--strict] [--minify\|--no-minify]` | Build once and combine build, validator, SEO, accessibility, publication and legal results (see [`docs/READINESS.md`](docs/READINESS.md)); `--allow-not-ready` is reserved for local development orchestration |
 | `python3 legible/dev.py` | Build into `.dev-dist/` and serve it on `http://localhost:3001/`, rebuilding on changes |
 | `python3 -B -I legible/design.py list \| theme NAME \| add NAME [--page PAGE] [--before ID \| --after ID] \| remove NAME \| blueprint list/show/validate \| plan BLUEPRINT [--theme NAME] [--format text\|json]` | Page blueprints, themes, section compositions and the unified read-only design plan (see "Themes, blueprints and compositions") |
-| `python3 -B -m unittest discover tests` | The test suite |
+| `python3 -B -m unittest discover tests` | The engine test suite. It tests the engine on `tests/starter-src/` (a frozen copy of the Legible website) and on several generated sites, never on your `src/`, so it passes on any site; `--readiness` is what checks your site |
 
 Environment: `SITE_URL` overrides `site_url` and `PROJECT_MODE` (`starter` or `production`, in any case, so `PRODUCTION` works too) overrides `project_mode`; neither rewrites `site.json`. An empty variable counts as not set. `build.sh` and `run_all.py` preserve the former `--all` defaults: minification and strict validation are on unless `CSS_MINIFY=FALSE` or `CHECK_STRICT=FALSE` say otherwise. They both call `check_site.py --readiness`; the readiness report performs the build and generated-output validator once. `run_all.py` keeps unittest's live progress dots and summary on the terminal, captures stdout from temporary fixture builds so it cannot interrupt the real build report, and saves that captured stdout to a temporary log only when tests fail. It then displays the report for the actual source build before the unified readiness summary; this orchestration does not add arguments to the public `check_site.py --readiness` command.
 
@@ -216,7 +216,17 @@ The report shows the availability of the existing legal identity fields (`legal_
 
 The legal information availability label is `full` when all four legal identity fields are configured, `minimal` when a legal name and at least one contact channel are configured, and `pending` otherwise. These labels describe data availability only; they do not determine legal obligations or whether a particular field is required.
 
-Each legal page supports this front-matter marker:
+Each legal page declares what it is with `legal_page`, so it can live at any route: a Spanish site can keep its legal notice at `/aviso-legal/`, its privacy policy at `/privacidad/` and its cookie policy at `/cookies/`. The inventory and the readiness report find the pages by this key, not by their folder.
+
+| `legal_page` | Page |
+|---|---|
+| `legal-notice` | Legal notice |
+| `privacy-policy` | Privacy policy |
+| `cookie-policy` | Cookie policy |
+
+The starter drafts already carry it; keep it when you rename their folders. A kind that no page declares falls back to the folder of the same name (`src/pages/legal-notice/` and so on), so projects written before `legal_page` existed keep working. An unknown value is reported as an invalid review state.
+
+Each legal page also supports this review marker:
 
 | `legal_review` | Meaning |
 |---|---|
@@ -483,7 +493,7 @@ This audit guarantees only the known colour relationships represented in the des
 
 ## Recipes
 
-- **A site in Spanish:** set `language: "es"` in `site.json`; the interface texts switch automatically (`ui_*`, see "Interface texts and languages"). Translate the page content and the legal text by hand; slugs may be localized (rename the folder and update `nav`/`legal_nav` and every link).
+- **A site in Spanish:** set `language: "es"` in `site.json`; the interface texts switch automatically (`ui_*`, see "Interface texts and languages"). Translate the page content and the legal text by hand; slugs may be localized (rename the folder and update `nav`/`legal_nav` and every link). Legal pages keep their `legal_page` front matter, which is how the legal review finds them at any route.
 - **A directory with no prices:** use `Organization` for the publisher and add an `ItemList` node in `entity.json` or on the listing page's own JSON-LD; one page per entry, each a plain page copied from `example/`.
 - **Changing the `@type`:** edit the main node's `@type` in `entity.json` (text or list); nothing else in the engine reads it.
 - **Adding hours or social profiles:** add `openingHoursSpecification` or `sameAs` directly to the main node in `entity.json`; they are plain JSON-LD, not markers, so no engine change is needed.
