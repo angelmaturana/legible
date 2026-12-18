@@ -380,6 +380,7 @@ class BaseResidueIsReported(unittest.TestCase):
     def residue(self, root, tmp):
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             report = readiness.create_readiness_report(root, out_dir=Path(tmp) / 'out')
+        self.text = readiness.format_readiness_report(report)
         return [(item['file'], item['message']) for item in report['content']['findings']
                 if 'base residue' in item['message']]
 
@@ -393,6 +394,8 @@ class BaseResidueIsReported(unittest.TestCase):
                 'Legible website.</p>'), encoding='utf-8')
             residue = self.residue(root, tmp)
         files = [file for file, _message in residue]
+        self.assertIn('SITE CONTENT TASKS', self.text)  # the starter preview shows it while the site is built
+        self.assertIn('base residue', self.text)
         self.assertIn('src/static/images/logo.svg', files)
         self.assertIn('out/404.html', files)
 

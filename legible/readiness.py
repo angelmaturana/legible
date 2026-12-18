@@ -409,6 +409,9 @@ def format_readiness_report(report, exit_code=None, allow_not_ready=False):
         append_items('ACCESSIBILITY ERRORS', report['accessibility']['errors'])
         append_items('ACCESSIBILITY VISUAL REVIEW NOTES', [{'file': 'css/site.css', 'message': item}
                                                             for item in report['accessibility']['review_notes']])
+        # What the preview publishes that is not the owner's yet: base residue, provisional or wrong-size brand
+        # files, sample copy. Shown in the preview so it is fixed while the site is built, not at publication.
+        append_items('SITE CONTENT TASKS', report['content']['findings'], include_action=True)
         # Drafts that stay unpublished are not tasks of a local preview; anything the preview publishes is.
         draft_files = {page['file'] for page in legal_pages if not page['published']}
         append_items('LEGAL REVIEW TASKS', [item for item in report['legal'].get('findings', [])
