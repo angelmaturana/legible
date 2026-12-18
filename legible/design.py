@@ -1027,20 +1027,56 @@ LEGAL_FIELD_LINE = re.compile(r'^[ \t]*<li>.*\{\{(' + '|'.join(LEGAL_DRAFT_FIELD
 CONFIRM_LINE = re.compile(r'^([ \t]*)<p>\[CONFIRM:[^\]]*\]</p>\n', re.M)
 
 
+# The contact line of the legal drafts links every channel site.json sets, in this order.
+LEGAL_CONTACT_LINKS = (
+    ('contact_email', '<a href="mailto:{{contact_email}}">{{contact_email}}</a>'),
+    ('phone_e164', '<a href="tel:+{{phone_digits}}">{{phone_display}}</a>'),
+    ('whatsapp_e164', '<a href="{{whatsapp_link}}">WhatsApp</a>'),
+)
+
+
+def _has(config, key):
+    return bool(str(config.get(key) or '').strip())
+
+
 def fit_legal_draft(text, config):
-    """Leave out the identity lines whose site.json value is empty. Without an email the contact line shows
-    the phone (`{{phone_display}}`) when there is one. Returns the text and the fields left out."""
+    """Leave out the identity lines whose site.json value is empty. The contact line links every channel that
+    exists (email, phone, WhatsApp), and goes only when there is none. Returns the text and the fields left out."""
     left_out = []
 
     def fit(match):
         key = match.group(1)
-        if str(config.get(key) or '').strip():
+        if key == 'contact_email':
+            links = [link for channel, link in LEGAL_CONTACT_LINKS if _has(config, channel)]
+            if links:
+                return match.group(0).replace('{{contact_email}}', ' · '.join(links))
+        elif _has(config, key):
             return match.group(0)
-        if key == 'contact_email' and str(config.get('phone_e164') or '').strip():
-            return match.group(0).replace('{{contact_email}}', '{{phone_display}}')
         left_out.append(key)
         return ''
     return LEGAL_FIELD_LINE.sub(fit, text), left_out
+
+
+def legal_channels(config, words):
+    """`{channels}` of the base text: the contact channels site.json sets, as `words` names them."""
+    names = [words[key] for key, _link in LEGAL_CONTACT_LINKS if _has(config, key)]
+    if not names:
+        return words['none']
+    return names[0] if len(names) == 1 else ', '.join(names[:-1]) + words['or'] + names[-1]
+
+
+def hosting_hint(config):
+    """The hosting provider that site_url shows, to name in the transfers section, or ''."""
+    host = re.sub(r'^https?://', '', str(config.get('site_url') or '')).split('/')[0].lower()
+    if host.endswith(('.workers.dev', '.pages.dev')):
+        return 'Cloudflare'
+    if host.endswith('.netlify.app'):
+        return 'Netlify'
+    if host.endswith('.vercel.app'):
+        return 'Vercel'
+    if host.endswith('.github.io'):
+        return 'GitHub Pages'
+    return ''
 
 
 def read_legal_base(language):
@@ -1051,10 +1087,13 @@ def read_legal_base(language):
     return json.loads(path.read_text(encoding='utf-8'))
 
 
-def apply_legal_base(text, base):
+def apply_legal_base(text, base, config=None, words=None):
     """Write the base text of one draft: its description, lead and SAMPLE COPY comment, and, in each section
     the base names, its paragraphs in place of the [CONFIRM: ...] notes. Other sections keep their notes.
-    Values are HTML written by hand; they may hold markers such as {{site_name}}."""
+    Values are HTML written by hand; they may hold markers such as {{site_name}}. A paragraph that is
+    `{"if": key, "text": ...}` is written only when site.json (`config`) sets that key, and `{channels}` lists
+    the contact channels it sets, with `words` (the `_channels` of the base file)."""
+    config = config or {}
     if 'description' in base:
         text = re.sub(r'^description: .*$', lambda m: 'description: ' + base['description'], text, count=1, flags=re.M)
     if 'lead' in base:
@@ -1065,6 +1104,10 @@ def apply_legal_base(text, base):
     for section, paragraphs in base.items():
         if section in ('description', 'lead', 'comment'):
             continue
+        paragraphs = [p['text'] if isinstance(p, dict) else p for p in paragraphs
+                      if not isinstance(p, dict) or _has(config, p['if'])]
+        if words:
+            paragraphs = [p.replace('{channels}', legal_channels(config, words)) for p in paragraphs]
         found = re.search(r'aria-labelledby="' + re.escape(section) + r'">.*?</section>', text, re.S)
         if not found:
             raise Problem(f'the base text names section "{section}", which the draft does not have')
@@ -1103,7 +1146,7 @@ def install_legal_drafts(root, language, informational=False):
         text = source.read_text(encoding='utf-8')
         text = re.sub(r'^updated: .*$', f'updated: {today}', text, count=1, flags=re.M)
         if informational:
-            text = apply_legal_base(text, base.get(source.parent.name, {}))
+            text = apply_legal_base(text, base.get(source.parent.name, {}), config, base.get('_channels'))
         text, fields = fit_legal_draft(text, config)
         left_out += [field for field in fields if field not in left_out]
         writes.append((target, text))
@@ -1228,6 +1271,10 @@ def run(args):
         if left_out:
             print(f'  left out the lines of {", ".join(left_out)}: empty in src/data/site.json. Write them there '
                   'and add the lines back if the owner confirms them.')
+        host = hosting_hint(json.loads((root / 'src' / 'data' / 'site.json').read_text(encoding='utf-8')))
+        if host:
+            print(f'  site_url is hosted by {host}: name it in the privacy policy (recipients and international '
+                  'transfers) once the owner confirms it.')
         if args.informational:
             print('  wrote the base text of an informational site (no forms, accounts, analytics or cookies). '
                   'Confirm every sentence with the owner; the [CONFIRM: ...] notes left still need facts.')

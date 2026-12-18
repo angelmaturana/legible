@@ -507,7 +507,57 @@ class LegalDraftsPerLanguage(unittest.TestCase):
         ok, output, left_out, pages = self._publish_drafts('es', {'phone_e164': '+34652148546'}, False)
         self.assertTrue(ok, output)
         self.assertNotIn('contact_email', left_out)
-        self.assertIn('<li><strong>Contacto:</strong> {{phone_display}}</li>', pages['aviso-legal'])
+        self.assertIn('<li><strong>Contacto:</strong> <a href="tel:+{{phone_digits}}">{{phone_display}}</a></li>',
+                      pages['aviso-legal'])
+
+    def test_the_contact_line_links_every_channel_and_the_base_names_only_real_ones(self):
+        config = {'phone_e164': '+34652148546', 'whatsapp_e164': '+34652148546'}
+        ok, output, _left_out, pages = self._publish_drafts('es', config, True)
+        self.assertTrue(ok, output)
+        self.assertIn('<a href="tel:+{{phone_digits}}">{{phone_display}}</a> · <a href="{{whatsapp_link}}">WhatsApp</a>',
+                      pages['privacidad'])
+        self.assertIn('por teléfono o WhatsApp,', pages['privacidad'])
+        self.assertNotIn('correo', pages['privacidad'])
+        self.assertNotIn('precios', pages['aviso-legal'])
+        ok, output, _left_out, pages = self._publish_drafts('en', {'contact_email': 'hi@owner.example'}, True)
+        self.assertTrue(ok, output)
+        self.assertIn('by email,', pages['privacy-policy'])
+        self.assertIn('The email provider also processes', pages['privacy-policy'])
+
+    def test_the_preview_counts_pending_drafts_as_legal_tasks_not_failures(self):
+        """AGENTS.md rule 2: `starter` may publish legal drafts pending review so the owner reads them in place.
+        Their [CONFIRM] notes are legal review tasks there; in production they stay validation warnings."""
+        for mode, url in (('starter', ''), ('production', 'https://bar-colon.example')):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
+                root = fixtures.copy_starter(Path(tmp) / 'site')
+                site = root / 'src' / 'data' / 'site.json'
+                data = json.loads(site.read_text(encoding='utf-8'))
+                data.update(project_mode=mode, site_url=url, phone_e164='+34652148546', legal_nav=[])
+                for kind in LEGAL_KINDS:
+                    shutil.rmtree(root / 'src' / 'pages' / kind)
+                write_json(site, data)
+                paths, _ = design.install_legal_drafts(root, 'es', True)
+                for page in paths:
+                    set_front(page, 'publish', 'true')
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    report = readiness.create_readiness_report(root, out_dir=Path(tmp) / 'out', strict=True)
+                confirm_warnings = [w for w in report['validation']['warnings'] if '[CONFIRM' in w['message']]
+                legal_notes = [f for f in report['legal']['findings'] if '[CONFIRM' in f['message']]
+                content = [f for f in report['content']['findings'] if 'SAMPLE COPY' in f['message']
+                           or '[CONFIRM' in f['message']]
+                if mode == 'starter':
+                    self.assertEqual(confirm_warnings, [])
+                    self.assertEqual(content, [])
+                    self.assertEqual(sorted(f['file'] for f in legal_notes),
+                                     sorted(p.relative_to(root).as_posix() for p in paths))
+                    self.assertEqual(report['validation']['status'], 'PASS')
+                else:
+                    self.assertEqual(len(confirm_warnings), 3)
+                    self.assertEqual(legal_notes, [])
+
+    def test_a_platform_domain_names_its_host(self):
+        self.assertEqual(design.hosting_hint({'site_url': 'https://bar-colon.angel.workers.dev'}), 'Cloudflare')
+        self.assertEqual(design.hosting_hint({'site_url': 'https://barcolon.es'}), '')
 
     def test_filled_fields_keep_their_lines(self):
         config = dict(legal_name='Bar Colon S.L.', legal_tax_id='B00000000', legal_address='Calle Mayor 1',

@@ -9,6 +9,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timezone
 import io
 import json
+import re
 import os
 import sys
 from pathlib import Path
@@ -30,6 +31,25 @@ def _status(failed=False, needs_review=False):
 
 def _as_items(items):
     return [{'file': str(file), 'message': str(message)} for file, message, *_rest in items]
+
+
+def _pending_legal_outputs(root, inventory):
+    """In `starter`, the built page of each legal page published with `legal_review: pending`, mapped to its
+    source file. AGENTS.md lets the local preview publish those drafts so the owner can read them in place:
+    their `[CONFIRM: ...]` notes and SAMPLE COPY comment are legal review tasks there, not failures."""
+    if not inventory or load_site_config(root).get('project_mode') != 'starter':
+        return {}
+    return {f"{page['slug']}/index.html": page['file'] for page in inventory['pages']
+            if page.get('exists') and page.get('published') and page.get('review') == 'pending'}
+
+
+def _is_pending_legal_finding(finding, pending):
+    """A prelaunch finding about the SAMPLE COPY comment or the visible [CONFIRM of pending legal pages only."""
+    file, message = finding[0], finding[1]
+    if file in pending.values() and 'SAMPLE COPY' in message:
+        return True
+    named = re.findall(r'[\w./-]+/index\.html', message) if '[CONFIRM' in message else []
+    return bool(named) and all(name in pending for name in named)
 
 
 def _prelaunch_groups(findings):
@@ -194,6 +214,20 @@ def create_readiness_report(root, out_dir=None, site_url_override=None, strict=F
         try:
             site_url = resolve_site_url(load_site_config(root), site_url_override)
             validation = check_site.run_checks_detailed(out, site_url)
+            pending_legal = _pending_legal_outputs(root, legal_inventory_data)
+            confirm_notes = sorted({file for file, message in validation['warnings']
+                                    if file in pending_legal and '[CONFIRM' in message})
+            if confirm_notes:
+                for key in ('warnings', 'seo_warnings'):
+                    validation[key] = [item for item in validation[key]
+                                       if not (item[0] in confirm_notes and '[CONFIRM' in item[1])]
+                report['legal']['findings'].extend(
+                    {'file': pending_legal[file],
+                     'message': 'the preview publishes it with [CONFIRM: ...] notes still in the text.',
+                     'action': 'Resolve each note with the owner and delete the SAMPLE COPY comment before '
+                               'production; in the local preview they are review tasks, not failures.'}
+                    for file in confirm_notes)
+                report['legal']['status'] = 'REVIEW'
             errors = validation['errors']
             warnings = validation['warnings']
             report['validation']['errors'] = _as_items(errors)
@@ -216,6 +250,8 @@ def create_readiness_report(root, out_dir=None, site_url_override=None, strict=F
             )
 
             findings = check_site.prelaunch_findings(root, out, site_url_override)
+            # The drafts the preview publishes for the owner to read are legal tasks, not site content tasks.
+            findings = [finding for finding in findings if not _is_pending_legal_finding(finding, pending_legal)]
             prelaunch = check_site.prelaunch_summary(findings)
             report['publication']['status'] = prelaunch['status']
             report['publication']['counts'] = prelaunch['counts']

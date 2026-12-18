@@ -1,42 +1,102 @@
 {
-    "_about": "Base text for the most common case: an informational website without forms, user accounts, analytics, cookies or embedded third-party content, contacted by email, phone or WhatsApp. `design.py legal es --informational` writes it in place of the [CONFIRM: ...] notes; the sections left out keep them. It is a starting point to check with the owner, not legal advice.",
+    "_about": "Base text for the most common case: an informational website without forms, user accounts, analytics, cookies or embedded third-party content, contacted by email, phone or WhatsApp. `design.py legal es --informational` writes it in place of the [CONFIRM: ...] notes; the sections left out keep them. It is a starting point to check with the owner, not legal advice. A paragraph may be {\"if\": \"<site.json key>\", \"text\": \"...\"}: it is written only when that key has a value. {channels} lists the contact channels site.json sets, with the words of \"_channels\".",
+    "_channels": {
+        "contact_email": "correo",
+        "phone_e164": "teléfono",
+        "whatsapp_e164": "WhatsApp",
+        "or": " o ",
+        "none": "los medios de contacto de la web"
+    },
     "aviso-legal": {
         "description": "Aviso legal de {{site_name}}: titular de la web, condiciones de uso y legislación aplicable.",
         "lead": "Información sobre el titular de {{site_name}} y las condiciones de uso de esta web.",
         "comment": "SAMPLE COPY: texto base para una web informativa sin formularios, cuentas, analítica ni cookies. Confírmalo con el titular, completa las marcas de confirmación que quedan y quita este comentario.",
-        "owner-title": ["Estos son los datos que identifican al titular de esta web."],
-        "activity-title": ["Esta web informa sobre {{site_name}}: qué ofrece, dónde encontrarlo y cómo contactar. No vende ni contrata nada a través de la web."],
-        "terms-title": ["Cualquier persona puede consultar esta web libremente y sin registrarse. La web no tiene formularios, cuentas de usuario, compras ni reservas propias. Los precios, horarios y servicios que aparecen son orientativos y pueden cambiar: ante cualquier duda, confírmalos por la vía de contacto del apartado 1."],
-        "ip-title": ["Los textos, imágenes, logotipos y el diseño de esta web pertenecen a su titular o se usan con permiso de sus autores. Se pueden enlazar y citar mencionando la fuente; cualquier otro uso necesita autorización previa."],
-        "liability-title": ["El titular procura que la información sea correcta y esté al día, pero puede contener errores o quedarse desactualizada. La web puede dejar de estar disponible un tiempo por mantenimiento o por causas técnicas ajenas al titular."],
-        "external-title": ["Esta web se aloja en un proveedor externo, que trata datos técnicos de la conexión, como la dirección IP, para servir las páginas. No carga contenido de terceros dentro de sus páginas. Los enlaces a servicios de terceros, como WhatsApp, mapas o redes sociales, se abren fuera de la web y se rigen por sus propias condiciones."],
-        "changes-title": ["El titular puede actualizar este aviso cuando cambien la web o la ley. La fecha de la última revisión aparece al final de esta página. Para cualquier consulta, usa la vía de contacto del apartado 1."]
+        "owner-title": [
+            "Estos son los datos que identifican al titular de esta web."
+        ],
+        "activity-title": [
+            "Esta web informa sobre {{site_name}}: qué ofrece, dónde encontrarlo y cómo contactar. No vende ni contrata nada a través de la web."
+        ],
+        "terms-title": [
+            "Cualquier persona puede consultar esta web libremente y sin registrarse. La web no tiene formularios, cuentas de usuario, compras ni reservas propias. La información que muestra, como horarios o servicios, es orientativa y puede cambiar: ante cualquier duda, confírmala por la vía de contacto del apartado 1."
+        ],
+        "ip-title": [
+            "Los textos, imágenes, logotipos y el diseño de esta web pertenecen a su titular o se usan con permiso de sus autores. Se pueden enlazar y citar mencionando la fuente; cualquier otro uso necesita autorización previa."
+        ],
+        "liability-title": [
+            "El titular procura que la información sea correcta y esté al día, pero puede contener errores o quedarse desactualizada. La web puede dejar de estar disponible un tiempo por mantenimiento o por causas técnicas ajenas al titular."
+        ],
+        "external-title": [
+            "Esta web se aloja en un proveedor externo, que trata datos técnicos de la conexión, como la dirección IP, para servir las páginas. No carga contenido de terceros dentro de sus páginas. Los enlaces a servicios de terceros, como WhatsApp, mapas o redes sociales, se abren fuera de la web y se rigen por sus propias condiciones."
+        ],
+        "changes-title": [
+            "El titular puede actualizar este aviso cuando cambien la web o la ley. La fecha de la última revisión aparece al final de esta página. Para cualquier consulta, usa la vía de contacto del apartado 1."
+        ]
     },
     "privacidad": {
         "description": "Política de privacidad de {{site_name}}: qué datos se tratan al contactar, para qué y cómo ejercer tus derechos.",
         "lead": "Cómo trata {{site_name}} los datos personales de quien visita esta web o contacta con el titular.",
         "comment": "SAMPLE COPY: texto base para una web informativa sin formularios, cuentas, analítica ni cookies. Confírmalo con el titular, completa las marcas de confirmación que quedan y quita este comentario.",
-        "controller-title": ["El responsable de los datos personales que se tratan a través de esta web es el titular indicado arriba."],
-        "purposes-title": ["Esta web no tiene formularios, cuentas de usuario ni herramientas de analítica. Solo se tratan datos personales cuando alguien contacta por iniciativa propia, por correo, teléfono o WhatsApp, y únicamente para atender su consulta."],
-        "data-title": ["Se tratan los datos que la persona facilita al contactar, como su nombre, su teléfono o su correo y el contenido de su mensaje. Además, el proveedor de alojamiento registra datos técnicos de la conexión, como la dirección IP, para servir la web y protegerla."],
-        "bases-title": ["Las consultas se atienden con el consentimiento de quien contacta y, si la consulta es previa a un encargo o una compra, para aplicar medidas precontractuales a petición suya. Los registros técnicos del alojamiento se basan en el interés legítimo en mantener la web disponible y segura."],
-        "recipients-title": ["No se ceden datos a terceros, salvo obligación legal. El proveedor de alojamiento de la web y, en su caso, el de correo tratan datos por cuenta del responsable, como encargados del tratamiento."],
-        "channels-title": ["Si contactas por WhatsApp o por otro servicio de un tercero, ese proveedor trata tus datos según sus propias condiciones de privacidad. El responsable usa esas conversaciones solo para atender tu consulta y no las conserva más tiempo del necesario."],
-        "retention-title": ["Los datos de una consulta se conservan mientras se atiende y, después, solo el tiempo necesario para resolver posibles reclamaciones o cumplir obligaciones legales. Los registros técnicos del alojamiento se conservan el tiempo que fija su proveedor."],
-        "rights-title": ["Puedes pedir el acceso, la rectificación o la supresión de tus datos, oponerte a su tratamiento o pedir que se limite o se porte, por la vía de contacto del apartado 1. Si crees que no se han atendido tus derechos, puedes reclamar ante la autoridad de protección de datos competente."],
-        "security-title": ["La web se sirve por una conexión cifrada (HTTPS) y sus páginas no guardan datos personales."],
-        "minors-title": ["Esta web no se dirige a menores ni les pide datos."],
-        "changes-title": ["Esta política se actualizará antes de que la web empiece a tratar datos de otra forma. La fecha de la última revisión aparece al final de esta página. Para cualquier consulta sobre privacidad, usa la vía de contacto del apartado 1."]
+        "controller-title": [
+            "El responsable de los datos personales que se tratan a través de esta web es el titular indicado arriba."
+        ],
+        "purposes-title": [
+            "Esta web no tiene formularios, cuentas de usuario ni herramientas de analítica. Solo se tratan datos personales cuando alguien contacta por iniciativa propia, por {channels}, y únicamente para atender su consulta."
+        ],
+        "data-title": [
+            "Se tratan los datos que la persona facilita al contactar, como su nombre, sus datos de contacto y el contenido de su mensaje. Además, el proveedor de alojamiento registra datos técnicos de la conexión, como la dirección IP, para servir la web y protegerla."
+        ],
+        "bases-title": [
+            "Las consultas se atienden con el consentimiento de quien contacta y, si la consulta es previa a un encargo o una compra, para aplicar medidas precontractuales a petición suya. Los registros técnicos del alojamiento se basan en el interés legítimo en mantener la web disponible y segura."
+        ],
+        "recipients-title": [
+            "No se ceden datos a terceros, salvo obligación legal. El proveedor de alojamiento de la web trata datos por cuenta del responsable, como encargado del tratamiento.",
+            {
+                "if": "contact_email",
+                "text": "El proveedor de correo electrónico también trata, como encargado, los mensajes que se reciben por correo."
+            }
+        ],
+        "channels-title": [
+            "Si contactas por WhatsApp o por otro servicio de un tercero, ese proveedor trata tus datos según sus propias condiciones de privacidad. El responsable usa esas conversaciones solo para atender tu consulta y no las conserva más tiempo del necesario."
+        ],
+        "retention-title": [
+            "Los datos de una consulta se conservan mientras se atiende y, después, solo el tiempo necesario para resolver posibles reclamaciones o cumplir obligaciones legales. Los registros técnicos del alojamiento se conservan el tiempo que fija su proveedor."
+        ],
+        "rights-title": [
+            "Puedes pedir el acceso, la rectificación o la supresión de tus datos, oponerte a su tratamiento o pedir que se limite o se porte, por la vía de contacto del apartado 1. Si crees que no se han atendido tus derechos, puedes reclamar ante la autoridad de protección de datos competente."
+        ],
+        "security-title": [
+            "La web se sirve por una conexión cifrada (HTTPS) y sus páginas no guardan datos personales."
+        ],
+        "minors-title": [
+            "Esta web no se dirige a menores ni les pide datos."
+        ],
+        "changes-title": [
+            "Esta política se actualizará antes de que la web empiece a tratar datos de otra forma. La fecha de la última revisión aparece al final de esta página. Para cualquier consulta sobre privacidad, usa la vía de contacto del apartado 1."
+        ]
     },
     "cookies": {
         "description": "Política de cookies de {{site_name}}: esta web no instala cookies ni carga servicios de terceros.",
         "lead": "Qué cookies y tecnologías similares usa {{site_name}}.",
         "comment": "SAMPLE COPY: texto base para una web sin cookies, analítica ni contenido de terceros incrustado. Compruébalo en la web publicada, confírmalo con el titular y quita este comentario.",
-        "technologies-title": ["Esta web no instala cookies propias ni de terceros, y no usa almacenamiento local, píxeles ni herramientas de analítica o publicidad."],
-        "inventory-title": ["No hay cookies ni tecnologías similares que inventariar.", "[CONFIRM: comprueba en la web publicada, con las herramientas del navegador, que ni la web ni su alojamiento instalan cookies. Si aparece alguna, anótala aquí y quita esta marca.]"],
-        "third-party-title": ["Esta web no carga contenido de terceros dentro de sus páginas, como mapas, vídeos o botones de redes sociales. Los enlaces a servicios externos se abren fuera de la web."],
-        "consent-title": ["Como no se usan cookies ni tecnologías opcionales, no hace falta pedir consentimiento ni mostrar un aviso de cookies."],
-        "manage-title": ["Puedes bloquear o borrar las cookies desde la configuración de tu navegador. Esta web funciona igual con ellas bloqueadas."],
-        "changes-title": ["Si la web empieza a usar cookies o servicios de terceros, esta política se actualizará antes. Para cualquier consulta, usa la vía de contacto del aviso legal."]
+        "technologies-title": [
+            "Esta web no instala cookies propias ni de terceros, y no usa almacenamiento local, píxeles ni herramientas de analítica o publicidad."
+        ],
+        "inventory-title": [
+            "No hay cookies ni tecnologías similares que inventariar.",
+            "[CONFIRM: comprueba en la web publicada, con las herramientas del navegador, que ni la web ni su alojamiento instalan cookies. Si aparece alguna, anótala aquí y quita esta marca.]"
+        ],
+        "third-party-title": [
+            "Esta web no carga contenido de terceros dentro de sus páginas, como mapas, vídeos o botones de redes sociales. Los enlaces a servicios externos se abren fuera de la web."
+        ],
+        "consent-title": [
+            "Como no se usan cookies ni tecnologías opcionales, no hace falta pedir consentimiento ni mostrar un aviso de cookies."
+        ],
+        "manage-title": [
+            "Puedes bloquear o borrar las cookies desde la configuración de tu navegador. Esta web funciona igual con ellas bloqueadas."
+        ],
+        "changes-title": [
+            "Si la web empieza a usar cookies o servicios de terceros, esta política se actualizará antes. Para cualquier consulta, usa la vía de contacto del aviso legal."
+        ]
     }
 }
