@@ -404,7 +404,7 @@ The audit classifies unique source-level tasks as **blocking**, **conditional** 
 | Create a page or article from a JSON file | `python3 -B -I legible/new_page.py page.json [--section blog] [--dry-run] [--date YYYY-MM-DD] [--root DIR]` (an example JSON: `python3 -B -I legible/new_page.py --template`) |
 | Unified readiness report (builds `dist/`) | `python3 legible/check_site.py --readiness [--format json] [--strict] [--minify\|--no-minify]` |
 | Validate an existing build | `python3 legible/check_site.py --dir dist --strict --site-url https://your-domain.com` |
-| Plan a page from a blueprint | `python3 -B -I legible/design.py plan <blueprint> [--theme T] [--action KIND] [--omit ID="reason"]… [--format json]` |
+| Plan a page from a blueprint | `python3 -B -I legible/design.py plan <blueprint> [--theme T] [--action KIND] [--type SchemaType] [--omit ID="reason"]… [--format json]` |
 | Replace the main entity with a template | `python3 -B -I legible/design.py entity <template> [--type SchemaType]` |
 | Add the legal drafts in a language | `python3 -B -I legible/design.py legal <language> [--informational]` (`en`, `es`) |
 | Write a provisional logo | `python3 -B -I legible/design.py logo` |
@@ -432,7 +432,7 @@ The main node's `@type` in `entity.json` is the real type of the site, as text o
 
 ### Primary action and omitted sections
 
-Each blueprint offers several real actions (`action_options`): hospitality, for example, `booking`, `visit`, `call` and `order`. The blueprint's `primary_action` is only the default. Ask the owner which one is real and pass it with `--action`; the plan then names the `site.json` keys that can carry its route (`visit` needs `street_address`, `call` needs `phone_e164`, `register` needs `registration_url`…) and warns when none is set. Pass `--omit ID="reason"` for each conditional section left out, so the proposal lists them.
+Each blueprint offers several real actions (`action_options`): hospitality, for example, `booking`, `visit`, `call` and `order`. The blueprint's `primary_action` is only the default. Ask the owner which one is real and pass it with `--action`; the plan then names the `site.json` keys that can carry its route (`visit` needs `street_address`, `call` needs `phone_e164`, `register` needs `registration_url`…) and warns when none is set. Pass `--omit ID="reason"` for each conditional section left out, so the proposal lists them; each line of the plan starts with that id, followed by its composition (`07. guest-feedback (testimonials)`). Pass `--type` with the Schema.org type that matches the activity: without it the entity command leaves the type for you to choose, because the first type of the list is not a default. The `local-business` template also offers empty `priceRange`, `servesCuisine` and `paymentAccepted`: fill them only with confirmed facts.
 
 ## Deployment
 

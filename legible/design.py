@@ -783,19 +783,25 @@ def route_status(action_kind, config):
     return list(keys), [key for key in keys if str(config.get(key) or '').strip()]
 
 
-def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE, action=None, omit=None, config=None):
+def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE, action=None, omit=None, config=None,
+                      schema_type=None):
     """Resolve a blueprint into one ordered theme + section plan for an AI author.
 
     This is deliberately read-only. It combines existing catalogue contracts; it does not generate HTML,
     select facts, decide whether optional evidence exists, or modify the target site. `action` chooses one of the
     blueprint's action options (the owner's real conversion, not the blueprint's default); `omit` maps the ids
     of conditional sections left out to the reason, so the proposal can show them; `config` (site.json) lets the
-    plan say whether the action's route already exists.
+    plan say whether the action's route already exists; `schema_type` is the Schema.org type that matches the
+    owner's activity. Without it the entity command leaves the type for the agent to choose: the first type of
+    the list is not a default (a bar is not a Restaurant).
     """
     blueprint = read_blueprint(blueprint_slug, catalogue)
     options = {option['kind']: option for option in blueprint['action_options']}
     if action is not None and action not in options:
         raise Problem(f'the {blueprint_slug} blueprint has no "{action}" action. Its options: {", ".join(options)}')
+    if schema_type is not None and schema_type not in blueprint['entity']['types']:
+        if not re.fullmatch(r'[A-Z][A-Za-z]+', schema_type):
+            raise Problem(f'"{schema_type}" is not a Schema.org type name (e.g. BarOrPub)')
     omitted = omit or {}
     section_ids = {section['id']: section for section in blueprint['sections']}
     for section_id in omitted:
@@ -863,8 +869,9 @@ def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE, acti
         'primary_action': primary,
         'action_options': [dict(option, needs=ACTIONS[option['kind']][0]) for option in blueprint['action_options']],
         'entity': {'template': blueprint['entity']['template'], 'types': list(blueprint['entity']['types']),
+                   'type': schema_type,
                    'command': f'python3 -B -I legible/design.py entity {blueprint["entity"]["template"]} '
-                              f'--type {blueprint["entity"]["types"][0]}'},
+                              f'--type {schema_type or "<the type that matches the activity>"}'},
         'avoid': list(blueprint['avoid']),
         'sections': planned_sections,
         'authoring_rules': [
@@ -920,7 +927,8 @@ def format_design_plan(plan):
         if section['status'] == 'omitted':
             continue
         name = section.get('composition') or section.get('label') or section['kind']
-        lines.append(f'{section["order"]:02d}. {section["kind"].upper()} — {name} [{section["status"]}]')
+        label = f'{section["id"]} ({name})' if section.get('id') and section['id'] != name else name
+        lines.append(f'{section["order"]:02d}. {label} [{section["status"]}]')
         lines.append(f'    {section["purpose"]}')
         if section.get('include_if'):
             lines.append('    Include if: ' + '; '.join(section['include_if']))
@@ -1155,6 +1163,8 @@ def parse_args(argv):
     plan.add_argument('--theme', help="use an explicit theme instead of the blueprint's first suggestion")
     plan.add_argument('--format', choices=('text', 'json'), default='text')
     plan.add_argument('--action', help="the owner's real primary action, one of the blueprint's action options")
+    plan.add_argument('--type', dest='schema_type',
+                      help="the Schema.org @type that matches the owner's activity, for the entity command")
     plan.add_argument('--omit', action='append', metavar='ID=REASON',
                       help='a conditional section left out and why (repeatable), shown in the proposal')
     sub.add_parser('logo', help='write a provisional typographic logo from site_name and the active theme')
@@ -1187,7 +1197,7 @@ def run(args):
         except (OSError, ValueError):
             config = None
         plan = build_design_plan(args.blueprint, args.theme, action=args.action,
-                                 omit=parse_omissions(args.omit), config=config)
+                                 omit=parse_omissions(args.omit), config=config, schema_type=args.schema_type)
         if args.format == 'json':
             print(json.dumps(plan, ensure_ascii=False, indent=2))
         else:

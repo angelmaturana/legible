@@ -10,7 +10,10 @@
     "telephone": "{{phone_e164}}",
     "email": "{{contact_email}}",
     "address": "{{postal_address}}",
-    "openingHoursSpecification": "{{opening_hours_spec}}"
+    "openingHoursSpecification": "{{opening_hours_spec}}",
+    "priceRange": "",
+    "servesCuisine": "",
+    "paymentAccepted": ""
   },
   {
     "@type": "WebSite",

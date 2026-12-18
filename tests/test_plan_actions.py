@@ -78,6 +78,26 @@ class EntityTemplates(unittest.TestCase):
                 self.assertIn(entity['template'], design.entity_template_names())
                 self.assertTrue(entity['types'])
 
+    def test_the_plan_leaves_the_type_to_the_activity(self):
+        """The first type of the list is not a default: without --type the command asks for the right one."""
+        plan = design.build_design_plan('hospitality')
+        self.assertNotIn('--type Restaurant', plan['entity']['command'])
+        self.assertIn('<the type that matches the activity>', plan['entity']['command'])
+        plan = design.build_design_plan('hospitality', schema_type='BarOrPub')
+        self.assertTrue(plan['entity']['command'].endswith('--type BarOrPub'))
+        with self.assertRaises(design.Problem):
+            design.build_design_plan('hospitality', schema_type='bar; rm')
+
+    def test_the_plan_prints_the_id_that_omit_takes(self):
+        text = design.format_design_plan(design.build_design_plan('hospitality'))
+        self.assertIn('07. guest-feedback (testimonials) [conditional]', text)
+        design.build_design_plan('hospitality', omit={'guest-feedback': 'no reviews yet'})
+
+    def test_the_local_business_template_offers_food_and_payment_keys(self):
+        nodes = json.loads((design.ENTITY_TEMPLATES / 'local-business.json').read_text(encoding='utf-8'))
+        for key in ('servesCuisine', 'paymentAccepted', 'priceRange'):
+            self.assertEqual(nodes[0][key], '')
+
     def test_templates_state_no_fact_only_markers(self):
         for name in design.entity_template_names():
             with self.subTest(template=name):

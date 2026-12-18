@@ -26,7 +26,7 @@
     },
     {
       "kind": "visit",
-      "label": "Come in: no booking needed"
+      "label": "Come in / visit (ask separately whether bookings are taken)"
     },
     {
       "kind": "call",
