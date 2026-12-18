@@ -443,6 +443,10 @@ p { margin: 0; }
 .inner-hero:has(> .breadcrumb) { padding-top: max(0px, calc(var(--hero-top) - var(--breadcrumb-h))); }
 /* First section after the hero: less space above (it used to add up to ~150 px) */
 .inner-hero + .section { padding-top: clamp(24px, 4vw, 40px); }
+/* Legal pages: short numbered sections read as one document, not as separate page bands. */
+.legal-section { padding-block: clamp(12px, 2vw, 24px); }
+.legal-section:last-of-type { padding-bottom: clamp(40px, 6vw, 72px); }
+.legal-section > h2 { font-size: clamp(1.3rem, 1.1rem + 0.9vw, 1.75rem); margin-bottom: 0.5em; }
 .inner-hero h1 { font-size: clamp(2rem, 1.3rem + 3vw, 3.5rem); }
 
 .dark-band {
