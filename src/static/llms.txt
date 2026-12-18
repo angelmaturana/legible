@@ -2,14 +2,7 @@
 
 > {{site_description}}
 
-## Project
-
-- **Type:** Static-site generator
-- **Runtime:** Python 3.10+ and the standard library
-- **Output:** Static HTML and CSS
-- **Client-side JavaScript:** None
-
-## Documentation pages
+## Pages
 
 {{llms_pages}}
 

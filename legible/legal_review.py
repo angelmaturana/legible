@@ -22,7 +22,7 @@ LEGAL_PAGES = {
     'cookie-policy': 'Cookie policy',
 }
 LEGAL_IDENTITY_FIELDS = ('legal_name', 'legal_tax_id', 'legal_address', 'legal_jurisdiction')
-CONTACT_FIELDS = ('contact_email', 'phone_e164')
+CONTACT_FIELDS = ('contact_email', 'phone_e164', 'whatsapp_e164')
 SAMPLE_VALUES = {
     'legal_name': 'Your legal name',
     'legal_tax_id': 'Your registration number',
@@ -305,7 +305,7 @@ def legal_inventory(root):
         value = str(config.get(key) or '').strip()
         if not value:
             state = 'missing'
-        elif value == SAMPLE_VALUES[key]:
+        elif value == SAMPLE_VALUES.get(key):
             state = 'example value'
         else:
             state = 'configured; owner confirmation still required'

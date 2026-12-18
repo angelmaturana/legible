@@ -725,7 +725,8 @@ class TestInterfaceTexts(Project):
     def everything(self, **site):
         """The text of every page of two builds: one with email and phone, one with no contact data at all (so
         that every interface text, `contact_empty` included, has a place where it is published)."""
-        with_contact = self.built(contact_email='hello@fixture.test', phone_e164='+34600111222', **site)
+        with_contact = self.built(contact_email='hello@fixture.test', phone_e164='+34600111222',
+                                  whatsapp_e164='+34600111222', **site)
         without_contact = self.built(contact_email='', phone_e164='', **site)
         return '\n'.join(list(with_contact.values()) + list(without_contact.values()))
 
@@ -864,6 +865,15 @@ class TestRenderContactMarkers(unittest.TestCase):
 class TestContactOptional(Project):
     """Email, phone and WhatsApp are optional: what is not given is not written, so no link is broken."""
 
+    UI_WHATSAPP = build.UI['en']['whatsapp_contact']
+
+    def build_error(self, **site):
+        """The message of the BuildError that `site` causes."""
+        fixtures.make_project(self.root, site=site)
+        with self.assertRaises(common.BuildError) as ctx:
+            self.run_build()
+        return str(ctx.exception)
+
     def everything(self, **site):
         fixtures.make_project(self.root, site=site)
         fixtures.write(self.root, 'src/pages/contact/index.html', fixtures.page('Contact page of the fixture', '{{contact_methods}}'))
@@ -886,7 +896,8 @@ class TestContactOptional(Project):
     def test_without_an_email_there_is_no_mailto(self):
         for email in ('', None, '   '):
             with self.subTest(email=email):
-                text = self.everything(contact_email=email, phone_e164='+34 600 11 22 33')
+                text = self.everything(contact_email=email, phone_e164='+34 600 11 22 33',
+                                       whatsapp_e164='+34 600 11 22 33')
                 self.assertNotIn('mailto:', text)
                 self.assertIn('href="tel:+34600112233"', text)
                 self.assertIn('https://wa.me/34600112233', text)
@@ -903,11 +914,43 @@ class TestContactOptional(Project):
         self.assertIn(build.UI['es']['contact_empty'], text)
         self.assertNotIn(build.UI['en']['contact_empty'], text)
 
-    def test_a_phone_that_is_a_whatsapp_link_gives_whatsapp_but_no_tel(self):
-        text = self.everything(contact_email='', phone_e164='https://wa.me/message/ABC123')
+    def test_a_whatsapp_link_gives_whatsapp_but_no_tel(self):
+        text = self.everything(contact_email='', phone_e164='', whatsapp_e164='https://wa.me/message/ABC123')
         self.assertIn('href="https://wa.me/message/ABC123"', text)
         self.assertIn('whatsapp-float', text)
         self.assertNotIn('tel:', text)
+
+    def test_a_phone_alone_gives_tel_and_never_whatsapp(self):
+        text = self.everything(contact_email='', phone_e164='+34600111222', whatsapp_e164=None)
+        self.assertIn('href="tel:+34600111222"', text)
+        for forbidden in ('wa.me', 'whatsapp-float', self.UI_WHATSAPP):
+            self.assertNotIn(forbidden, text)
+
+    def test_whatsapp_alone_gives_no_tel(self):
+        text = self.everything(contact_email='', phone_e164='', whatsapp_e164='+34600111222')
+        self.assertIn('https://wa.me/34600111222', text)
+        self.assertNotIn('tel:', text)
+
+    def test_phone_and_whatsapp_can_be_different_numbers(self):
+        text = self.everything(contact_email='', phone_e164='+34910000000', whatsapp_e164='+34600111222')
+        self.assertIn('href="tel:+34910000000"', text)
+        self.assertIn('https://wa.me/34600111222', text)
+        self.assertNotIn('wa.me/34910000000', text)
+
+    def test_a_link_in_phone_e164_stops_the_build_with_the_migration(self):
+        self.assertIn('whatsapp_e164', self.build_error(phone_e164='https://wa.me/message/ABC123'))
+
+    def test_phone_display_is_the_text_and_e164_the_link(self):
+        text = self.everything(contact_email='', phone_e164='+34652148546', phone_display='652 14 85 46')
+        self.assertIn('href="tel:+34652148546"', text)
+        self.assertIn('652 14 85 46', text)
+        self.assertNotIn('>+34652148546<', text)
+
+    def test_phone_display_must_be_the_same_number(self):
+        for display in ('652 14 85 47', '+33 652 14 85 46', '85 46'):
+            with self.subTest(display=display):
+                self.assertIn('phone_display', self.build_error(phone_e164='+34652148546', phone_display=display))
+        self.assertIn('phone_e164', self.build_error(phone_e164='', phone_display='652 14 85 46'))
 
 
 class TestOgImageSize(Project):

@@ -12,6 +12,7 @@ The readiness workflow builds the source once and reuses the validator API for i
 Exit code: 0 = OK (or development-only --allow-not-ready), 1 = blocking/technical failure.
 """
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -1300,12 +1301,16 @@ def _prelaunch_identity(config, url_given):
 def _prelaunch_contact(root, config):
     """A configured channel must be real. Blank optional channels are fine; sample values are not."""
     contact_keys = [key for key in ('contact_email', 'phone_e164') if config.get(key) == SAMPLE_VALUES[key]]
-    has_contact = any(str(config.get(key) or '').strip() and config.get(key) != SAMPLE_VALUES[key]
-                      for key in ('contact_email', 'phone_e164'))
+    has_contact = any(str(config.get(key) or '').strip() and config.get(key) != SAMPLE_VALUES.get(key)
+                      for key in ('contact_email', 'phone_e164', 'whatsapp_e164'))
     if contact_keys:
         labels = ' and '.join(f'"{key}"' for key in contact_keys)
         return [('src/data/site.json', f'{labels} still contain example contact values',
                  'replace each published sample contact with a real value, or leave that channel empty')]
+    if str(config.get('phone_e164') or '').strip() and 'whatsapp_e164' not in config:
+        # Before 2.0.0 the phone also published WhatsApp; now each channel has its own key.
+        return [('src/data/site.json', '"phone_e164" no longer publishes a WhatsApp button; the site shows only the phone',
+                 'if the number has WhatsApp, add "whatsapp_e164" with it; if not, add "whatsapp_e164": "" to confirm')]
     if not has_contact and _main_entity_type(root) not in ('SoftwareApplication', 'SoftwareSourceCode'):
         return [('src/data/site.json',
                  "no real email or phone is configured; confirm that the project's primary conversion route is real and available",
@@ -1388,12 +1393,53 @@ def _prelaunch_output(out):
     return found
 
 
+BASE_FINGERPRINTS = Path(__file__).resolve().parent / 'resources' / 'base' / 'fingerprints.json'
+
+
+def load_base_fingerprints(path=BASE_FINGERPRINTS):
+    """The text and brand files of the shipped Legible website (see resources/base/fingerprints.json)."""
+    data = json.loads(read_text(path))
+    return list(data['phrases']) + list(data.get('legacy_phrases', [])), dict(data['brand_files'])
+
+
+def _prelaunch_base_residue(root, config, out):
+    """What a site adapted from the shipped base still publishes of the Legible website.
+
+    Text is found by whole sentences and titles of the base, never by the word "legible" alone (an ordinary
+    word in Spanish and English copy). Brand files are found by their exact bytes. The Legible website itself
+    (site_name "Legible") is the base, so it has nothing to report."""
+    if str(config.get('site_name', '')).strip() == 'Legible':
+        return []
+    root = Path(root)
+    try:
+        phrases, brand_files = load_base_fingerprints()
+    except (OSError, ValueError, KeyError):
+        return []
+    found = []
+    for rel, digest in sorted(brand_files.items()):
+        path = root / rel
+        if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == digest:
+            found.append((rel, 'is still the file shipped with the Legible website (base residue)',
+                          "replace it with the owner's own brand file of the same name and size"))
+    if out is not None and Path(out).is_dir():
+        for path in sorted(p for p in Path(out).rglob('*') if p.is_file() and p.suffix in ('.html', '.txt', '.xml')):
+            text = read_text(path)
+            hits = [phrase for phrase in phrases if phrase in text]
+            if hits:
+                shown = '; '.join(f'"{hit}"' for hit in hits[:2]) + (f' and {len(hits) - 2} more' if len(hits) > 2 else '')
+                found.append((f'{Path(out).name}/{path.relative_to(out)}',
+                              f'contains text of the Legible website (base residue): {shown}',
+                              "rewrite or remove it in src/ (page, llms.txt or entity.json) and rebuild"))
+    return found
+
+
 def prelaunch_severity(finding):
     """Classify a finding without changing the stable public (file, message, action) tuple shape."""
     file, message, _action = finding
     if 'excluded from the built output' in message:
         return 'optional'
-    if file == 'src/data/site.json' and 'no real email or phone is configured' in message:
+    if file == 'src/data/site.json' and ('no real email or phone is configured' in message
+                                         or 'no longer publishes a WhatsApp button' in message):
         return 'conditional'
     if file == 'src/data/site.json' and ('location field(s)' in message or 'legal field(s)' in message):
         # A sample value that is rendered in the public output is fictitious public content, not merely a
@@ -1450,7 +1496,8 @@ def prelaunch_findings(root, out, site_url_override=None):
     incomplete = _incomplete_output_finding(out)
     if incomplete:
         found.append(incomplete)
-        return found
+        return found + _prelaunch_base_residue(root, load_site_config(root), None)
+    found += _prelaunch_base_residue(root, load_site_config(root), out)
 
     # Generated occurrences are evidence for their source-level task, not additional tasks.
     for output_file, message, action, key in _prelaunch_output(out):

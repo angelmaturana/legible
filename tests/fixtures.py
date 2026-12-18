@@ -121,9 +121,10 @@ HOME = (
     '<main id="main"><h1>{{site_name}}</h1><p>Visit {{site_url}}/.</p></main>\n'
 )
 NOT_FOUND = (
-    '---\ntitle: Page not found in the fixture\ndescription: The fixture 404 page.\n'
+    '---\ntitle: {{ui_not_found_title}} | {{site_name}}\ndescription: {{ui_not_found_lead}}\n'
     'robots: noindex, follow\ncanonical: none\nupdated: 2026-01-01\n---\n'
-    '<main id="main"><h1>404</h1></main>\n'
+    '<main id="main"><h1>{{ui_not_found_heading}}</h1><p>{{ui_not_found_lead}}</p>'
+    '<h2>{{ui_not_found_next}}</h2><p><a href="/">{{ui_not_found_home}}</a></p></main>\n'
 )
 
 
