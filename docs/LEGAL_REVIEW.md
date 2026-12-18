@@ -64,6 +64,10 @@ For cookie inventory, record the actual name/key, provider, purpose, category, d
 
 For privacy disclosures, distinguish an external link that loads only after a click from a script, iframe, image, stylesheet or widget requested while the page is viewed. Confirm who receives data and when.
 
+### Contact channels run by third parties
+
+WhatsApp and external booking, ordering, registration or demo services receive what a visitor writes or books there. The inventory lists each one the site links to (`whatsapp_e164`, `booking_url`, `order_url`, `registration_url`, `demo_url`) and whether the privacy policy names it; the drafts have a section for them. Name each channel, say what the person shares by using it and that the provider's own terms apply, or remove the channel.
+
 ## 5. Evidence states
 
 - **Provided/confirmed:** explicitly supplied or confirmed by the owner.

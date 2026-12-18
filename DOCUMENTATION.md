@@ -112,7 +112,7 @@ The starter's identity assets have one canonical set of files and paths. These n
 | `src/static/images/og-image.jpg` | JPEG, 1200×630 | Open Graph, Twitter and Schema.org `image`; Open Graph declares `image/jpeg`. |
 | `src/static/images/apple-touch-icon.png` | PNG, 180×180 | The `rel="apple-touch-icon"` link. |
 
-The logo can have any proportion: the build reads its `viewBox` and writes the `width`/`height` of both logo images, so the partials never carry hand-written sizes. On a site that is no longer the Legible website, the readiness report lists any of these four files that is still byte-for-byte the shipped one.
+The logo can have any proportion: crop its `viewBox` to the drawing, because any empty margin inside it shows as a shift against the text. The build reads its `viewBox` and writes the `width`/`height` of both logo images, so the partials never carry hand-written sizes. On a site that is no longer the Legible website, the readiness report lists any of these four files that is still byte-for-byte the shipped one.
 
 The theme tool changes CSS tokens and theme metadata only; it never creates, swaps, converts or modifies brand images. Do not add a second favicon or restore alternate/obsolete site-logo and social-image paths. The repository-level `readme-logo.svg` is solely README artwork, outside `src/static/` and outside production output.
 
@@ -233,6 +233,10 @@ python3 legible/check_site.py --legal-review
 The report shows the availability of the existing legal identity fields (`legal_name`, `legal_tax_id`, `legal_address`, `legal_jurisdiction`), the real contact fields, the publication/review state of each legal page, and code indicators for forms, browser storage, analytics, tag managers, maps, video embeds, advertising pixels, marketing email, payment providers, chat widgets and externally loaded resources. It scans published page sources, shared markup and static assets; it excludes unpublished legal-template prose from integration evidence.
 
 The legal information availability label is `full` when all four legal identity fields are configured, `minimal` when a legal name and at least one contact channel are configured, and `pending` otherwise. These labels describe data availability only; they do not determine legal obligations or whether a particular field is required.
+
+The report also lists the contact channels run by third parties that the site sends visitors to (WhatsApp from `whatsapp_e164`, and the hosts of `booking_url`, `order_url`, `registration_url` and `demo_url`) and whether the privacy policy names each one. Text inside a pending `[CONFIRM: …]` does not count. The readiness report turns an unnamed channel into a legal review task. When the publisher's legal data is not `full`, the readiness report also reminds once, without blocking, that many jurisdictions ask a business site for the legal name and a tax or registration number, with a pointer for Spain and the EU; it disappears when the legal notice is reviewed or marked `not-applicable`.
+
+The drafts exist in English (the starter's own) and Spanish. `python3 -B -I legible/design.py legal es` adds the Spanish ones at `/aviso-legal/`, `/privacidad/` and `/cookies/`, unpublished and pending review; it never overwrites a folder, so remove or rename the English drafts first if the site does not need them.
 
 Each legal page declares what it is with `legal_page`, so it can live at any route: a Spanish site can keep its legal notice at `/aviso-legal/`, its privacy policy at `/privacidad/` and its cookie policy at `/cookies/`. The inventory and the readiness report find the pages by this key, not by their folder.
 
@@ -387,6 +391,7 @@ The audit classifies unique source-level tasks as **blocking**, **conditional** 
 | Validate an existing build | `python3 legible/check_site.py --dir dist --strict --site-url https://your-domain.com` |
 | Plan a page from a blueprint | `python3 -B -I legible/design.py plan <blueprint> [--theme T] [--action KIND] [--omit ID="reason"]… [--format json]` |
 | Replace the main entity with a template | `python3 -B -I legible/design.py entity <template> [--type SchemaType]` |
+| Add the legal drafts in a language | `python3 -B -I legible/design.py legal <language>` (`en`, `es`) |
 
 `run_all.py` runs the tests, then `check_site.py --readiness --show-build-report`, then `dev.py`, in that order. Unittest progress dots and its final summary remain visible in real time. Successful test stdout is suppressed because it can contain reports for temporary fixture projects; the actual source build report is shown once in the readiness phase. When tests fail, captured test stdout is replayed for diagnosis. The readiness source build report reflects the same minification settings as the build.
 
