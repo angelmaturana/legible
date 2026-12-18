@@ -55,6 +55,7 @@ class ProvisionalLogo(Starter):
         width, height, problem = build.read_svg_ratio(path)
         self.assertIsNone(problem)
         self.assertGreater(width / height, 1)
+        self.assertIsNone(root.find(ns + 'text').get('textLength'), 'the system font is never stretched')
 
     def test_an_empty_name_is_refused(self):
         self.set_site(site_name='  ')

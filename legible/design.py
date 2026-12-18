@@ -977,19 +977,20 @@ def _root_tokens(css):
 def provisional_logo(name, text_color, accent_color, font_stack):
     """A typographic SVG logo: the name in the theme's display font and text colour, over a short accent rule.
 
-    The text is fitted to a fixed width with textLength, so the logo keeps the same size whatever system font
-    draws it. The root carries a marker that readiness reports until the owner's own logo replaces it."""
+    The text is drawn by each visitor's system font, so its shape changes from one device to another: it is not
+    stretched to a fixed width (that distorted it wherever the theme's fonts were missing); the box is wide
+    enough for wide fonts and a narrower font leaves space on the right. The root carries a marker that readiness reports until the owner's own logo replaces it."""
     name = ' '.join(str(name).split())
     if not name:
         raise Problem('site.json has no site_name to write in the logo')
     size = 64
-    width = max(2, round(len(name) * size * 0.58))
+    width = max(2, round(len(name) * size * 0.64))
     height = round(size * 1.5)
     font = html_escape(font_stack.replace('"', "'"), quote=True)
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="100%" height="100%" '
             f'role="img" aria-label="{html_escape(name, quote=True)}" data-legible="{PROVISIONAL_LOGO}">'
             f'<title>{html_escape(name)}</title>'
-            f'<text x="0" y="{round(size * 0.95)}" textLength="{width}" lengthAdjust="spacingAndGlyphs" '
+            f'<text x="0" y="{round(size * 0.95)}" '
             f'font-family="{font}" font-size="{size}" font-weight="700" fill="{html_escape(text_color, quote=True)}">'
             f'{html_escape(name)}</text>'
             f'<rect x="0" y="{round(size * 1.2)}" width="{round(size * 1.2)}" height="{round(size * 0.12)}" '
@@ -1216,8 +1217,9 @@ def run(args):
     if args.command == 'logo':
         path = write_provisional_logo(root)
         print(f'  wrote {path.relative_to(root.resolve()).as_posix()}')
-        print("✓ Provisional logo written. Readiness lists it until the owner's own logo replaces it; "
-              're-run this command after changing the theme.')
+        print("✓ Provisional logo written. It is live text in the visitor's system fonts, so it looks slightly "
+              "different on each device; readiness lists it until the owner's own logo replaces it. Re-run this "
+              'command after changing the theme.')
         return 0
     if args.command == 'legal':
         paths, left_out = install_legal_drafts(root, args.language, args.informational)
