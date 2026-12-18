@@ -505,6 +505,8 @@ p { margin: 0; }
 .footer-contact { display: flex; flex-direction: column; margin: 0; font-style: normal; }
 .footer-contact-item { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--accent); line-height: 1.5; }
 .footer-contact-item:hover, .footer-contact-item:focus-visible { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+/* The address is a place, not a link: it keeps the footer's text colour and never underlines. */
+span.footer-contact-item, span.footer-contact-item:hover { color: inherit; text-decoration: none; }
 .footer-icon { flex: none; }
 
 .footer-nav-title { margin: 0 0 12px; color: var(--warn); font: 700 .75rem/1.2 var(--font-label); letter-spacing: .12em; text-transform: uppercase; }
@@ -515,6 +517,11 @@ p { margin: 0; }
 .footer-bottom { margin-top: 24px; padding: 16px 72px 0 0; border-top: 1px solid var(--line); font-size: .8125rem; }
 /* On mobile (the base) the text keeps clear of the floating WhatsApp button; from 768 px it no longer needs to */
 @media (min-width: 768px) { .footer-bottom { padding-right: 0; } }
+
+/* Opening hours ({{opening_hours}}): one row per period, days and times aligned. */
+.opening-hours { margin: 0; padding: 0; list-style: none; max-width: 30rem; }
+.opening-hours li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding-block: 8px; border-bottom: 1px solid var(--line); }
+.opening-hours-time { font-variant-numeric: tabular-nums; }
 
 /* Floating WhatsApp button: flat circle in the official green with a white icon.
    No shadows, no motion and no pseudo-elements. */

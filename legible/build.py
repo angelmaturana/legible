@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import copy
 import difflib
 import html
 import json
@@ -23,6 +24,7 @@ import check_site
 import accessibility
 import images as image_optimizer
 from minify import minify_css, minify_html
+import business
 from reporting import Box as _Box, REPORT_BANNER
 
 
@@ -201,12 +203,16 @@ def _apply_markers(text, table):
     return _MARKER.sub(lambda m: table.get(m.group(0), m.group(0)), text)
 
 
-def _replace_placeholders_in_json(obj, replacements):
-    """Recursively replace {{placeholder}} in string values of a JSON object."""
+def _replace_placeholders_in_json(obj, replacements, structured=None):
+    """Recursively replace {{placeholder}} in string values of a JSON object. A string that is exactly one
+    structured marker (`{{postal_address}}`, `{{opening_hours_spec}}`) becomes its whole value: an object or a
+    list, or None (dropped later) when the site has no such data."""
     if isinstance(obj, dict):
-        return {k: _replace_placeholders_in_json(v, replacements) for k, v in obj.items()}
+        return {k: _replace_placeholders_in_json(v, replacements, structured) for k, v in obj.items()}
     if isinstance(obj, list):
-        return [_replace_placeholders_in_json(item, replacements) for item in obj]
+        return [_replace_placeholders_in_json(item, replacements, structured) for item in obj]
+    if isinstance(obj, str) and structured and obj.strip() in structured:
+        return copy.deepcopy(structured[obj.strip()])
     if isinstance(obj, str):
         return _apply_markers(obj, replacements)
     return obj
@@ -248,6 +254,7 @@ def replace_placeholders_in_content(content, html_replacements, json_replacement
 RESERVED_MARKERS = frozenset((
     'lang og_locale in_language location whatsapp_link whatsapp_base phone_digits year og_image_width og_image_height '
     'logo_header_width logo_header_height logo_footer_width logo_footer_height '
+    'address llms_details postal_address opening_hours_spec '
     'page_title page_description page_url page_updated '
     'nav footer_nav legal_nav legal_footer_nav contact_methods footer_contact whatsapp_float llms_pages '
     'title description robots canonical og_url jsonld header content footer').split())
@@ -300,6 +307,7 @@ def _site_values(site):
     city = str(config.get('city', '')).strip()
     region = str(config.get('region', '')).strip()
     location = ', '.join(part for part in (city, region) if part)  # only the parts that exist
+    periods = business.read_opening_hours(config)
     og_width, og_height, og_problem = read_jpeg_size(site.root / 'src' / 'static' / 'images' / 'og-image.jpg')
     logo_w, logo_h, logo_problem = read_svg_ratio(site.root / 'src' / 'static' / 'images' / 'logo.svg')
     derived = {
@@ -317,11 +325,20 @@ def _site_values(site):
         '{{city}}': city,
         '{{region}}': region,
         '{{location}}': location,
+        '{{street_address}}': str(config.get('street_address') or '').strip(),
+        '{{postal_code}}': str(config.get('postal_code') or '').strip(),
+        '{{address}}': business.address_line(config),
+        '{{llms_details}}': business.llms_details(config, periods, phone_display, whatsapp_link, contact_email),
         '{{og_image_width}}': str(og_width or ''),
         '{{og_image_height}}': str(og_height or ''),
         **logo_sizes(logo_w, logo_h),
     }
-    return SimpleNamespace(derived=derived, og_problem=og_problem, logo_problem=logo_problem)
+    # Whole JSON-LD values (an object, a list) for entity.json, and generated HTML for the pages.
+    structured = {'{{postal_address}}': business.postal_address(config),
+                  '{{opening_hours_spec}}': business.opening_hours_spec(periods)}
+    generated_html = {'{{opening_hours}}': business.opening_hours_html(periods, site.lang)}
+    return SimpleNamespace(derived=derived, og_problem=og_problem, logo_problem=logo_problem,
+                           structured=structured, generated_html=generated_html)
 
 
 def _site_text_markers(config):
@@ -341,7 +358,7 @@ def _site_text_markers(config):
     return markers
 
 
-def _marker_tables(site, derived):
+def _marker_tables(site, derived, generated_html=None):
     """Build the marker table. Returns `(replacements, html_replacements)`: the first has the plain
     values (the texts of site.json under the derived values, which win), the second the same values escaped
     for HTML, plus the generated HTML (menus), which is already escaped."""
@@ -351,16 +368,17 @@ def _marker_tables(site, derived):
     html_replacements.update(site.nav_markers)
     html_replacements.update(render_contact_markers(
         derived['{{contact_email}}'], derived['{{phone_digits}}'], derived['{{whatsapp_link}}'], site.ui,
-        derived['{{phone_display}}']))
+        derived['{{phone_display}}'], derived.get('{{address}}', '')))
+    html_replacements.update(generated_html or {})
     return replacements, html_replacements
 
 
-def _shared_parts(layout, header, footer, entity, replacements, html_replacements):
+def _shared_parts(layout, header, footer, entity, replacements, html_replacements, structured=None):
     """Resolve the markers in the layout, the partials and the entity nodes, and fill the year marker. Returns `(layout, header, footer, entity_nodes)`."""
     layout = replace_placeholders_in_content(layout, html_replacements, replacements)
     header = replace_placeholders_in_content(header, html_replacements, replacements)
     footer = replace_placeholders_in_content(footer, html_replacements, replacements)
-    entity_nodes = [_replace_placeholders_in_json(node, replacements) for node in entity]
+    entity_nodes = [_replace_placeholders_in_json(node, replacements, structured) for node in entity]
     footer = footer.replace('{{year}}', str(datetime.now().year))
     return layout, header, footer, entity_nodes
 
@@ -481,12 +499,13 @@ _ICONS = {
     'email': '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
     'phone': '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
     'whatsapp': '<path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"/>',
+    'place': '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
 }
 _WHATSAPP_FLOAT_ICON = ('<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" focusable="false">'
                         '<path fill="currentColor" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>')
 
 
-def render_contact_markers(email, phone_digits, whatsapp_link, ui, phone_display=''):
+def render_contact_markers(email, phone_digits, whatsapp_link, ui, phone_display='', address=''):
     """The HTML of `{{contact_methods}}` (a list of buttons, one per channel that exists, or the `contact_empty` text),
     `{{footer_contact}}` (the footer's address block, empty when there is no channel) and `{{whatsapp_float}}`
     (the floating button, only with WhatsApp). A channel that is not configured is not written at all, so no
@@ -517,10 +536,13 @@ def render_contact_markers(email, phone_digits, whatsapp_link, ui, phone_display
             f'<a {attrs(href, new_tab)} class="footer-contact-item">{icon(kind, "footer-icon")}'
             f'<span>{html.escape(footer_text)}</span></a>'
             for kind, href, _page_text, footer_text, new_tab in channels)
-        footer = f'<address class="footer-contact">{links}</address>'
     else:
         methods = f'<p>{html.escape(ui["contact_empty"])}</p>'
-        footer = ''
+        links = ''
+    if address:  # a place, not a link: first, before the channels
+        links = (f'<span class="footer-contact-item">{icon("place", "footer-icon")}'
+                 f'<span>{html.escape(address)}</span></span>') + links
+    footer = f'<address class="footer-contact">{links}</address>' if links else ''
     float_button = ''
     if whatsapp_link:
         float_button = (f'<a {attrs(whatsapp_link, True)} class="whatsapp-float" '
@@ -812,6 +834,10 @@ class _PageWriter:
         if '{{contact_email}}' in content and not self.html_replacements.get('{{contact_email}}'):
             raise BuildError(f'page {page_rel}: uses {{{{contact_email}}}} but "contact_email" in src/data/site.json is empty. '
                              f'Write the email in site.json, or take the marker out of the page.')
+        for marker, source in (('{{address}}', '"street_address"'), ('{{opening_hours}}', '"opening_hours"')):
+            if marker in content and not self.html_replacements.get(marker):
+                raise BuildError(f'page {page_rel}: uses {marker} but {source} in src/data/site.json is empty. '
+                                 f'Write it in site.json, or take the marker out of the page.')
         # Global markers: HTML body as HTML, JSON-LD with JSON escaping
         content = replace_placeholders_in_content(content, self.html_replacements, self.json_replacements)
         composed = compose_page(front, content, page_rel=page_rel, **self.shared)
@@ -1098,6 +1124,7 @@ def render_llms_pages(pages, nav_urls, site_url):
 def render_llms(text, replacements=None):
     if replacements:
         text = _apply_markers(text, replacements)
+        text = re.sub(r'\n{3,}', '\n\n', text)  # an empty generated section leaves no gap
     m = re.search(r'\{\{[^}]+\}\}', text)
     if m:
         raise BuildError(f'marker {m.group(0)} in src/static/llms.txt has no value. Add "{m.group(0)[2:-2]}" to '
@@ -1434,9 +1461,9 @@ def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site
         warnings.append(('src/static/images/og-image.jpg', values.og_problem))
     if values.logo_problem and (Path(root) / 'src' / 'static' / 'images' / 'logo.svg').exists():
         warnings.append(('src/static/images/logo.svg', values.logo_problem))
-    replacements, html_replacements = _marker_tables(site, values.derived)
+    replacements, html_replacements = _marker_tables(site, values.derived, values.generated_html)
     layout, header, footer, entity_nodes = _shared_parts(
-        layout, header, footer, site.entity, replacements, html_replacements)
+        layout, header, footer, site.entity, replacements, html_replacements, values.structured)
 
     default_robots = ('noindex, follow' if site.project_mode == 'starter' else
                       'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1')

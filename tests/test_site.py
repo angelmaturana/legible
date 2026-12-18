@@ -412,7 +412,7 @@ class TestTemplateStylesheet(TemplateCopy):
             for value in re.findall(r'class="([^"]*)"', page.read_text(encoding='utf-8')):
                 used.update(value.split())
         # The engine writes some classes itself (menu, contact buttons, floating WhatsApp button).
-        engine = (REPO / 'legible' / 'build.py').read_text(encoding='utf-8')
+        engine = '\n'.join((REPO / 'legible' / name).read_text(encoding='utf-8') for name in ('build.py', 'business.py'))
         for value in re.findall(r'class=\\?"([^"\\{]*)', engine):
             used.update(value.split())
         used.update(re.findall(r'"([a-z][\w-]*)"', engine))

@@ -2,6 +2,7 @@
 
 > {{site_description}}
 
+{{llms_details}}
 ## Pages
 
 {{llms_pages}}
