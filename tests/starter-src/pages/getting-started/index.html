@@ -1,0 +1,76 @@
+---
+title: Getting Started with Legible
+description: Install Legible, run the tests, build the included product website and preview it locally before configuring a public domain.
+updated: 2026-12-15
+---
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [{
+    "@type": "WebPage",
+    "@id": "{{page_url}}#webpage",
+    "url": "{{page_url}}",
+    "name": "{{page_title}}",
+    "description": "{{page_description}}",
+    "inLanguage": "{{in_language}}",
+    "isPartOf": {"@id": "{{site_url}}/#website"},
+    "about": {"@id": "{{site_url}}/#business"},
+    "dateModified": "{{page_updated}}"
+  }]
+}
+</script>
+
+<main id="main">
+  <section class="inner-hero page-width">
+    <p class="eyebrow">Quick start</p>
+    <h1>Build and preview the real Legible project.</h1>
+    <p class="lead">Start with the included product website, understand the project structure and run the same checks that protect a deployment. No domain or third-party Python packages are needed for a local preview.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="requirements-title">
+    <h2 id="requirements-title">1. Requirements</h2>
+    <ul><li>Python 3.10 or newer.</li><li>The complete Legible repository or project ZIP.</li><li>A terminal for running the build and validation commands.</li></ul>
+    <p>No third-party Python packages are required for building, validating or testing the project. Bash is optional and is needed only for the convenience wrapper <code>legible/build.sh</code>.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="run-title">
+    <h2 id="run-title">2. Run the complete local workflow</h2>
+    <pre class="code-panel"><code>python3 --version
+python3 legible/run_all.py</code></pre>
+    <p><code>run_all.py</code> runs the automated test suite first, then performs the unified readiness build and report. If the technical checks allow local development to continue, it builds the separate development output and starts the server at <code>http://localhost:3001/</code>. Stop the server with <code>Ctrl+C</code>. Publication-only blockers are reported but do not prevent the normal local preview.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="build-title">
+    <h2 id="build-title">3. Build the static output directly</h2>
+    <pre class="code-panel"><code>python3 legible/build.py --all</code></pre>
+    <p>The generated site is written to <code>dist/</code> by default. It contains HTML pages, CSS, images and supporting files such as the sitemap, robots instructions and <code>llms.txt</code>. It can be deployed to a static host. The build does not register a domain, configure DNS, obtain a certificate or upload files for you.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="inspect-title">
+    <h2 id="inspect-title">4. Inspect the project before changing it</h2>
+    <p>The default website is the actual Legible product site. Read the home page and the <a href="/architecture/">architecture guide</a> before adapting it. Project identity and navigation are in <code>src/data/site.json</code>; the main Schema.org entity is in <code>src/data/entity.json</code>; published pages are under <code>src/pages/</code>; shared markup is in <code>src/layout.html</code> and <code>src/partials/</code>; the project stylesheet is <code>src/css/site.css</code>.</p>
+    <p>Keep source facts separate from generated output. Edit files under <code>src/</code>, run the build again and inspect <code>dist/</code>. Do not edit the generated HTML as a permanent fix: the next build replaces it. The engine's shared themes, blueprints and compositions live under <code>legible/resources/design/</code>; use the design commands rather than modifying those shared catalogue files for one site.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="design-workflow-title">
+    <h2 id="design-workflow-title">5. Explore the design catalogue</h2>
+    <pre class="code-panel"><code># List themes, blueprints and compositions
+python3 -B -I legible/design.py list
+python3 -B -I legible/design.py blueprint list
+
+# Ask for a read-only page plan
+python3 -B -I legible/design.py plan saas --theme cobalt --format json
+
+# Apply a theme to this project
+python3 -B -I legible/design.py theme cobalt</code></pre>
+    <p>The plan command is read-only: it suggests page structure and section order but does not invent the facts or assets that a page needs. A theme changes the site's visual tokens and component treatment. A blueprint describes the page's audience, purpose, sequence and primary action. A composition adds one reusable semantic section. See the <a href="/design/">design guide and palette catalogue</a> before choosing.</p>
+  </section>
+  <section class="section page-width dark-band" aria-labelledby="starter-title">
+    <h2 id="starter-title">The starter has no public domain yet — by design</h2>
+    <p>This copy starts in <code>project_mode: starter</code> with an empty <code>site_url</code>. Legible uses <code>https://legible.invalid</code> internally so it can generate consistent local metadata. <code>.invalid</code> is a reserved special-use domain: it is not a domain to buy, a public address or a deployment target.</p>
+    <p>Starter pages use <code>noindex, follow</code>. Local preview can be ready while publication remains locked. When the project owner controls a real HTTPS domain, they can set <code>site_url</code>, switch to <code>production</code> and run the complete prepublication and legal review. A configured domain alone does not authorise publication.</p>
+  </section>
+  <section class="section page-width" aria-labelledby="release-title">
+    <h2 id="release-title">6. Before deployment</h2>
+    <p>Run the strict readiness check after the real domain and production configuration are in place:</p>
+    <pre class="code-panel"><code>python3 legible/check_site.py --readiness --minify --strict</code></pre>
+    <p>Review every blocking item, inspect the generated output, verify the website's real content and conversion routes, and decide which legal information applies to the actual operator, hosting and integrations. The legal inventory is technical assistance, not legal advice or a compliance certificate. Keep the project in starter mode until the owner is ready to make the explicit production decision.</p>
+  </section>
+
+</main>

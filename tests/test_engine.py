@@ -313,7 +313,7 @@ class TestNav(Project):
 
     def test_no_slug_is_written_by_hand_in_the_template_partials(self):
         for name in ('header.html', 'footer.html'):
-            text = (REPO / 'src' / 'partials' / name).read_text(encoding='utf-8')
+            text = (fixtures.STARTER_SRC / 'partials' / name).read_text(encoding='utf-8')
             self.assertNotRegex(text, r'href="/[a-z]', name)
 
 
@@ -582,11 +582,12 @@ class TestOutputIsLf(Project):
         self.assertEqual((self.root / 'dist' / 'extra.txt').read_bytes(), b'one\ntwo\n')
 
     def test_no_file_of_dist_has_crlf_in_the_template(self):
-        """Smoke test: builds the template (the only engine test that reads src/) and looks for CRLF."""
+        """Smoke test: builds the frozen starter website and looks for CRLF."""
         with tempfile.TemporaryDirectory() as tmp:
+            project = fixtures.copy_starter(Path(tmp) / 'project')
             out = Path(tmp) / 'out'
             with env_without_site_url(), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-                ok = build.build(REPO, out_dir=out, minify=True, no_validate=False, strict=False)
+                ok = build.build(project, out_dir=out, minify=True, no_validate=False, strict=False)
             self.assertTrue(ok)
             text_files = [f for f in out.rglob('*') if f.is_file() and f.suffix in build.TEXT_STATIC_SUFFIXES]
             self.assertTrue(text_files)
@@ -1290,7 +1291,7 @@ class TestMinifyCss(unittest.TestCase):
 
     def test_real_minified_css_keeps_the_rules(self):
         """Same rules before and after: same number of braces and declarations."""
-        css = (REPO / 'src' / 'css' / 'site.css').read_text(encoding='utf-8')
+        css = (fixtures.STARTER_SRC / 'css' / 'site.css').read_text(encoding='utf-8')
         mini = minify.minify_css(css)
         without_comments = build.re.sub(r'/\*[\s\S]*?\*/', '', css)
         self.assertEqual(mini.count('{'), without_comments.count('{'))
@@ -1299,7 +1300,7 @@ class TestMinifyCss(unittest.TestCase):
         self.assertLess(len(mini), len(css))
 
     def test_real_css_has_no_internal_marker_leftovers(self):
-        mini = minify.minify_css((REPO / 'src' / 'css' / 'site.css').read_text(encoding='utf-8'))
+        mini = minify.minify_css((fixtures.STARTER_SRC / 'css' / 'site.css').read_text(encoding='utf-8'))
         for leftover in ('__STR_', '__MATH_', '\x00'):
             self.assertNotIn(leftover, mini)
 
@@ -1416,9 +1417,10 @@ class TestMinifyHtml(unittest.TestCase):
             return ''.join(''.join(t.parts).split())
 
         with tempfile.TemporaryDirectory() as tmp:
+            project = fixtures.copy_starter(Path(tmp) / 'project', engine=True)
             raw, mini = Path(tmp) / 'raw', Path(tmp) / 'mini'
-            self.assertEqual(run_build(REPO, raw, minify=False).returncode, 0)
-            self.assertEqual(run_build(REPO, mini, minify=True).returncode, 0)
+            self.assertEqual(run_build(project, raw, minify=False).returncode, 0)
+            self.assertEqual(run_build(project, mini, minify=True).returncode, 0)
             pages = sorted(raw.rglob('*.html'))
             self.assertGreater(len(pages), 2)  # legal starter drafts and the reusable example page are intentionally unpublished
             for f in pages:

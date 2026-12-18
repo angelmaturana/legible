@@ -6,7 +6,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(REPO / 'legible'))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import accessibility  # noqa: E402
+import fixtures  # noqa: E402
 
 
 class TestColourMath(unittest.TestCase):
@@ -34,7 +36,7 @@ class TestColourMath(unittest.TestCase):
 
 class TestStylesheetAudit(unittest.TestCase):
     def setUp(self):
-        self.css = (REPO / 'src' / 'css' / 'site.css').read_text(encoding='utf-8')
+        self.css = (fixtures.STARTER_SRC / 'css' / 'site.css').read_text(encoding='utf-8')
 
     def test_base_stylesheet_passes_all_known_relationships(self):
         report = accessibility.audit_stylesheet(self.css, source='src/css/site.css')

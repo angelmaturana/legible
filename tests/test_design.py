@@ -578,7 +578,7 @@ class TestCompositionTool(test_site.TemplateCopy):
         for slug in COMPOSITIONS:
             with self.subTest(composition=slug):
                 shutil.rmtree(self.root / 'src')
-                shutil.copytree(REPO / 'src', self.root / 'src')
+                shutil.copytree(test_site.STARTER, self.root / 'src')
                 # CTA and link-list compositions use /contact/ as a generic conversion route.
                 # Opt into the reusable page in this isolated catalogue fixture; the actual Legible
                 # website keeps its contact draft unpublished and invents no contact details.
@@ -610,7 +610,7 @@ class TestCommandLine(unittest.TestCase):
     def test_theme_and_add_on_a_copy(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            shutil.copytree(REPO / 'src', root / 'src')
+            shutil.copytree(test_site.STARTER, root / 'src')
             result = self.run_cli('theme', 'sticker', root=root)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn('✓ Theme sticker applied', result.stdout)
@@ -627,7 +627,7 @@ class TestCommandLine(unittest.TestCase):
     def test_an_unknown_name_fails_with_a_clear_message(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            shutil.copytree(REPO / 'src', root / 'src')
+            shutil.copytree(test_site.STARTER, root / 'src')
             result = self.run_cli('add', 'carousel', root=root)
             self.assertEqual(result.returncode, 1)
             self.assertIn('there is no composition "carousel"', result.stderr)

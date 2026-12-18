@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Regression tests for the real Legible starter website and its no-domain preview mode."""
+"""Regression tests for the Legible starter website and its no-domain preview mode.
+
+They test the frozen copy in `tests/starter-src/`, not `src/`, so they keep passing after `legible start` replaces
+`src/` with a real site. `TestFrozenStarterCopy` keeps the copy identical to `src/` while `src/` is still the base."""
 import contextlib
 import io
 import json
@@ -16,11 +19,55 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / 'legible'))
+sys.path.insert(0, str(HERE))
 
 import build  # noqa: E402
 import check_site  # noqa: E402
 import common  # noqa: E402
+import fixtures  # noqa: E402
 import readiness  # noqa: E402
+
+STARTER = fixtures.STARTER_SRC
+REFRESH = ('python3 -c "import shutil; shutil.rmtree(\'tests/starter-src\'); '
+           'shutil.copytree(\'src\', \'tests/starter-src\', ignore=shutil.ignore_patterns(\'__pycache__\'))"')
+
+
+def tree(root):
+    """{relative path: bytes} of every file under `root`."""
+    return {p.relative_to(root).as_posix(): p.read_bytes() for p in sorted(root.rglob('*'))
+            if p.is_file() and '__pycache__' not in p.parts}
+
+
+@unittest.skipUnless(fixtures.src_is_the_shipped_base(),
+                     'src/ holds an adapted site: the frozen starter copy no longer has to match it')
+class TestFrozenStarterCopy(unittest.TestCase):
+    """While src/ is still the shipped Legible website, the frozen copy the tests use must be identical to it."""
+
+    def test_the_frozen_starter_copy_matches_src(self):
+        frozen, live = tree(STARTER), tree(ROOT / 'src')
+        changed = sorted(set(frozen) ^ set(live) | {k for k in set(frozen) & set(live) if frozen[k] != live[k]})
+        self.assertEqual(changed, [], 'src/ and tests/starter-src/ differ. After editing the Legible website, '
+                                      f'refresh the frozen copy from the repository root:\n  {REFRESH}')
+
+
+class TestShippedBaseDetection(unittest.TestCase):
+    def write(self, root, **config):
+        (root / 'src/data').mkdir(parents=True)
+        (root / 'src/data/site.json').write_text(json.dumps(config), encoding='utf-8')
+
+    def test_only_the_untouched_legible_website_counts_as_the_base(self):
+        cases = [
+            ({'site_name': 'Legible', 'project_mode': 'starter', 'site_url': ''}, True),
+            ({'site_name': 'Bar Colon', 'project_mode': 'starter', 'site_url': ''}, False),
+            ({'site_name': 'Legible', 'project_mode': 'production', 'site_url': 'https://legible.test'}, False),
+            ({'site_name': 'Legible', 'project_mode': 'starter', 'site_url': 'https://legible.test'}, False),
+        ]
+        for config, expected in cases:
+            with self.subTest(config=config), tempfile.TemporaryDirectory() as tmp:
+                self.write(Path(tmp), **config)
+                self.assertIs(fixtures.src_is_the_shipped_base(tmp), expected)
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertFalse(fixtures.src_is_the_shipped_base(tmp))
 
 
 class StarterProjectTests(unittest.TestCase):
@@ -28,7 +75,7 @@ class StarterProjectTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        shutil.copytree(ROOT / 'src', self.root / 'src')
+        shutil.copytree(STARTER, self.root / 'src')
         # Readiness and validation import the engine modules from this test process; they operate on root paths
         # supplied explicitly and do not need a .git directory or a copy of the engine.
 
@@ -40,7 +87,7 @@ class StarterProjectTests(unittest.TestCase):
             json.dumps(value, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 
     def test_default_site_is_legible_website_not_fictional_business(self):
-        config = json.loads((ROOT / 'src/data/site.json').read_text(encoding='utf-8'))
+        config = json.loads((STARTER / 'data/site.json').read_text(encoding='utf-8'))
         self.assertEqual(config['site_name'], 'Legible')
         self.assertEqual(config['project_mode'], 'starter')
         self.assertEqual(config['site_url'], '')
@@ -48,23 +95,23 @@ class StarterProjectTests(unittest.TestCase):
         self.assertNotIn('phone_e164', config)
         self.assertNotIn('city', config)
         self.assertNotIn('legal_name', config)
-        home = (ROOT / 'src/pages/index.html').read_text(encoding='utf-8')
+        home = (STARTER / 'pages/index.html').read_text(encoding='utf-8')
         self.assertIn('Python static-site generator', home)
         self.assertNotIn('SAMPLE COPY', home)
 
     def test_default_public_website_is_english_and_uses_english_routes(self):
-        config = json.loads((ROOT / 'src/data/site.json').read_text(encoding='utf-8'))
+        config = json.loads((STARTER / 'data/site.json').read_text(encoding='utf-8'))
         self.assertEqual(config['language'], 'en')
         self.assertEqual([item['url'] for item in config['nav']], [
             '/', '/documentation/', '/getting-started/', '/design/', '/architecture/', '/scope/'
         ])
-        home = (ROOT / 'src/pages/index.html').read_text(encoding='utf-8')
+        home = (STARTER / 'pages/index.html').read_text(encoding='utf-8')
         self.assertIn('lang', home.lower())
         self.assertIn('A clear, testable path', home)
         self.assertNotIn('Generador de sitios estáticos', home)
 
     def test_public_design_page_documents_complete_catalogue_and_theme_palettes(self):
-        page = (ROOT / 'src/pages/design/index.html').read_text(encoding='utf-8')
+        page = (STARTER / 'pages/design/index.html').read_text(encoding='utf-8')
         self.assertIn('12 themes', page)
         self.assertIn('10 page blueprints', page)
         self.assertIn('20 compositions', page)
@@ -73,7 +120,7 @@ class StarterProjectTests(unittest.TestCase):
             with self.subTest(theme=slug):
                 self.assertIn(f'theme-palette--{slug}', page)
                 self.assertTrue((ROOT / 'legible/resources/design/themes' / f'{slug}.css').is_file())
-        self.assertFalse((ROOT / 'src/static/design-previews').exists())
+        self.assertFalse((STARTER / 'static/design-previews').exists())
 
     def test_starter_mode_uses_reserved_preview_origin_only_when_domain_is_empty(self):
         config = {'project_mode': 'starter', 'site_url': ''}

@@ -249,7 +249,7 @@ class TemplateBuild(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.project = Path(tmp.name) / 'project'
         self.out = Path(tmp.name) / 'output'
-        shutil.copytree(REPO / 'src', self.project / 'src', ignore=shutil.ignore_patterns('dist'))
+        shutil.copytree(fixtures.STARTER_SRC, self.project / 'src', ignore=shutil.ignore_patterns('dist'))
 
     def build_ok(self):
         with contextlib.redirect_stdout(io.StringIO()) as stdout:
@@ -271,7 +271,7 @@ class TestBrokenMarkupDiagnosis(TemplateBuild):
         self.original = self.home.read_text(encoding='utf-8')
 
     def _home_errors(self):
-        errors, _ = self.check_site.run_checks(self.out, build.load_site(REPO).site_url)
+        errors, _ = self.check_site.run_checks(self.out, build.load_site(self.project).site_url)
         return [msg for rel, msg in errors if rel == 'index.html']
 
     def _break(self, old, new):
@@ -358,13 +358,13 @@ class TestSampleDomainUrls(TemplateBuild):
 
     def test_the_validator_warns_once_per_page_and_the_template_is_clean(self):
         self.build_ok()
-        warnings = self.check_site.run_checks(self.out, build.load_site(REPO).site_url)[1]
+        warnings = self.check_site.run_checks(self.out, build.load_site(self.project).site_url)[1]
         self.assertFalse([w for w in warnings if 'sample domain' in w[1]])
         home = self.out / 'index.html'
         text = home.read_text(encoding='utf-8')
         self.assertIn('</main>', text)
         home.write_text(text.replace('</main>', '<a href="https://example.com/x">x</a></main>', 1), encoding='utf-8')
-        warnings = self.check_site.run_checks(self.out, build.load_site(REPO).site_url)[1]
+        warnings = self.check_site.run_checks(self.out, build.load_site(self.project).site_url)[1]
         mine = [w for w in warnings if 'sample domain' in w[1]]
         self.assertEqual([w[0] for w in mine], ['index.html'])
         self.assertIn('https://example.com/x', mine[0][1])

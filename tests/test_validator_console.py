@@ -148,9 +148,16 @@ class TestConsoleGolden(_CleanBuild):
 class TestMainRunChecks(_CleanBuild):
     """`main(argv)` end to end, with temporary folders, for the exit-code matrix: 0 clean, 1 with errors, `--strict` turns warnings into a failing exit code too."""
 
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        # main() reads the project from check_site.REPO: point it at the frozen starter, never the real src/.
+        cls.starter = fixtures.copy_starter(Path(cls._tmp.name) / 'starter')
+
     def run_main(self, argv):
         out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        with mock.patch.object(check_site, 'REPO', self.starter), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = check_site.main(argv)
         return code, out.getvalue(), err.getvalue()
 

@@ -79,7 +79,7 @@ class TestArticleInASection(_Base):
         used = set()
         for value in re.findall(r'class="([^"]+)"', self.page_text('blog/choose-a-plumber')):
             used.update(value.split())
-        css = (kit.REPO / 'src' / 'css' / 'site.css').read_text(encoding='utf-8')
+        css = (kit.fixtures.STARTER_SRC / 'css' / 'site.css').read_text(encoding='utf-8')
         known = set(re.findall(r'\.([A-Za-z_][\w-]*)', css))
         self.assertTrue(used)
         self.assertEqual(sorted(used - known), [])

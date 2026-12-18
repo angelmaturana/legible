@@ -1,13 +1,43 @@
-"""Fixtures for the engine tests: a minimal project in a temporary folder.
+"""Fixtures for the engine tests: a minimal project in a temporary folder, and the frozen starter website.
 
-The tests that use it never read the template in `src/` (only the smoke, adaptation and CSS tests do), so a
-site that renames or removes the sample pages keeps a working suite.
+No test reads the project's own `src/`. That folder ships with the Legible website, but `legible start` replaces
+it with the owner's site, and the engine tests must keep passing on any site. The tests that need a complete,
+realistic site (smoke, adaptation, CSS, themes and compositions) copy `STARTER_SRC` instead: a frozen copy of the
+Legible website that `src/` ships with. `test_starter_project.py` checks that the two stay identical while `src/`
+still holds that website, and stops checking once a real site has replaced it.
 """
 import json
 import os
 import struct
 import zlib
 from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+# The Legible website as `src/` ships it, frozen for the tests. Refresh it after editing that website.
+STARTER_SRC = Path(__file__).resolve().parent / 'starter-src'
+
+
+def copy_starter(dest, engine=False):
+    """Copy the frozen starter website to `<dest>/src` (and, with `engine`, legible/ to `<dest>/legible`, for the
+    tests that run the scripts as commands). Returns `dest`."""
+    import shutil
+    dest = Path(dest)
+    ignore = shutil.ignore_patterns('__pycache__', '*.pyc', 'dist', '.dev-dist')
+    shutil.copytree(STARTER_SRC, dest / 'src', ignore=ignore)
+    if engine:
+        shutil.copytree(REPO / 'legible', dest / 'legible', ignore=ignore)
+    return dest
+
+
+def src_is_the_shipped_base(root=REPO):
+    """True while `<root>/src/` still holds the shipped Legible website (the same test as AGENTS.md uses to tell
+    the base from an adapted site): `site_name` Legible, `project_mode` starter and an empty `site_url`."""
+    try:
+        config = json.loads((Path(root) / 'src' / 'data' / 'site.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return False
+    return (config.get('site_name') == 'Legible' and config.get('project_mode', 'production') == 'starter'
+            and not str(config.get('site_url', '')).strip())
 
 # The caller's PROJECT_MODE would override every fixture's project_mode: keep it out of the tests.
 os.environ.pop('PROJECT_MODE', None)

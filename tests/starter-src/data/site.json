@@ -1,0 +1,35 @@
+{
+  "project_mode": "starter",
+  "site_url": "",
+  "site_name": "Legible",
+  "language": "en",
+  "site_description": "A Python static-site generator for clear, accessible and inspectable websites, with a flexible design system and integrated validation.",
+  "theme_color": "#0E131A",
+  "nav": [
+    {
+      "label": "Home",
+      "url": "/"
+    },
+    {
+      "label": "Documentation",
+      "url": "/documentation/"
+    },
+    {
+      "label": "Getting started",
+      "url": "/getting-started/"
+    },
+    {
+      "label": "Design system",
+      "url": "/design/"
+    },
+    {
+      "label": "Architecture",
+      "url": "/architecture/"
+    },
+    {
+      "label": "Scope",
+      "url": "/scope/"
+    }
+  ],
+  "legal_nav": []
+}

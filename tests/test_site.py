@@ -32,22 +32,23 @@ import fixtures  # noqa: E402
 LEGIBLE = REPO / 'legible'
 
 
-def repo_is_still_the_template():
-    """True while `src/data/site.json` carries the example values. Once a real site is built in this folder
-    (the normal flow), the tests that assert 'the base ships with example data' have nothing to check and skip."""
-    config = json.loads((REPO / 'src' / 'data' / 'site.json').read_text(encoding='utf-8'))
+STARTER = fixtures.STARTER_SRC
+
+
+def starter_is_the_sample_template():
+    """True while the starter carries the example values of the old fictional-business template (1.0.x). The
+    2.0.0 starter is the Legible website instead, so the tests that check those values have nothing to check."""
+    config = json.loads((STARTER / 'data' / 'site.json').read_text(encoding='utf-8'))
     return config.get('site_name') == check_site.SAMPLE_VALUES['site_name']
 
 
-ONLY_ON_THE_BASE = unittest.skipUnless(
-    repo_is_still_the_template(), 'this folder already holds a real site, not the base: nothing to check')
+ONLY_ON_THE_SAMPLE_TEMPLATE = unittest.skipUnless(
+    starter_is_the_sample_template(), 'the starter is the Legible website, not the sample business: nothing to check')
+
 
 def copy_project(dest):
-    """Copy src/ and legible/ to `dest` so the project can be changed without touching the original."""
-    ignore = shutil.ignore_patterns('__pycache__', '*.pyc', 'dist', '.dev-dist')
-    shutil.copytree(REPO / 'src', dest / 'src', ignore=ignore)
-    shutil.copytree(LEGIBLE, dest / 'legible', ignore=ignore)
-    return dest
+    """Copy the frozen starter website and legible/ to `dest`, so the project can be changed safely."""
+    return fixtures.copy_starter(dest, engine=True)
 
 
 def run_build(project, out, site_url=None, minify=True, strict=False):
@@ -96,13 +97,13 @@ def rules(css):
 
 
 class TemplateCopy(unittest.TestCase):
-    """A copy of src/ (and of legible/, when a command is run) in a temporary folder."""
+    """A copy of the frozen starter website (and of legible/, when a command is run) in a temporary folder."""
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        shutil.copytree(REPO / 'src', self.root / 'src')
+        shutil.copytree(STARTER, self.root / 'src')
 
     def site(self, **changes):
         path = self.root / 'src' / 'data' / 'site.json'
@@ -332,16 +333,16 @@ class TestTemplateOgImage(TemplateCopy):
         self.assertEqual([w for w in self.strict_checks() if 'og:image' in str(w)], [])
 
 
-@ONLY_ON_THE_BASE
+@ONLY_ON_THE_SAMPLE_TEMPLATE
 class TestSampleValues(unittest.TestCase):
     def test_the_table_matches_the_site_json_that_ships(self):
-        config = json.loads((REPO / 'src' / 'data' / 'site.json').read_text(encoding='utf-8'))
+        config = json.loads((STARTER / 'data' / 'site.json').read_text(encoding='utf-8'))
         for key, sample in check_site.SAMPLE_VALUES.items():
             with self.subTest(key=key):
                 self.assertEqual(config.get(key), sample)
 
 
-@ONLY_ON_THE_BASE
+@ONLY_ON_THE_SAMPLE_TEMPLATE
 class TestPrelaunchCommand(TemplateCopy):
     """`check_site.py --prelaunch` through the command line: fails with the base, passes with real data."""
 
@@ -658,9 +659,9 @@ class TestSmoke(TemplateCopy):
 class TestNoDomainInTheSources(unittest.TestCase):
     def test_no_source_page_has_the_sample_domain_hardcoded(self):
         """Regression: in src/ only {{site_url}} (or {{page_url}}) is allowed; site.json holds the one value."""
-        for f in (REPO / 'src').rglob('*'):
+        for f in STARTER.rglob('*'):
             if f.is_file() and f.suffix in ('.html', '.json', '.txt', '.css') and f.name != 'site.json':
-                self.assertNotIn('YOUR-DOMAIN', f.read_text(encoding='utf-8'), f.relative_to(REPO).as_posix())
+                self.assertNotIn('YOUR-DOMAIN', f.read_text(encoding='utf-8'), f.relative_to(STARTER).as_posix())
 
 
 class TestTemplateMainType(TemplateCopy):
@@ -703,10 +704,10 @@ class TestSamplePagesHaveUpdated(unittest.TestCase):
     """The sitemap takes the lastmod of every page from `updated`: the template's pages all carry it."""
 
     def test_every_sample_page_has_updated(self):
-        pages = sorted(f for f in (REPO / 'src' / 'pages').rglob('*.html') if f.name != '404.html')  # the 404 is not in the sitemap
+        pages = sorted(f for f in (STARTER / 'pages').rglob('*.html') if f.name != '404.html')  # the 404 is not in the sitemap
         self.assertTrue(pages)
         for page in pages:
-            with self.subTest(page=page.relative_to(REPO).as_posix()):
+            with self.subTest(page=page.relative_to(STARTER).as_posix()):
                 front, _ = build.parse_front_matter(page.read_text(encoding='utf-8'))
                 self.assertIn('updated', front)
 
@@ -730,7 +731,10 @@ class TestCommandLine(unittest.TestCase):
 
     def test_correct_usage_builds(self):
         with tempfile.TemporaryDirectory() as tmp:
-            r = self.build_py('--minify', 'true', '--out', str(Path(tmp) / 'o'), '--no-validate')
+            project = copy_project(Path(tmp) / 'project')
+            r = subprocess.run([sys.executable, str(project / 'legible' / 'build.py'), '--minify', 'true',
+                                '--out', str(Path(tmp) / 'o'), '--no-validate'], capture_output=True, text=True,
+                               cwd=project)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertTrue((Path(tmp) / 'o' / 'index.html').is_file())
 
