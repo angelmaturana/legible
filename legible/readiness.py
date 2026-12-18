@@ -63,6 +63,15 @@ def _legal_actions(inventory):
                 'message': f"{page['label']}: legal applicability/content review is {review}.",
                 'action': 'Complete and review the page if applicable, or record legal_review: not-applicable and keep it unpublished.',
             })
+    unnamed = [channel['label'] for channel in inventory.get('channels', []) if not channel['named_in_privacy_policy']]
+    if unnamed:
+        actions.append({
+            'file': 'privacy policy',
+            'message': 'The site sends visitors to channels run by third parties that the privacy policy does not '
+                       f'name: {", ".join(unnamed)}.',
+            'action': 'Say in the privacy policy what data a person shares by using each one and that the '
+                      "provider's own terms apply (the drafts have a section for it), or remove the channel.",
+        })
     if inventory['integrations']:
         reviewed = all(any(page['review'] in ('owner-reviewed', 'professional-reviewed')
                            for page in inventory['pages'] if page.get('kind') == kind)

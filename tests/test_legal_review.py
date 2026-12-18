@@ -270,3 +270,37 @@ class IdentityNotice(unittest.TestCase):
 
     def test_it_never_reads_as_legal_advice(self):
         self.assertIn('not legal advice', self.notice()['action'])
+
+
+class ThirdPartyChannels(unittest.TestCase):
+    """WhatsApp and external booking, order, registration or demo routes must be named in the privacy policy."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = fixtures.copy_starter(Path(tmp.name) / 'site')
+
+    def channels(self, privacy_extra='', **site):
+        config_path = self.root / 'src/data/site.json'
+        config = json.loads(config_path.read_text(encoding='utf-8'))
+        config.update(site)
+        config_path.write_text(json.dumps(config), encoding='utf-8')
+        page = self.root / 'src/pages/privacy-policy/index.html'
+        page.write_text(page.read_text(encoding='utf-8').replace('</main>', privacy_extra + '</main>'), encoding='utf-8')
+        return {c['label']: c['named_in_privacy_policy'] for c in legal_review.legal_inventory(self.root)['channels']}
+
+    def test_whatsapp_and_external_routes_are_listed(self):
+        found = self.channels(whatsapp_e164='+34600000000', booking_url='https://www.bookings.example/bar')
+        self.assertEqual(found, {'WhatsApp': False, 'www.bookings.example': False})
+
+    def test_the_draft_instruction_does_not_count_as_naming_them(self):
+        self.assertIn('WhatsApp', (self.root / 'src/pages/privacy-policy/index.html').read_text(encoding='utf-8'))
+        self.assertEqual(self.channels(whatsapp_e164='+34600000000'), {'WhatsApp': False})
+
+    def test_a_policy_that_names_them_clears_the_task(self):
+        found = self.channels('<p>We answer on WhatsApp; bookings go through bookings.example.</p>',
+                              whatsapp_e164='+34600000000', booking_url='https://www.bookings.example/bar')
+        self.assertEqual(found, {'WhatsApp': True, 'www.bookings.example': True})
+
+    def test_no_channel_no_entry(self):
+        self.assertEqual(self.channels(), {})

@@ -178,16 +178,18 @@ def adapt(root, spec):
     elif legal in ('english', 'translated'):
         config.update(legal_name=f'{spec["name"]} S.L.', legal_tax_id='B00000000',
                       legal_address='Calle Mayor 1, 41001 Sevilla', legal_jurisdiction='España')
+        if legal == 'translated':  # the Spanish drafts at the Spanish routes, as `design.py legal es` adds them
+            for kind in LEGAL_KINDS:
+                shutil.rmtree(pages / kind)
+            design.install_legal_drafts(root, 'es')
         for kind in LEGAL_KINDS:
             slug = SPANISH_LEGAL[kind] if legal == 'translated' else kind
-            if slug != kind:
-                (pages / kind).rename(pages / slug)
             page = pages / slug / 'index.html'
             if legal == 'english':
                 set_front(page, 'legal_page', None)
             set_front(page, 'publish', 'true')
             body = page.read_text(encoding='utf-8')
-            body = re.sub(r'\[CONFIRM:[^\]]*\]', 'Confirmed by the owner.', body)
+            body = re.sub(r'\[CONFIRM:[^\]]*\]', 'Confirmed by the owner. Contact through WhatsApp is covered.', body)
             page.write_text(body.replace('<!-- SAMPLE COPY:', '<!-- reviewed:'), encoding='utf-8')
             config['legal_nav'].append({'label': kind, 'url': f'/{slug}/'})
     write_json(src / 'data' / 'site.json', config)
@@ -432,6 +434,39 @@ class CompositionsGoAfterAnySection(unittest.TestCase):
             with self.subTest(composition=slug):
                 html, _rules = design.read_composition(slug)
                 self.assertRegex(html, r'<section[^>]*\bid="%s"' % re.escape(slug))
+
+
+class LegalDraftsPerLanguage(unittest.TestCase):
+    """The catalogue's legal drafts: English is the starter's own, Spanish says the same at Spanish routes."""
+
+    LEGAL = REPO / 'legible' / 'resources' / 'legal'
+
+    def test_the_english_drafts_are_the_starter_drafts(self):
+        for kind in LEGAL_KINDS:
+            with self.subTest(kind=kind):
+                self.assertEqual((self.LEGAL / 'en' / kind / 'index.html').read_text(encoding='utf-8'),
+                                 (fixtures.STARTER_SRC / 'pages' / kind / 'index.html').read_text(encoding='utf-8'))
+
+    def test_every_language_has_the_same_structure(self):
+        for kind in LEGAL_KINDS:
+            english = (self.LEGAL / 'en' / kind / 'index.html').read_text(encoding='utf-8')
+            spanish = (self.LEGAL / 'es' / SPANISH_LEGAL[kind] / 'index.html').read_text(encoding='utf-8')
+            with self.subTest(kind=kind):
+                for pattern in (r'\[CONFIRM:', r'aria-labelledby="[^"]+"', r'\{\{[a-z_]+\}\}', r'^legal_page: .*$',
+                                r'^(?:publish|legal_review|robots): .*$'):
+                    self.assertEqual(re.findall(pattern, english, re.M), re.findall(pattern, spanish, re.M), pattern)
+
+    def test_installing_never_overwrites(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = fixtures.copy_starter(Path(tmp) / 'site')
+            written = design.install_legal_drafts(root, 'es')
+            self.assertEqual(sorted(p.parent.name for p in written), sorted(SPANISH_LEGAL.values()))
+            inventory = legal_review.legal_inventory(root)
+            self.assertTrue(any(page['file'] == 'src/pages/aviso-legal/index.html' for page in inventory['pages']))
+            with self.assertRaises(design.Problem):
+                design.install_legal_drafts(root, 'es')
+            with self.assertRaises(design.Problem):
+                design.install_legal_drafts(root, 'xx')
 
 
 class TheReportSurvivesABrokenBuild(unittest.TestCase):

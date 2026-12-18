@@ -318,6 +318,33 @@ def identity_notice(config, data_level, pages=()):
                       'legal_address and legal_jurisdiction. This is information, not legal advice.'}
 
 
+# site.json keys whose value sends visitors to a channel that a third party runs.
+THIRD_PARTY_ROUTES = ('booking_url', 'order_url', 'registration_url', 'demo_url')
+
+
+def third_party_channels(config, pages, root):
+    """Contact or booking channels run by third parties that the site publishes, and whether the privacy policy
+    names each one. WhatsApp is named by "WhatsApp"; an external route by its host name."""
+    channels = []
+    if str(config.get('whatsapp_e164') or '').strip():
+        channels.append(('WhatsApp', 'WhatsApp', 'whatsapp_e164'))
+    for key in THIRD_PARTY_ROUTES:
+        value = str(config.get(key) or '').strip()
+        host = urlsplit(value).hostname if value.startswith('https://') else None
+        if host:
+            channels.append((host, host.removeprefix('www.'), key))
+    privacy_text = ''
+    for page in pages:
+        if page.get('kind') == 'privacy-policy' and page.get('exists'):
+            try:
+                # A pending [CONFIRM: ...] instruction is not a disclosure, even when it names the channel.
+                privacy_text += re.sub(r'\[CONFIRM:[^\]]*\]', ' ', read_text(Path(root) / page['file'])).lower()
+            except OSError:
+                pass
+    return [{'label': label, 'source': key, 'named_in_privacy_policy': needle.lower() in privacy_text}
+            for label, needle, key in channels]
+
+
 def legal_inventory(root):
     """Build a structured, non-legal inventory suitable for CLI display or later readiness integration."""
     root = Path(root)
@@ -354,6 +381,7 @@ def legal_inventory(root):
         'legal_data_level': data_level,
         'identity': identity,
         'identity_notice': identity_notice(config, data_level, pages),
+        'channels': third_party_channels(config, pages, root),
         'pages': pages,
         'integrations': integrations,
         'limitations': [
@@ -422,6 +450,9 @@ def format_legal_report(inventory):
     box.section('LEGAL REVIEW INVENTORY')
     box.paragraph('Technical inventory only — not legal advice or a compliance verdict.')
     box.row('Legal data availability', inventory['legal_data_level'].upper())
+    for channel in inventory.get('channels', []):
+        named = 'named in the privacy policy' if channel['named_in_privacy_policy'] else 'NOT named in the privacy policy'
+        box.row('Third-party channel', f"{channel['label']} ({channel['source']}): {named}")
     box.paragraph('(Availability label only; it does not determine which details are legally required.)')
     box.section('OWNER / CONTROLLER INFORMATION')
     for key, state in inventory['identity'].items():

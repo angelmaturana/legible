@@ -25,6 +25,7 @@ src/ and never touches the build, the validator or the tests. The catalogue stat
 composition is sample copy to replace with what the user gave.
 """
 import argparse
+import datetime
 import json
 import os
 import re
@@ -59,6 +60,8 @@ HEADER_RE = re.compile(r'^\s*(?:/\*|<!--)(.*?)(?:\*/|-->)', re.S)
 
 
 ENTITY_TEMPLATES = LEGIBLE / 'resources' / 'entity'
+# Legal drafts per language: resources/legal/<language>/<route>/index.html, each with its `legal_page` kind.
+LEGAL_DRAFTS = LEGIBLE / 'resources' / 'legal'
 SCHEMA_TYPE = re.compile(r'[A-Z][A-Za-z]+$')
 
 # The primary action a page can lead to, and the site.json keys that can carry its real route: the action is
@@ -953,6 +956,42 @@ def write_entity(root, template, schema_type=None):
     return target
 
 
+def legal_languages():
+    return sorted(path.name for path in LEGAL_DRAFTS.iterdir() if path.is_dir())
+
+
+def install_legal_drafts(root, language):
+    """Copy the three legal drafts of `language` into src/pages/ at that language's routes, unpublished and
+    pending review. Nothing is overwritten: an existing folder stops the command before anything is written."""
+    if language not in legal_languages():
+        raise Problem(f'there are no legal drafts in "{language}". Available: {", ".join(legal_languages())}')
+    root = Path(root).resolve()
+    sources = sorted((LEGAL_DRAFTS / language).glob('*/index.html'))
+    targets = [root / 'src' / 'pages' / source.parent.name / 'index.html' for source in sources]
+    _assert_safe_project_paths(root, targets)
+    taken = [target.parent.relative_to(root).as_posix() for target in targets if target.parent.exists()]
+    if taken:
+        raise Problem(f'{", ".join(taken)} already exist; rename or remove them first')
+    today = datetime.date.today().isoformat()
+    writes = []
+    for source, target in zip(sources, targets):
+        text = source.read_text(encoding='utf-8')
+        text = re.sub(r'^updated: .*$', f'updated: {today}', text, count=1, flags=re.M)
+        writes.append((target, text))
+    created = []
+    try:
+        for target in targets:
+            target.parent.mkdir()
+            created.append(target.parent)
+        _write_transaction(writes)
+    except BaseException:
+        for folder in reversed(created):
+            if folder.is_dir() and not any(folder.iterdir()):
+                folder.rmdir()
+        raise
+    return targets
+
+
 def show_blueprint_list(catalogue=CATALOGUE):
     """Print every validated page blueprint."""
     for slug in validate_blueprints(catalogue):
@@ -998,6 +1037,8 @@ def parse_args(argv):
     plan.add_argument('--action', help="the owner's real primary action, one of the blueprint's action options")
     plan.add_argument('--omit', action='append', metavar='ID=REASON',
                       help='a conditional section left out and why (repeatable), shown in the proposal')
+    legal = sub.add_parser('legal', help="add the three legal drafts in a language at that language's routes")
+    legal.add_argument('language')
     e = sub.add_parser('entity', help='replace src/data/entity.json with a catalogue template')
     e.add_argument('template')
     e.add_argument('--type', dest='schema_type', help='the Schema.org @type of the main node (e.g. BarOrPub)')
@@ -1038,6 +1079,12 @@ def run(args):
             return 0
         valid = validate_blueprints()
         print(f'✓ {len(valid)} page blueprints valid; all theme and composition references resolve.')
+        return 0
+    if args.command == 'legal':
+        for path in install_legal_drafts(root, args.language):
+            print(f'  wrote {path.relative_to(root.resolve()).as_posix()}')
+        print('✓ Legal drafts added, unpublished and pending review. Remove the drafts of the other language if '
+              'they are not needed, then run: python3 legible/check_site.py --legal-review')
         return 0
     if args.command == 'entity':
         path = write_entity(root, args.template, args.schema_type)
