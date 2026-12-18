@@ -391,7 +391,7 @@ La lista vive en el propio `:root` de `site.css`; no la copies aquí. Familias: 
 | Los tests ignoran los **comentarios** CSS (el helper `stylesheet()` los elimina) | Documenta decisiones en comentarios de sección sin disparar reglas |
 | Un solo `@media (forced-colors: active)` con **una sola** regla | No lo amplíes sin cambiar el test |
 | Toda clase se usa en una página o la escribe el motor; todo token se usa y todo uso está definido | **No se puede añadir un token ni una clase “por si acaso”** |
-| `var(--logo-ratio)` exactamente 2 veces fuera de `:root`; prohibido `aspect-ratio: <número>` suelto | Proporción nueva = token nuevo, usado |
+| Las `<img>` del logo llevan `width`/`height` con los marcadores `{{logo_header_*}}` y `{{logo_footer_*}}`; prohibido `aspect-ratio: <número>` suelto | El tamaño sale del `viewBox` de `logo.svg`; no escribas números a mano |
 | `.site-nav` móvil con `overflow-y: auto`, `max-height: calc(100dvh - var(--header-h))` y `overscroll-behavior: contain` | No lo quites |
 
 ### 9.4 Buenas prácticas dentro de esas reglas
