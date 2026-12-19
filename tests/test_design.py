@@ -30,6 +30,7 @@ THEMES = design.names('themes')
 HEADERS = design.names('headers')
 HEROES = design.names('heroes')
 COMPOSITIONS = design.names('compositions')
+VARIANTS = [(slug, name) for slug in COMPOSITIONS for name in layouts.variant_shapes(slug)]
 BLUEPRINTS = design.blueprint_names()
 HOME = Path('src') / 'pages' / 'index.html'
 SITE_FILES = ('src/css/site.css', 'src/data/site.json', 'src/layout.html', 'src/pages/index.html')
@@ -839,6 +840,155 @@ for _hero in HEROES:
     globals().update(heroed(_hero))
 
 
+
+class TestCompositionVariants(test_site.TemplateCopy):
+    """A variant is another form of a composition: a modifier class on its section and its rules in its block."""
+
+    def css(self):
+        return (self.root / 'src' / 'css' / 'site.css').read_text(encoding='utf-8')
+
+    def home(self):
+        return (self.root / HOME).read_text(encoding='utf-8')
+
+    def test_five_compositions_have_variants_with_their_header(self):
+        self.assertEqual(sorted({slug for slug, _ in VARIANTS}),
+                         ['features', 'gallery', 'price-list', 'steps', 'testimonials'])
+        for slug, name in VARIANTS:
+            with self.subTest(composition=slug, variant=name):
+                rules, fields = design.read_variant(slug, name)
+                for key in ('variant', 'shape', 'summary'):
+                    self.assertTrue(fields.get(key), f'variants/{slug}/{name}.css: "{key}:" missing')
+                self.assertIn(fields['shape'], layouts.SHAPES)
+                plain = re.sub(r'/\*.*?\*/', '', rules, flags=re.S)
+                self.assertNotRegex(plain, r'#[0-9A-Fa-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|color-mix)\(')
+                self.assertNotRegex(plain, r'font-family:')
+                html, css = design.read_composition(slug)
+                own = set(re.findall(r'\.([A-Za-z_][\w-]*)', plain))
+                self.assertIn(f'{slug}--{name}', own)
+                self.assertEqual(sorted(own - classes(html) - {f'{slug}--{name}'}), [],
+                                 'a variant styles only the classes of its composition')
+                for selector in re.findall(r'(?:^|[{};])\s*([^{}@;]+)\{', plain):
+                    for part in selector.split(','):
+                        if part.strip():
+                            self.assertIn(f'.{slug}--{name}', part, 'every rule is scoped to the variant')
+
+    def test_a_variant_is_a_class_and_a_part_of_the_block_and_the_default_takes_it_back(self):
+        base = self.css()
+        design.add_composition(self.root, 'features', HOME, variant='list')
+        self.assertIn('class="section page-width features features--list"', self.home())
+        self.assertIn(design.VARIANT_MARK.format('list'), self.css())
+        self.assertEqual(layouts.site_layout(self.root)['pages']['index.html']['sections'][-1]['shape'], 'list')
+        design.set_variant(self.root, 'features', 'columns', HOME)
+        self.assertIn('features features--columns"', self.home())
+        self.assertNotIn(design.VARIANT_MARK.format('list'), self.css())
+        self.assertIn(design.VARIANT_MARK.format('columns'), self.css())
+        design.set_variant(self.root, 'features', 'default', HOME)
+        self.assertNotIn('features--', self.home())
+        self.assertNotIn('/* variant:', self.css())
+        design.remove_composition(self.root, 'features')
+        self.assertEqual(self.css(), base)
+
+    def test_the_block_keeps_the_rules_of_every_variant_in_use_and_the_sites_own_edits(self):
+        about = self.root / 'src' / 'pages' / 'contact' / 'index.html'
+        design.add_composition(self.root, 'steps', HOME, variant='rail')
+        design.add_composition(self.root, 'steps', about, variant='cards')
+        css = self.css()
+        self.assertIn(design.VARIANT_MARK.format('cards'), css)
+        self.assertIn(design.VARIANT_MARK.format('rail'), css)
+        edited = css.replace('.steps-item p { color: var(--text-muted); }', '.steps-item p { color: var(--text-soft); }')
+        self.assertNotEqual(edited, css)
+        (self.root / 'src' / 'css' / 'site.css').write_text(edited, encoding='utf-8')
+        design.set_variant(self.root, 'steps', 'default', HOME)
+        css = self.css()
+        self.assertIn('.steps-item p { color: var(--text-soft); }', css)
+        self.assertNotIn(design.VARIANT_MARK.format('rail'), css)
+        self.assertIn(design.VARIANT_MARK.format('cards'), css)
+
+    def test_unknown_variants_and_missing_compositions_write_nothing(self):
+        before = (self.home(), self.css())
+        with self.assertRaises(design.Problem) as caught:
+            design.add_composition(self.root, 'features', HOME, variant='carousel')
+        self.assertIn('its variants: columns, list', str(caught.exception))
+        with self.assertRaises(design.Problem):
+            design.add_composition(self.root, 'faq', HOME, variant='list')
+        with self.assertRaises(design.Problem):
+            design.set_variant(self.root, 'features', 'list', HOME)
+        self.assertEqual((self.home(), self.css()), before)
+
+    def test_every_variant_with_every_theme_passes_the_colour_audit(self):
+        base = self.css()
+        for theme in THEMES:
+            decls, rules, _ = design.read_theme(theme)
+            themed = design.themed_css(base, theme, decls, rules)
+            for slug, name in VARIANTS:
+                with self.subTest(theme=theme, composition=slug, variant=name):
+                    css = design.composition_css(themed, slug, design.read_composition(slug)[1], {name})
+                    report = design.accessibility.audit_stylesheet(css)
+                    self.assertTrue(report.passed, design.accessibility.format_failures(report))
+
+    def test_every_variant_builds_and_passes_the_strict_validator(self):
+        for slug, name in VARIANTS:
+            with self.subTest(composition=slug, variant=name):
+                shutil.rmtree(self.root / 'src')
+                shutil.copytree(test_site.STARTER, self.root / 'src')
+                design.add_composition(self.root, slug, HOME, variant=name)
+                ok, out = self.build()
+                self.assertTrue(ok, out)
+                self.assertEqual(self.strict_checks(), [])
+
+
+class TestPageRhythm(unittest.TestCase):
+    """The plan gives a composition another form when its neighbour has the same shape."""
+
+    def test_no_blueprint_plans_three_sections_of_the_same_shape_in_a_row_when_a_variant_can_avoid_it(self):
+        for slug in BLUEPRINTS:
+            with self.subTest(blueprint=slug):
+                plan = design.build_design_plan(slug)
+                kept = [s for s in plan['sections'] if s['kind'] != 'hero']
+                runs = layouts.rhythm_findings([s['shape'] for s in kept])
+                for start, length, _ in runs:
+                    for section in kept[start:start + length]:
+                        if section['kind'] == 'composition':
+                            self.assertEqual(layouts.variant_shapes(section['composition']), {},
+                                             f'{section["composition"]} has a variant that would break the run')
+                self.assertEqual(plan['layout_signature'].split(' | ')[2], ' '.join(s['shape'] for s in kept))
+
+    def test_a_variant_is_chosen_only_to_break_a_repeated_shape_and_its_command_says_so(self):
+        plan = design.build_design_plan('professional')
+        features = next(s for s in plan['sections'] if s.get('composition') == 'features')
+        self.assertEqual((features['variant'], features['shape']), ('columns', 'columns'))
+        self.assertEqual(features['variant_reason'], 'the previous section is also cards')
+        self.assertTrue(features['command'].endswith('add features --page src/pages/index.html --variant columns'))
+        team = next(s for s in plan['sections'] if s.get('composition') == 'team')
+        self.assertIsNone(team['variant'])
+        self.assertIn('Form: the columns variant', design.format_design_plan(plan))
+
+    def test_omitted_sections_do_not_count_as_neighbours(self):
+        plan = design.build_design_plan('professional', omit={'team-profiles': 'no team page'})
+        features = next(s for s in plan['sections'] if s.get('composition') == 'features')
+        self.assertIsNone(features['variant'], 'facts and faq are lists; features follows them as cards')
+
+    def test_rhythm_findings_report_runs_of_three(self):
+        self.assertEqual(layouts.rhythm_findings(['cards', 'cards', 'cards', 'text', 'list', 'list']),
+                         [(0, 3, 'cards')])
+        self.assertEqual(layouts.rhythm_findings(['list', 'list', 'text']), [])
+
+
+def varied(slug, name):
+    """The stylesheet tests of the base (no dead class, no undefined token) with one composition variant added."""
+    test = f'TestTemplateStylesheetWith{slug.title().replace("-", "")}{name.title()}'
+
+    def setUp(self):
+        test_site.TemplateCopy.setUp(self)
+        design.add_composition(self.root, slug, HOME, variant=name)
+        self.css = test_site.stylesheet(self.root)
+    return {test: type(test, (test_site.TestTemplateStylesheet,), {'setUp': setUp})}
+
+
+for _slug, _name in VARIANTS:
+    globals().update(varied(_slug, _name))
+
+
 class TestCommandLine(unittest.TestCase):
     def run_cli(self, *args, root=None):
         cmd = [sys.executable, '-B', '-I', str(REPO / 'legible' / 'design.py')]
@@ -897,6 +1047,21 @@ class TestCommandLine(unittest.TestCase):
             self.assertEqual(result.returncode, 1)
             self.assertIn('id="hero"', result.stderr)
             self.assertIn('Nothing was written', result.stderr)
+
+    def test_add_with_a_variant_and_change_it_on_a_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copytree(test_site.STARTER, root / 'src')
+            result = self.run_cli('add', 'gallery', '--page', 'src/pages/index.html', '--variant', 'mosaic', root=root)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('gallery gallery--mosaic', (root / 'src/pages/index.html').read_text(encoding='utf-8'))
+            result = self.run_cli('variant', 'gallery', 'wide', root=root)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('✓ The gallery section now has the wide form', result.stdout)
+            self.assertIn('gallery gallery--wide', (root / 'src/pages/index.html').read_text(encoding='utf-8'))
+            result = self.run_cli('variant', 'gallery', 'carousel', root=root)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn('no "carousel" variant', result.stderr)
 
     def test_an_unknown_name_fails_with_a_clear_message(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -55,13 +55,11 @@ def fields(text):
     return result
 
 
-def parse_variants(value):
-    """`list=list, columns=columns` -> {'list': 'list', 'columns': 'columns'} (name=shape, in catalogue order)."""
-    variants = {}
-    for item in filter(None, (part.strip() for part in (value or '').split(','))):
-        name, _, shape = item.partition('=')
-        variants[name.strip()] = shape.strip()
-    return variants
+def variant_shapes(slug, catalogue=CATALOGUE):
+    """{variant: shape} of a composition, read from compositions/variants/<slug>/<variant>.css, in name order."""
+    folder = catalogue / 'compositions' / 'variants' / slug
+    return {path.stem: fields(path.read_text(encoding='utf-8')).get('shape', '')
+            for path in sorted(folder.glob('*.css'))} if folder.is_dir() else {}
 
 
 def composition_shapes(catalogue=CATALOGUE):
@@ -69,8 +67,52 @@ def composition_shapes(catalogue=CATALOGUE):
     shapes = {}
     for path in sorted((catalogue / 'compositions').glob('*.html')):
         head = fields(path.read_text(encoding='utf-8'))
-        shapes[path.stem] = {'shape': head.get('shape', ''), 'variants': parse_variants(head.get('variants'))}
+        shapes[path.stem] = {'shape': head.get('shape', ''), 'variants': variant_shapes(path.stem, catalogue)}
     return shapes
+
+
+# The shape a plan gives a section that is not a catalogue composition: a custom section is written as prose
+# until it is written, and the closing conversion section is a block that stands out.
+PLANNED_SHAPES = {'custom': 'text', 'conversion': 'band'}
+
+
+def choose_forms(sections, hero_shape, shapes):
+    """The form of each planned section, so that two neighbours do not share a shape when a variant can help.
+
+    `sections` are a plan's sections that are kept, in order (dicts with `kind` and, for a composition, its name in
+    `composition`). Returns one dict per section: `shape`, `variant` (None for the composition's own form) and
+    `reason`. A composition whose own shape repeats the previous section's takes its first variant with another
+    shape, preferring one that does not repeat the next section's shape either."""
+    def own(section):
+        if section['kind'] == 'composition':
+            return shapes[section['composition']]['shape']
+        return PLANNED_SHAPES.get(section['kind'], 'text')
+
+    forms, previous = [], hero_shape
+    for index, section in enumerate(sections):
+        shape, variant, reason = own(section), None, None
+        if section['kind'] == 'composition' and shape == previous:
+            following = own(sections[index + 1]) if index + 1 < len(sections) else None
+            options = [(name, form) for name, form in shapes[section['composition']]['variants'].items()
+                       if form != previous]
+            options.sort(key=lambda item: item[1] == following)
+            if options:
+                variant, shape = options[0]
+                reason = f'the previous section is also {previous}'
+        forms.append({'shape': shape, 'variant': variant, 'reason': reason})
+        previous = shape
+    return forms
+
+
+def rhythm_findings(shapes, limit=3):
+    """Runs of `limit` or more consecutive sections with the same shape: [(first index, length, shape)]."""
+    runs, start = [], 0
+    for index in range(1, len(shapes) + 1):
+        if index == len(shapes) or shapes[index] != shapes[start]:
+            if index - start >= limit:
+                runs.append((start, index - start, shapes[start]))
+            start = index
+    return runs
 
 
 def css_block_name(css, opening):

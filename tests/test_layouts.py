@@ -34,10 +34,9 @@ class TestShapesInTheCatalogue(unittest.TestCase):
                     self.assertRegex(variant, design.SLUG)
                     self.assertIn(shape, layouts.SHAPES)
 
-    def test_variants_are_parsed_in_catalogue_order(self):
-        self.assertEqual(layouts.parse_variants('list=list, columns = columns'),
-                         {'list': 'list', 'columns': 'columns'})
-        self.assertEqual(layouts.parse_variants(''), {})
+    def test_variants_are_the_files_of_the_variants_folder(self):
+        self.assertEqual(layouts.variant_shapes('features'), {'columns': 'columns', 'list': 'list'})
+        self.assertEqual(layouts.variant_shapes('faq'), {})
 
 
 class TestPageLayout(unittest.TestCase):

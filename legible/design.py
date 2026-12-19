@@ -24,6 +24,8 @@ What it does, and only that:
     writes the layout's CSS in one marked block; `stack` (the default) gives back the page and the stylesheet.
   - add: puts the composition's CSS in section 12 of the stylesheet (once) and, with --page, inserts its HTML
     before </main> or before/after the section containing --before/--after ID; without --page it prints the HTML.
+    With --variant, the section takes another form of the composition (`<name>--<variant>`).
+  - variant: gives a composition already on a page another of its forms, or back its own (`default`).
   - remove: takes the composition's CSS out of the stylesheet. The HTML is yours to remove.
 
 All related source changes are staged and written with rollback on failure. Inserted catalogue HTML is marked
@@ -763,13 +765,75 @@ def _insert_relative_to_section(text, html, element_id, after=False):
     return text[:line_end + 1] + block + '\n' + text[line_end + 1:]
 
 
-def add_composition(root, slug, page=None, catalogue=CATALOGUE, before=None, after=None):
-    """Add CSS once and optionally insert marked HTML at a safe sibling position inside a page."""
+VARIANT_MARK = '/* variant: {} */'
+
+
+def read_variant(slug, variant, catalogue=CATALOGUE):
+    """(rules, fields) of a composition variant: compositions/variants/<slug>/<variant>.css."""
+    available = list(layouts.variant_shapes(slug, catalogue))
+    if variant not in available:
+        listed = ', '.join(available) if available else 'none: it has one form only'
+        raise Problem(f'the {slug} composition has no "{variant}" variant (its variants: {listed})')
+    text = (catalogue / 'compositions' / 'variants' / slug / f'{variant}.css').read_text(encoding='utf-8')
+    fields = header(text)
+    if fields.get('variant') != variant or fields.get('shape') not in layouts.SHAPES:
+        raise Problem(f'compositions/variants/{slug}/{variant}.css must declare variant: {variant} and a known shape')
+    return HEADER_RE.sub('', text, count=1).strip(), fields
+
+
+def _used_variants(root, slug, replaced=None):
+    """Variants of `slug` used by the source pages, with `replaced` = (page path, new text) standing in for one."""
+    used = set()
+    pages = Path(root) / 'src' / 'pages'
+    for page in sorted(pages.rglob('*.html')) if pages.is_dir() else ():
+        text = replaced[1] if replaced and page == replaced[0] else page.read_text(encoding='utf-8')
+        used.update(re.findall(r'class="[^"]*\b%s--([a-z0-9-]+)' % re.escape(slug), text))
+    return used
+
+
+def composition_css(css, slug, rules, used, catalogue=CATALOGUE):
+    """`css` with the block of composition `slug`: its rules once, then the rules of each variant in `used`.
+
+    A new block goes at the end of the stylesheet. An existing block keeps its own first part (the composition's
+    rules, as the site may have adjusted them) and only its variant parts are rewritten."""
+    opening, closing = COMP_OPEN.format(slug), COMP_CLOSE.format(slug)
+    if css.count(opening) != css.count(closing) or css.count(opening) > 1:
+        raise Problem(f'src/css/site.css has malformed or duplicated markers for composition "{slug}"')
+    variants = ''.join(f'\n{VARIANT_MARK.format(name)}\n{read_variant(slug, name, catalogue)[0]}'
+                       for name in sorted(used))
+    if opening not in css:
+        return css.rstrip('\n') + f'\n\n{opening}\n{rules}{variants}\n{closing}\n'
+    start = css.index(opening) + len(opening)
+    end = css.index(closing, start)
+    own = css[start:end].split('\n' + VARIANT_MARK.split('{}')[0], 1)[0].rstrip('\n')
+    return css[:start] + own + variants + '\n' + css[end:]
+
+
+def _with_variant_class(opening_tag, slug, variant):
+    """A section's opening tag with its `slug--*` class replaced by `slug--variant` (none for the default)."""
+    found = re.search(r'\bclass=(["\'])(.*?)\1', opening_tag)
+    if not found or slug not in found.group(2).split():
+        raise Problem(f'the section must carry the class "{slug}" to take one of its variants')
+    classes = [c for c in found.group(2).split() if not c.startswith(slug + '--')]
+    if variant:
+        classes.insert(classes.index(slug) + 1, f'{slug}--{variant}')
+    return opening_tag[:found.start(2)] + ' '.join(classes) + opening_tag[found.end(2):]
+
+
+def add_composition(root, slug, page=None, catalogue=CATALOGUE, before=None, after=None, variant=None):
+    """Add CSS once and optionally insert marked HTML at a safe sibling position inside a page.
+
+    With `variant`, the section takes the class `<slug>--<variant>` and the variant's rules join the composition's
+    block in the stylesheet."""
     if before and after:
         raise Problem('use either --before or --after, not both')
     if (before or after) and page is None:
         raise Problem('--before and --after require --page')
     html, rules = read_composition(slug, catalogue)
+    if variant is not None:
+        read_variant(slug, variant, catalogue)
+        opening_tag = re.match(r'<section\b[^>]*>', html)
+        html = _with_variant_class(opening_tag.group(0), slug, variant) + html[opening_tag.end():]
     notice = (f'<!-- SAMPLE COPY: composition {slug}; replace all sample text, links and image placeholders '
               f'with confirmed content, then remove this comment. -->')
     html = notice + '\n' + html
@@ -782,13 +846,7 @@ def add_composition(root, slug, page=None, catalogue=CATALOGUE, before=None, aft
         raise Problem(f'cannot read src/css/site.css: {exc}') from exc
 
     writes = []
-    opening, closing = COMP_OPEN.format(slug), COMP_CLOSE.format(slug)
-    if css.count(opening) != css.count(closing) or css.count(opening) > 1:
-        raise Problem(f'src/css/site.css has malformed or duplicated markers for composition "{slug}"')
-    if opening not in css:
-        writes_css = css.rstrip('\n') + f'\n\n{opening}\n{rules}\n{closing}\n'
-        writes.append((css_path, writes_css))
-
+    replaced = None
     if page is not None:
         root_path = root
         pages_path = root_path / 'src' / 'pages'
@@ -813,10 +871,51 @@ def add_composition(root, slug, page=None, catalogue=CATALOGUE, before=None, aft
             updated = _insert_relative_to_section(text, html, element_id, after=bool(after))
         else:
             updated = _insert_before_main(text, html)
-        writes.append((page_path, updated))
+        replaced = (page_path, updated)
 
+    used = _used_variants(root, slug, replaced) | ({variant} if variant and page is None else set())
+    new_css = composition_css(css, slug, rules, used, catalogue)
+    if new_css != css:
+        writes.append((css_path, new_css))
+    if replaced:
+        writes.append(replaced)
     _write_transaction(writes)
     return [path for path, _ in writes], html
+
+
+def set_variant(root, slug, variant, page, catalogue=CATALOGUE):
+    """Give the section of composition `slug` (its section with id="<slug>") on `page` another variant.
+
+    `variant` None (or `default`) gives the section back its own form. Only the class changes: the words, links
+    and pictures of the section are kept. The stylesheet keeps the rules of every variant still in use."""
+    _, rules = read_composition(slug, catalogue)
+    if variant == 'default':
+        variant = None
+    if variant is not None:
+        read_variant(slug, variant, catalogue)
+    root = Path(root).resolve()
+    css_path = root / 'src' / 'css' / 'site.css'
+    candidate = Path(page)
+    candidate = candidate if candidate.is_absolute() else root / candidate
+    _assert_safe_project_paths(root, [css_path, candidate])
+    _assert_safe_source_tree(root)
+    try:
+        page_path = candidate.resolve(strict=True)
+        text = page_path.read_text(encoding='utf-8')
+        css = css_path.read_text(encoding='utf-8')
+    except OSError as exc:
+        raise Problem(f'cannot read the page or the stylesheet: {exc}') from exc
+    if not page_path.is_relative_to(root / 'src' / 'pages'):
+        raise Problem('the target page must be an existing .html file inside src/pages/')
+    if COMP_OPEN.format(slug) not in css:
+        raise Problem(f'src/css/site.css has no {slug} composition: add it first with design.py add {slug}')
+    start, end = _section_range(text, slug)
+    opening = re.match(r'<section\b[^>]*>', text[start:end])
+    updated = text[:start] + _with_variant_class(opening.group(0), slug, variant) + text[start + opening.end():]
+    new_css = composition_css(css, slug, rules, _used_variants(root, slug, (page_path, updated)), catalogue)
+    writes = [(path, new) for path, new, old in ((page_path, updated, text), (css_path, new_css, css)) if new != old]
+    _write_transaction(writes)
+    return [path for path, _ in writes]
 
 
 def remove_composition(root, slug, catalogue=CATALOGUE):
@@ -1122,6 +1221,18 @@ def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE, acti
             section['omitted_because'] = omitted[source['id']]
         planned_sections.append(section)
 
+    kept = [section for section in planned_sections if section['status'] != 'omitted' and section['kind'] != 'hero']
+    hero_shape = read_hero(hero['name'], catalogue)[2].get('shape', 'text')
+    for section, form in zip(kept, layouts.choose_forms(kept, hero_shape, layouts.composition_shapes(catalogue))):
+        section['shape'] = form['shape']
+        if section['kind'] == 'composition':
+            section['variant'] = form['variant']
+            if form['variant']:
+                section['variant_reason'] = form['reason']
+            section['command'] = (f'python3 -B -I legible/design.py add {section["composition"]} --page src/pages/index.html'
+                                  + (f' --variant {form["variant"]}' if form['variant'] else ''))
+    signature = f'{selected_header} | {hero["name"]} | ' + (' '.join(s['shape'] for s in kept) or '-')
+
     if action is None:
         primary = dict(blueprint['primary_action'])
         primary['selection'] = 'blueprint-default'
@@ -1159,6 +1270,7 @@ def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE, acti
             'command': f'python3 -B -I legible/design.py header {selected_header}',
         },
         'hero': hero,
+        'layout_signature': signature,
         'primary_action': primary,
         'action_options': [dict(option, needs=ACTIONS[option['kind']][0]) for option in blueprint['action_options']],
         'entity': {'template': blueprint['entity']['template'], 'types': list(blueprint['entity']['types']),
@@ -1177,6 +1289,8 @@ def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE, acti
             'Apply the header layout with design.py header; it changes only the stylesheet, never the header markup.',
             'Write the hero text first, then apply the hero layout with design.py hero; it keeps the text and changes the structure.',
             'Propose a hero layout that needs a photograph or facts only when the owner has them (--has photo, --has facts).',
+            'Add each composition with the variant the plan gives it (--variant): neighbours should not share a shape.',
+            'Do not write a hand-made section as another grid of boxed cards when the previous section is one.',
             'Keep one primary action and use only a contact or booking route that actually exists.',
             'Choose the action with the owner (--action): the blueprint default is a starting point, not a fact.',
             'Show the omitted conditional sections and why in the proposal (--omit id="reason").',
@@ -1259,6 +1373,8 @@ def format_design_plan(plan):
     lines.append(f'    {plan["entity"]["command"]}')
     lines += [
         '',
+        f'Layout signature: {plan["layout_signature"]}',
+        '',
         'Ordered page structure:',
     ]
     omitted = [section for section in plan['sections'] if section['status'] == 'omitted']
@@ -1267,8 +1383,12 @@ def format_design_plan(plan):
             continue
         name = section.get('composition') or section.get('label') or section['kind']
         label = f'{section["id"]} ({name})' if section.get('id') and section['id'] != name else name
-        lines.append(f'{section["order"]:02d}. {label} [{section["status"]}]')
+        form = f', {section["variant"]} variant' if section.get('variant') else ''
+        lines.append(f'{section["order"]:02d}. {label} [{section["status"]}]'
+                     + (f' — {section["shape"]}{form}' if section.get('shape') else ''))
         lines.append(f'    {section["purpose"]}')
+        if section.get('variant_reason'):
+            lines.append(f'    Form: the {section["variant"]} variant, because {section["variant_reason"]}')
         if section.get('include_if'):
             lines.append('    Include if: ' + '; '.join(section['include_if']))
         if section.get('omit_if'):
@@ -1571,7 +1691,10 @@ def show_list(catalogue=CATALOGUE):
     print('\nCompositions (python3 -B -I legible/design.py add <name> --page src/pages/<page>/index.html):')
     for slug in names('compositions', catalogue):
         fields = header(catalogue_file('compositions', slug, '.html', catalogue))
-        print(f'  {slug}: {fields.get("summary", "")}\n      use: {fields.get("use", "")}')
+        variants = layouts.variant_shapes(slug, catalogue)
+        forms = ('\n      variants (--variant): ' + ', '.join(f'{name} ({shape})' for name, shape in variants.items())
+                 if variants else '')
+        print(f'  {slug}: {fields.get("summary", "")}\n      use: {fields.get("use", "")}{forms}')
     print('\nPage blueprints (python3 -B -I legible/design.py blueprint show <name>):')
     show_blueprint_list(catalogue)
     print('\nUnified design plan (python3 -B -I legible/design.py plan <blueprint> [--theme <theme>]): read-only')
@@ -1594,9 +1717,14 @@ def parse_args(argv):
     a = sub.add_parser('add', help="add a composition's CSS and, with --page, its HTML")
     a.add_argument('name')
     a.add_argument('--page', help='page to add the section to (for example src/pages/index.html)')
+    a.add_argument('--variant', help="one of the composition's variants (design.py list shows them)")
     position = a.add_mutually_exclusive_group()
     position.add_argument('--before', metavar='ID', help='insert before the section containing this HTML id')
     position.add_argument('--after', metavar='ID', help='insert after the section containing this HTML id')
+    v = sub.add_parser('variant', help="give a composition already on a page another of its forms (default: its own)")
+    v.add_argument('name')
+    v.add_argument('variant')
+    v.add_argument('--page', default='src/pages/index.html', help='the page (default: src/pages/index.html)')
     r = sub.add_parser('remove', help="take a composition's CSS out of the stylesheet")
     r.add_argument('name')
     plan = sub.add_parser('plan', help='resolve one blueprint, theme and ordered composition plan (read-only)')
@@ -1733,13 +1861,20 @@ def run(args):
               + ' Then run: python3 legible/check_site.py --readiness --minify --strict')
         return 0
     if args.command == 'add':
-        changed, html = add_composition(root, args.name, args.page, before=args.before, after=args.after)
+        changed, html = add_composition(root, args.name, args.page, before=args.before, after=args.after,
+                                        variant=args.variant)
         for path in changed:
             print(f'  wrote {path.relative_to(root).as_posix()}')
         if args.page is None:
             print(f'Paste this marked section inside <main> of a page:\n\n{html}\n')
         print(f'✓ Composition {args.name} added. Replace every sample text, link and image placeholder, '
               'then remove its SAMPLE COPY comment and run: python3 legible/check_site.py --readiness --minify --strict')
+        return 0
+    if args.command == 'variant':
+        changed = set_variant(root, args.name, args.variant, args.page)
+        for path in changed:
+            print(f'  wrote {path.relative_to(root.resolve()).as_posix()}')
+        print(f'✓ The {args.name} section now has the {args.variant} form; its content is unchanged.')
         return 0
     still = remove_composition(root, args.name)
     print(f'✓ Composition {args.name} removed from site.css.')
