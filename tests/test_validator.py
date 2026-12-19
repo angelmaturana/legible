@@ -231,6 +231,26 @@ class TestPrelaunchReservedDomains(FixtureProject):
         self.assertTrue(check_site.is_reserved_host('www.example.net'))
 
 
+class TestPrelaunchThinContentInThePreview(FixtureProject):
+    """In `starter` every page is noindex, so thin content is listed as a content task instead of appearing
+    only once the site goes to production."""
+
+    def thin(self, mode):
+        fixtures.make_project(self.root, site={'project_mode': mode})
+        env = {k: v for k, v in os.environ.items() if k not in ('SITE_URL', 'PROJECT_MODE')}
+        with mock.patch.dict(os.environ, env, clear=True):
+            out = self.build()
+            return [f for f in check_site.prelaunch_findings(self.root, out) if f[1].startswith('thin content:')]
+
+    def test_the_preview_lists_short_pages_without_failing(self):
+        found = self.thin('starter')
+        self.assertIn('src/pages/index.html', [f[0] for f in found])
+        self.assertTrue(all(check_site.prelaunch_severity(f) == 'conditional' for f in found))
+
+    def test_production_leaves_it_to_the_validator(self):
+        self.assertEqual(self.thin('production'), [])
+
+
 class TestPrelaunchSiteUrl(FixtureProject):
     """Decision 7: with SITE_URL set (or `--site-url`), the `site_url` of site.json is not an example value."""
 

@@ -1366,6 +1366,31 @@ def _prelaunch_site_json(root, url_given, site_url_override=None):
     return found
 
 
+def _prelaunch_thin(root, config, out):
+    """In `starter` every page carries noindex, so the validator's thin-content warning (indexable pages only)
+    would appear only in production. List here, as a content task, each page that production will index and
+    that has fewer than MIN_WORDS_INDEXABLE words in <main>, so a one-page site learns it during the preview."""
+    if config.get('project_mode') != 'starter' or out is None or not Path(out).is_dir():
+        return []
+    found = []
+    pages_root = Path(root) / 'src' / 'pages'
+    for page in sorted(pages_root.rglob('*.html')):
+        rel = page.relative_to(pages_root)
+        front = legal_review._front_matter(read_text(page))
+        if rel.name == '404.html' or not legal_review._is_published(front) or 'noindex' in front.get('robots', ''):
+            continue
+        built = Path(out) / rel
+        if not built.is_file():
+            continue
+        words = len(norm(' '.join(parse_page(built).main_text)).split())
+        if words < MIN_WORDS_INDEXABLE:
+            found.append((page.relative_to(root).as_posix(),
+                          f'thin content: {words} words in <main> (< {MIN_WORDS_INDEXABLE}); production will index '
+                          'this page and the validator will warn',
+                          'add useful, confirmed content, or set robots: noindex in its front matter'))
+    return found
+
+
 def _prelaunch_pages(root, out=None):
     """Find sample-copy pages and distinguish public pages from source-only references.
 
@@ -1519,6 +1544,8 @@ def prelaunch_severity(finding):
     file, message, _action = finding
     if 'excluded from the built output' in message:
         return 'optional'
+    if message.startswith('thin content:'):
+        return 'conditional'
     if message.startswith('brand file size:') or 'is a provisional logo made by design.py logo' in message:
         return 'conditional'
     if file == 'src/data/site.json' and ('no real email or phone is configured' in message
@@ -1581,6 +1608,7 @@ def prelaunch_findings(root, out, site_url_override=None):
         found.append(incomplete)
         return found + _prelaunch_base_residue(root, load_site_config(root), None)
     found += _prelaunch_base_residue(root, load_site_config(root), out)
+    found += _prelaunch_thin(root, load_site_config(root), out)
 
     # Generated occurrences are evidence for their source-level task, not additional tasks.
     for output_file, message, action, key in _prelaunch_output(out):
