@@ -43,6 +43,7 @@ The design release: twelve themes, ten page blueprints and twenty section compos
 
 ### Added
 
+- Visual options: `design.py options BLUEPRINT --preview` proposes three looks (A safest, B most different, C in between), each a theme, a header layout, a hero layout and section forms from the blueprint's own choices, and writes static previews to the git-ignored `intake/previews/` so the owner chooses by looking. `AGENTS.md` and the intake guide make this the step where the owner picks the look.
 - Composition variants: `features`, `gallery`, `testimonials`, `price-list` and `steps` have other forms (`add --variant`, `design.py variant`), each a modifier class plus its rules in the composition's block. `plan` gives every section a shape and picks a variant when a section would repeat its neighbour's shape, and prints the page's layout signature.
 - Hero layouts: `design.py hero stack|split|editorial|band` restructures the section with `id="hero"` and keeps its text; sample parts (a stand-in photograph, sample facts) are marked `SAMPLE COPY`, and content already written beside the text is only dropped with `--drop`. Each blueprint lists its `hero_options`; `plan --has photo|facts` proposes the first one the owner's material allows.
 - Header layouts: `design.py header bar|centered|masthead` (pure CSS on the header partial, one marked block after the theme; `bar` is the default and gives back the base). Each blueprint lists its `header_options`, and `plan` proposes one (`--header` to choose another).

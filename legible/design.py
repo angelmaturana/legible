@@ -10,6 +10,7 @@ Standard library only. Run it from the project root:
     python3 -B -I legible/design.py header centered          # the default header layout is: header bar
     python3 -B -I legible/design.py hero split --page src/pages/index.html   # the default hero is: hero stack
     python3 -B -I legible/design.py signature                # header, hero and section shapes (read-only)
+    python3 -B -I legible/design.py options hospitality --has photo --preview   # three looks to choose from
     python3 -B -I legible/design.py add facts --page src/pages/index.html
     python3 -B -I legible/design.py remove facts
 
@@ -1740,6 +1741,19 @@ def parse_args(argv):
                       help="the Schema.org @type that matches the owner's activity, for the entity command")
     plan.add_argument('--omit', action='append', metavar='ID=REASON',
                       help='a conditional section left out and why (repeatable), shown in the proposal')
+    opts = sub.add_parser('options', help='three visual options for a blueprint, with static previews (read-only on src/)')
+    opts.add_argument('blueprint')
+    opts.add_argument('--theme', help="the owner's own theme or palette direction: kept in every option")
+    opts.add_argument('--has', action='append', default=[], metavar='MATERIAL', choices=sorted(HERO_REQUIREMENTS),
+                      help='material the owner really has: photo, facts (repeatable)')
+    opts.add_argument('--action', help="the owner's real primary action")
+    opts.add_argument('--type', dest='schema_type', help='the Schema.org @type of the activity')
+    opts.add_argument('--omit', action='append', metavar='ID=REASON', help='a conditional section left out and why')
+    opts.add_argument('--count', type=int, default=3, help='how many options (1 to 3; default 3)')
+    opts.add_argument('--seed', help='any text that varies the options between sites of the same kind')
+    opts.add_argument('--name', help="the site's name for the previews (default: site_name of site.json)")
+    opts.add_argument('--preview', action='store_true', help='write static previews to intake/previews/')
+    opts.add_argument('--format', choices=('text', 'json'), default='text')
     sig = sub.add_parser('signature', help="show the site's layout: header, hero and the shape of every section (read-only)")
     sig.add_argument('--page', help='one source page, relative to src/pages/ (for example index.html)')
     sig.add_argument('--format', choices=('text', 'json'), default='text')
@@ -1789,6 +1803,26 @@ def run(args):
             return 0
         valid = validate_blueprints()
         print(f'✓ {len(valid)} page blueprints valid; all theme and composition references resolve.')
+        return 0
+    if args.command == 'options':
+        import proposal
+        config_path = root / 'src' / 'data' / 'site.json'
+        try:
+            config = json.loads(config_path.read_text(encoding='utf-8')) if config_path.is_file() else None
+        except (OSError, ValueError):
+            config = None
+        result = proposal.build_options(args.blueprint, args.theme, material=args.has, omit=parse_omissions(args.omit),
+                                        action=args.action, config=config, schema_type=args.schema_type,
+                                        count=args.count, seed=args.seed)
+        index = proposal.write_previews(root, result, args.name) if args.preview else None
+        if args.format == 'json':
+            print(json.dumps({key: value for key, value in result.items() if key != 'plan'}
+                             | ({'preview': str(index)} if index else {}), ensure_ascii=False, indent=2))
+        else:
+            print(proposal.format_options(result))
+            if index:
+                print(f'\nPreviews: {index.relative_to(root.resolve()).as_posix()} (open it in a browser; '
+                      'each option is also a page of its own)')
         return 0
     if args.command == 'signature':
         layout = layouts.site_layout(root)

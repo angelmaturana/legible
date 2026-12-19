@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""Tests of `legible/proposal.py`: three visual options per blueprint and their static previews.
+
+    python3 -B -m unittest tests.test_proposal
+"""
+import contextlib
+import io
+import json
+import re
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_site  # noqa: E402
+
+REPO = test_site.REPO
+sys.path.insert(0, str(REPO / 'legible'))
+import accessibility  # noqa: E402
+import design  # noqa: E402
+import layouts  # noqa: E402
+import proposal  # noqa: E402
+
+BLUEPRINTS = design.blueprint_names()
+HOME = Path('src') / 'pages' / 'index.html'
+
+
+def pieces(option):
+    return {'theme': option['theme']['name'], 'header': option['header']['name'], 'hero': option['hero']['name'],
+            'forms': option['forms']}
+
+
+class TestOptions(unittest.TestCase):
+    def test_every_blueprint_gets_three_options_with_fixed_roles_inside_its_own_choices(self):
+        for slug in BLUEPRINTS:
+            for material in ((), ('photo',), ('photo', 'facts')):
+                with self.subTest(blueprint=slug, material=material):
+                    result = proposal.build_options(slug, material=material)
+                    data = design.read_blueprint(slug)
+                    options = result['options']
+                    self.assertEqual([o['label'] for o in options], ['A', 'B', 'C'])
+                    self.assertEqual([o['role'] for o in options], ['safest', 'most different', 'in between'])
+                    for option in options:
+                        self.assertIn(option['theme']['name'], data['theme_suggestions'])
+                        self.assertIn(option['header']['name'], data['header_options'])
+                        self.assertIn(option['hero']['name'], data['hero_options'] + [layouts.DEFAULT_HERO])
+                        self.assertIn(option['hero']['requires'], (None, *material),
+                                      'a hero that needs a photograph or facts only when the owner has them')
+                    keys = [json.dumps(pieces(o), sort_keys=True) for o in options]
+                    self.assertEqual(len(set(keys)), 3, 'three different options')
+                    for option in options:
+                        for other, differs in option['differs_from'].items():
+                            if len(differs) < 2:
+                                self.assertTrue(result['notes'], f'{option["label"]} and {other} are close: say so')
+
+    def test_option_a_is_the_plan(self):
+        for slug in BLUEPRINTS:
+            with self.subTest(blueprint=slug):
+                result = proposal.build_options(slug, material=('photo',))
+                plan, a = result['plan'], result['options'][0]
+                self.assertEqual((a['theme']['name'], a['header']['name'], a['hero']['name']),
+                                 (plan['theme']['name'], plan['header']['name'], plan['hero']['name']))
+                self.assertEqual(a['signature'], plan['layout_signature'])
+                planned = {s['composition']: s['variant'] for s in plan['sections'] if s.get('variant')}
+                self.assertEqual(a['forms'], planned)
+
+    def test_most_blueprints_give_options_that_differ_in_at_least_two_pieces(self):
+        for slug in BLUEPRINTS:
+            with self.subTest(blueprint=slug):
+                result = proposal.build_options(slug, material=('photo', 'facts'))
+                for option in result['options']:
+                    self.assertTrue(all(len(d) >= 2 for d in option['differs_from'].values()), option['differs_from'])
+
+    def test_the_owners_theme_is_kept_and_only_the_form_varies(self):
+        result = proposal.build_options('hospitality', theme='noir', material=('photo',))
+        self.assertEqual({o['theme']['name'] for o in result['options']}, {'noir'})
+        self.assertTrue(result['theme_fixed_by_owner'])
+        self.assertEqual(len({json.dumps(pieces(o), sort_keys=True) for o in result['options']}), 3)
+        self.assertIn("The owner's theme is kept", proposal.format_options(result))
+
+    def test_count_and_unknown_material_are_checked(self):
+        self.assertEqual(len(proposal.build_options('saas', count=1)['options']), 1)
+        self.assertEqual(len(proposal.build_options('saas', count=2)['options']), 2)
+        for count in (0, 4):
+            with self.assertRaises(design.Problem):
+                proposal.build_options('saas', count=count)
+        with self.assertRaises(design.Problem):
+            proposal.build_options('saas', material=('video',))
+
+    def test_the_commands_of_an_option_give_the_site_its_layout(self):
+        result = proposal.build_options('professional', material=('facts',))
+        option = result['options'][1]
+        copy = test_site.TemplateCopy('run')
+        copy.setUp()
+        self.addCleanup(copy.doCleanups)
+        root = copy.root
+        for command in option['commands']:
+            args = command.split()[4:]
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(design.main(['--root', str(root)] + args), 0, command)
+        layout = layouts.site_layout(root)
+        self.assertEqual(layout['header'], option['header']['name'])
+        self.assertEqual(layout['pages']['index.html']['hero'], option['hero']['name'])
+        added = {s['name']: s['variant'] for s in layout['pages']['index.html']['sections']
+                 if s['variant'] not in ('custom',)}
+        for name, variant in option['forms'].items():
+            self.assertEqual(added[name], variant)
+
+
+class TestPreviews(test_site.TemplateCopy):
+    def test_previews_are_static_self_contained_and_written_only_in_intake(self):
+        before = {p: p.read_bytes() for p in (self.root / 'src').rglob('*') if p.is_file()}
+        result = proposal.build_options('hospitality', material=('photo',))
+        index = proposal.write_previews(self.root, result, 'Bar Colón')
+        target = self.root / 'intake' / 'previews'
+        self.assertEqual(index, target / 'index.html')
+        listing = index.read_text(encoding='utf-8')
+        for label in 'abc':
+            page = (target / label / 'index.html').read_text(encoding='utf-8')
+            css = (target / label / 'site.css').read_text(encoding='utf-8')
+            self.assertIn(f'href="{label}/index.html"', listing)
+            self.assertTrue((target / label / 'logo.svg').is_file())
+            self.assertIn('Bar Colón', page)
+            self.assertIn('noindex', page)
+            for text in (page, css, listing):
+                self.assertNotRegex(text, r'<script|https?://(?!www\.w3\.org)', 'no script, no external resource')
+            self.assertNotRegex(page, r'\{\{|src="/|href="/', 'markers resolved, paths relative to the folder')
+            self.assertTrue(accessibility.audit_stylesheet(css).passed)
+        self.assertTrue((target / 'assets' / 'og-image.jpg').is_file())
+        self.assertIn('hero--split', (target / 'a' / 'index.html').read_text(encoding='utf-8'))
+        self.assertEqual(before, {p: p.read_bytes() for p in (self.root / 'src').rglob('*') if p.is_file()})
+        self.assertFalse((self.root / 'dist').exists())
+
+    def test_previews_refuse_a_folder_outside_intake(self):
+        result = proposal.build_options('saas', count=1)
+        with self.assertRaises(design.Problem):
+            proposal.write_previews(self.root, result, out='src/pages/preview')
+        self.assertFalse((self.root / 'src' / 'pages' / 'preview').exists())
+
+    def test_options_cli_text_json_and_preview(self):
+        cmd = [sys.executable, '-B', '-I', str(REPO / 'legible' / 'design.py'), '--root', str(self.root), 'options']
+        text = subprocess.run(cmd + ['events'], capture_output=True, text=True)
+        self.assertEqual(text.returncode, 0, text.stderr)
+        self.assertIn('Option B: most different', text.stdout)
+        data = subprocess.run(cmd + ['events', '--format', 'json', '--preview'], capture_output=True, text=True)
+        self.assertEqual(data.returncode, 0, data.stderr)
+        parsed = json.loads(data.stdout)
+        self.assertEqual(len(parsed['options']), 3)
+        self.assertNotIn('plan', parsed)
+        self.assertTrue(Path(parsed['preview']).is_file())
+        bad = subprocess.run(cmd + ['events', '--has', 'video'], capture_output=True, text=True)
+        self.assertEqual(bad.returncode, 2)
+        self.assertTrue(re.search(r'invalid choice', bad.stderr))
+
+
+if __name__ == '__main__':
+    unittest.main()

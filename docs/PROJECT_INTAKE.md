@@ -139,9 +139,9 @@ Use two main rounds with no more than eight initial questions in total. Eight is
 5. **Type- and sector-specific facts:** Ask only what changes structure or copy: products/services, catalogue fields, location/hours when customers attend, service area, platforms, project samples, editorial topic, programme, event facts or directory criteria.
 6. **Functional requirements and conversion mechanics:** Identify requested functions and classify each as native, external-service or unsupported. Collect only real channels/routes: email, phone, WhatsApp, existing booking/demo/order URL, repository or professional profile. Each contact channel is optional; the site still needs a conversion route appropriate to its stated goal.
 7. **Responsible person/entity and legal-data level:** Identify whether the publisher is a company, self-employed professional, individual, personal project, institution or other organisation. Select `full`, `minimal` or `pending` according to information actually available (section 6). Ask for fiscal/registration data only when applicable and supplied by the owner.
-8. **Brand, language details and style:** Confirm the language/tone if not already known; ask for logo/brand files, colours, a reference URL or an intended visual direction. A style reference is used only for general visual cues, never copied content, identity or assets.
+8. **Brand, language details and style:** Confirm the language/tone if not already known; ask for logo/brand files, colours, a reference URL or an intended visual direction. A style reference is used only for general visual cues, never copied content, identity or assets. Ask also whether there are real photographs of the place, product or work, and two or three short facts worth showing first (hours, area, since when): some hero layouts need them (`--has photo`, `--has facts`).
 
-After the two rounds, present the proposed blueprint, theme, pages, section order, primary action, functional scope, conditional omissions and unsupported requirements with alternatives. The owner can correct this plan before page generation. Ask further questions only for unresolved facts that materially change structure, legality, safety or functionality; otherwise proceed with clearly labelled provisional decisions and a pending list.
+After the two rounds, present the proposal in two parts. First the structure and the facts: blueprint, pages, section order, primary action, functional scope, conditional omissions and unsupported requirements with alternatives. Then the look, chosen by looking: three visual options with previews (section 4.1). The owner can correct both before page generation. Ask further questions only for unresolved facts that materially change structure, legality, safety or functionality; otherwise proceed with clearly labelled provisional decisions and a pending list.
 
 ## 4. Blueprint, theme and Schema.org selection
 
@@ -194,6 +194,24 @@ python3 -B -I legible/design.py plan BLUEPRINT [--theme THEME] [--format json]
 ```
 
 Theme precedence is: owner's explicit direction and brand identity/assets; an approved style reference; the blueprint's suggestions. The blueprint's first suggested theme is only the default when no stronger direction exists. Show the proposed page list, ordered sections, primary action and conditional sections to omit because the required evidence is absent. Never add filler sections.
+
+### 4.1. Choosing the look: three options with previews
+
+The layout is decided with the owner, by looking, after the structure and before any page is written. This is the moment the owner chooses how the site looks:
+
+```bash
+python3 -B -I legible/design.py options BLUEPRINT [--theme THEME] [--has photo] [--has facts] [--omit ID="reason"]… --preview
+```
+
+It prints three options and writes static previews to `intake/previews/` (git-ignored, never built): one page per option and `index.html`, which shows them side by side. Each option combines a theme, a header layout, a hero layout and the forms of the sections, all taken from what the blueprint offers and the owner's material allows:
+
+- **A, the safest:** the blueprint's first choices (the plan itself);
+- **B, the most different** from A that still fits the blueprint;
+- **C, in between:** as far from A and B as the catalogue allows.
+
+The options differ in at least two of those four pieces whenever the blueprint leaves room; otherwise the output says so. With the owner's own theme or palette (`--theme`), all three keep it and only the form varies.
+
+Show the options: screenshots of the three previews at desktop and mobile width when you can take them, otherwise the path of `intake/previews/index.html` for the owner to open. The owner chooses A, B or C, or mixes pieces ("the header of A with the hero of C"). Apply the choice with the option's commands (`--format json` lists them: `theme`, `header`, `hero` after writing the hero text, and `add … --variant`). When the owner asked to proceed without questions, apply option A and label the look provisional. With `legible continue`, the owner can ask for the options again: `header`, `hero` and `variant` change the form of a written site without touching its words.
 
 ## 5. Quick start with supplied material
 

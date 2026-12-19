@@ -52,11 +52,12 @@ python3 -B -I legible/design.py hero split --page src/pages/index.html
 python3 -B -I legible/design.py add features --page src/pages/index.html --variant list
 python3 -B -I legible/design.py variant features columns --page src/pages/index.html
 python3 -B -I legible/design.py signature --page index.html
+python3 -B -I legible/design.py options hospitality --has photo --preview
 python3 -B -I legible/design.py add specifications --page src/pages/index.html --after property-title
 python3 -B -I legible/design.py remove specifications
 ```
 
-`blueprint show`, `blueprint validate`, `plan` and `signature` are read-only. `theme`, `header`, `hero`, `add`, `variant` and `remove` write only within `src/`; related multi-file writes are staged and rolled back on ordinary I/O failure. Inserted section HTML is marked `SAMPLE COPY` until all sample text, links and image placeholders have been replaced.
+`blueprint show`, `blueprint validate`, `plan`, `signature` and `options` are read-only on `src/` (`options --preview` writes only `intake/previews/`). `theme`, `header`, `hero`, `add`, `variant` and `remove` write only within `src/`; related multi-file writes are staged and rolled back on ordinary I/O failure. Inserted section HTML is marked `SAMPLE COPY` until all sample text, links and image placeholders have been replaced.
 
 ## Themes (12)
 
@@ -206,6 +207,10 @@ Five compositions have other forms, chosen with `add NAME --variant VARIANT` or 
 A variant is a modifier class on the section (`features--list`) and a file under `compositions/variants/<composition>/<variant>.css` with its `shape:`. Its rules join the composition's block in `site.css` after a `/* variant: NAME */` line, only while a page uses it; the first part of the block (the composition's own rules, as the site may have adjusted them) is never rewritten.
 
 **Rhythm.** `plan` gives each section a shape and, when a composition would repeat the shape of the section before it, gives it the first variant with another shape (preferring one that does not repeat the next section either). The reason is printed (`Form: the columns variant, because the previous section is also cards`) and the section's command carries `--variant`. Hand-written sections should follow the same rule: do not write another grid of boxed cards right after one.
+
+### Visual options with previews
+
+`design.py options BLUEPRINT [--theme THEME] [--has photo|facts] [--omit ID="reason"] [--count 1-3] [--seed TEXT] [--preview] [--format json]` combines the pieces into three options with fixed roles: **A** the safest (the plan), **B** the most different from A that still fits the blueprint, **C** in between. It uses only the themes, header layouts and hero layouts the blueprint lists, skips hero layouts whose material the owner lacks, keeps an owner's theme in all three, and reports which pieces each option changes (`theme`, `header`, `hero`, `forms`). With `--preview` it writes `intake/previews/` (git-ignored): each option as a static page built from the project's stylesheet, the catalogue markup and a provisional wordmark, and an `index.html` that shows them side by side. No script, no external resource; sample and pending text only, so the owner chooses the form, not the words. Each option lists the commands that apply it.
 
 **Baseline (before layout variants).** Each blueprint's home, with its first theme suggestion and every composition in order, gave a different run of middle sections but always the same `bar | stack` opening, and every site of the same blueprint was identical:
 
