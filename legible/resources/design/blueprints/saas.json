@@ -45,6 +45,7 @@
     "noir",
     "terminal"
   ],
+  "header_options": ["bar", "centered"],
   "sections": [
     {
       "id": "hero",

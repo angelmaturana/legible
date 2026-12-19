@@ -47,6 +47,7 @@
     "noir",
     "atelier"
   ],
+  "header_options": ["centered", "masthead"],
   "sections": [
     {
       "id": "hero",

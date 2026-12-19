@@ -47,6 +47,7 @@
     "desk",
     "cobalt"
   ],
+  "header_options": ["masthead", "centered"],
   "sections": [
     {
       "id": "hero",

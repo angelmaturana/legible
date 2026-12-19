@@ -43,6 +43,7 @@
     "mediterranean",
     "desk"
   ],
+  "header_options": ["masthead", "bar"],
   "sections": [
     {
       "id": "hero",

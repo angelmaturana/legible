@@ -46,6 +46,7 @@
     "atelier",
     "desk"
   ],
+  "header_options": ["centered", "bar"],
   "sections": [
     {
       "id": "hero",

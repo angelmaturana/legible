@@ -48,6 +48,7 @@
     "swiss",
     "cobalt"
   ],
+  "header_options": ["centered", "bar"],
   "sections": [
     {
       "id": "hero",

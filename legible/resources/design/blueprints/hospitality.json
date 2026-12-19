@@ -55,6 +55,7 @@
     "play",
     "sticker"
   ],
+  "header_options": ["centered", "masthead", "bar"],
   "sections": [
     {
       "id": "hero",

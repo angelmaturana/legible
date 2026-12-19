@@ -1,0 +1,15 @@
+/* header: centered
+   summary: The logo centred on its own line, the menu centred below it; on mobile the logo stays centred and the menu button sits on the right.
+   use: places and brands that lead with their name: bars, restaurants, shops, events, product brands
+   avoid: menus of more than six items, which wrap onto a second line under the logo
+*/
+.site-header .page-width { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; }
+.brand { grid-column: 2; justify-self: center; }
+.nav-toggle-label { grid-column: 3; grid-row: 1; }
+@media (min-width: 960px) {
+  .site-header .page-width { display: flex; flex-direction: column; justify-content: center; gap: 6px; min-height: 0; padding-block: 18px 8px; }
+  .brand { justify-self: auto; }
+  .brand-logo { max-width: 240px; }
+  .nav-list { flex-wrap: wrap; justify-content: center; }
+  [id] { scroll-margin-top: calc(var(--header-h) + 48px); }
+}

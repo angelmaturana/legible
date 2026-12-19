@@ -48,6 +48,7 @@
     "coast",
     "atelier"
   ],
+  "header_options": ["bar", "masthead"],
   "sections": [
     {
       "id": "hero",

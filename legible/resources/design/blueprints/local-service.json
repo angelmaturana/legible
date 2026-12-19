@@ -52,6 +52,7 @@
     "orchard",
     "terminal"
   ],
+  "header_options": ["bar", "masthead"],
   "sections": [
     {
       "id": "hero",

@@ -24,8 +24,10 @@ import test_site  # noqa: E402  (module import only: its test classes are not co
 REPO = test_site.REPO
 sys.path.insert(0, str(REPO / 'legible'))
 import design  # noqa: E402
+import layouts  # noqa: E402
 
 THEMES = design.names('themes')
+HEADERS = design.names('headers')
 COMPOSITIONS = design.names('compositions')
 BLUEPRINTS = design.blueprint_names()
 HOME = Path('src') / 'pages' / 'index.html'
@@ -240,6 +242,14 @@ class TestBlueprintCatalogue(unittest.TestCase):
                 design.read_blueprint('hospitality', bad)
             self.assertIn('unknown themes', str(caught.exception))
 
+            data['theme_suggestions'] = ['orchard']
+            for options, message in ((['split'], 'unknown headers'), (['bar', 'bar'], 'repeats a name'), ([], 'non-empty')):
+                data['header_options'] = options
+                target.write_text(json.dumps(data), encoding='utf-8')
+                with self.assertRaises(design.Problem) as caught:
+                    design.read_blueprint('hospitality', bad)
+                self.assertIn(message, str(caught.exception))
+
     def test_blueprint_rejects_duplicate_compositions_to_prevent_duplicate_html_ids(self):
         with tempfile.TemporaryDirectory() as tmp:
             bad = Path(tmp) / 'design'
@@ -282,6 +292,23 @@ class TestUnifiedDesignPlan(unittest.TestCase):
         self.assertIn('invented prices', price['catalogue_avoid'])
         self.assertTrue(plan['authoring_rules'])
         self.assertTrue(plan['avoid'])
+
+    def test_the_plan_names_the_header_layout_and_accepts_another(self):
+        plan = design.build_design_plan('hospitality')
+        options = design.read_blueprint('hospitality')['header_options']
+        self.assertEqual(plan['header']['name'], options[0])
+        self.assertEqual(plan['header']['selection'], 'first-blueprint-option')
+        self.assertEqual(plan['header']['command'], f'python3 -B -I legible/design.py header {options[0]}')
+        self.assertIn(f'Header layout: {options[0]}', design.format_design_plan(plan))
+        other = design.build_design_plan('hospitality', header_slug='bar')
+        self.assertEqual((other['header']['name'], other['header']['selection']), ('bar', 'explicit-override'))
+        with self.assertRaises(design.Problem):
+            design.build_design_plan('hospitality', header_slug='split')
+
+    def test_every_blueprint_offers_at_least_two_header_layouts(self):
+        for slug in BLUEPRINTS:
+            with self.subTest(blueprint=slug):
+                self.assertGreaterEqual(len(design.read_blueprint(slug)['header_options']), 2)
 
     def test_explicit_theme_override_is_recorded_and_can_be_outside_suggestions(self):
         plan = design.build_design_plan('hospitality', 'terminal')
@@ -580,6 +607,101 @@ class TestCompositionTool(test_site.TemplateCopy):
                 self.assertEqual(self.strict_checks(), [])
 
 
+
+class TestHeaderLayouts(test_site.TemplateCopy):
+    """Header layouts are pure CSS on the header partial: one marked block in site.css, after the theme."""
+
+    def css(self):
+        return (self.root / 'src' / 'css' / 'site.css').read_text(encoding='utf-8')
+
+    def test_the_catalogue_has_three_header_layouts_with_their_header(self):
+        self.assertEqual(HEADERS, ['bar', 'centered', 'masthead'])
+        for slug in HEADERS:
+            with self.subTest(header=slug):
+                rules, fields = design.read_header(slug)
+                for key in ('header', 'summary', 'use', 'avoid'):
+                    self.assertTrue(fields.get(key), f'headers/{slug}.css: "{key}:" missing in the header')
+                self.assertEqual(bool(rules), slug != 'bar', 'only the default layout has no rules')
+                plain = re.sub(r'/\*.*?\*/', '', rules, flags=re.S)
+                self.assertNotRegex(plain, r'#[0-9A-Fa-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|color-mix)\(')
+                self.assertNotRegex(plain, r'font-family:', 'fonts belong to the theme')
+                self.assertNotIn(':root', plain, 'a layout sets no token')
+
+    def test_header_layouts_style_only_the_classes_of_the_header_partial_and_the_menu(self):
+        allowed = {'site-header', 'page-width', 'brand', 'brand-logo', 'nav-toggle', 'nav-toggle-label', 'site-nav',
+                   'nav-list', 'nav-link', 'nav-sub', 'nav-sublink', 'nav-action', 'has-sub', 'active'}
+        for slug in HEADERS:
+            with self.subTest(header=slug):
+                rules = design.read_header(slug)[0]
+                self.assertEqual(sorted(set(re.findall(r'\.([A-Za-z_][\w-]*)', rules)) - allowed), [])
+
+    def test_the_default_layout_gives_back_the_base_byte_for_byte(self):
+        base = self.css()
+        design.apply_header(self.root, 'masthead')
+        self.assertIn(layouts.HEADER_OPEN + 'masthead', self.css())
+        design.apply_header(self.root, 'centered')
+        self.assertEqual(self.css().count(layouts.HEADER_OPEN), 1)
+        self.assertEqual(design.apply_header(self.root, 'centered'), [], 'the same layout twice writes nothing')
+        design.apply_header(self.root, 'bar')
+        self.assertEqual(self.css(), base)
+
+    def test_the_header_block_stays_between_the_theme_and_the_compositions(self):
+        design.add_composition(self.root, 'facts')
+        design.apply_header(self.root, 'centered')
+        design.apply_theme(self.root, 'orchard')
+        css = self.css()
+        self.assertLess(css.index(design.THEME_OPEN), css.index(layouts.HEADER_OPEN))
+        self.assertLess(css.index(layouts.HEADER_OPEN), css.index(design.COMP_OPEN.format('facts')))
+        design.apply_header(self.root, 'bar')
+        design.apply_theme(self.root, 'terminal')
+        design.remove_composition(self.root, 'facts')
+        self.assertEqual(self.css(), (test_site.STARTER / 'css' / 'site.css').read_text(encoding='utf-8'))
+
+    def test_the_signature_reads_the_header_layout(self):
+        design.apply_header(self.root, 'masthead')
+        self.assertEqual(layouts.site_layout(self.root)['header'], 'masthead')
+
+    def test_an_unknown_layout_writes_nothing(self):
+        base = self.css()
+        with self.assertRaises(design.Problem):
+            design.apply_header(self.root, 'split')
+        self.assertEqual(self.css(), base)
+
+    def test_every_layout_with_every_theme_passes_the_colour_audit(self):
+        base = self.css()
+        for theme in THEMES:
+            decls, rules, _ = design.read_theme(theme)
+            themed = design.themed_css(base, theme, decls, rules)
+            for slug in HEADERS:
+                with self.subTest(theme=theme, header=slug):
+                    css = design.header_css(themed, slug, design.read_header(slug)[0])
+                    report = design.accessibility.audit_stylesheet(css)
+                    self.assertTrue(report.passed, design.accessibility.format_failures(report))
+
+    def test_every_layout_builds_and_passes_the_strict_validator(self):
+        for slug in HEADERS:
+            with self.subTest(header=slug):
+                design.apply_header(self.root, slug)
+                ok, out = self.build()
+                self.assertTrue(ok, out)
+                self.assertEqual(self.strict_checks(), [])
+
+
+def headed(header):
+    """The stylesheet tests of the base (no dead class, no undefined token) on a copy with `header` applied."""
+    name = f'TestTemplateStylesheetWithHeader{header.title()}'
+
+    def setUp(self):
+        test_site.TemplateCopy.setUp(self)
+        design.apply_header(self.root, header)
+        self.css = test_site.stylesheet(self.root)
+    return {name: type(name, (test_site.TestTemplateStylesheet,), {'setUp': setUp})}
+
+
+for _header in HEADERS:
+    globals().update(headed(_header))
+
+
 class TestCommandLine(unittest.TestCase):
     def run_cli(self, *args, root=None):
         cmd = [sys.executable, '-B', '-I', str(REPO / 'legible' / 'design.py')]
@@ -590,7 +712,7 @@ class TestCommandLine(unittest.TestCase):
     def test_list_names_every_theme_and_composition(self):
         result = self.run_cli('list')
         self.assertEqual(result.returncode, 0, result.stderr)
-        for slug in THEMES + COMPOSITIONS:
+        for slug in THEMES + COMPOSITIONS + HEADERS:
             self.assertIn(f'  {slug}', result.stdout)
         self.assertIn('terminal (default)', result.stdout)
         for slug in BLUEPRINTS:
@@ -612,6 +734,18 @@ class TestCommandLine(unittest.TestCase):
             html = page.read_text(encoding='utf-8')
             self.assertLess(html.index('id="what-title"'), html.index('id="gallery-title"'))
             self.assertLess(html.index('id="gallery-title"'), html.index('aria-labelledby="pipeline-title"'))
+
+    def test_header_on_a_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copytree(test_site.STARTER, root / 'src')
+            result = self.run_cli('header', 'centered', root=root)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('✓ Header layout centered applied', result.stdout)
+            self.assertIn(layouts.HEADER_OPEN + 'centered', (root / 'src/css/site.css').read_text(encoding='utf-8'))
+            result = self.run_cli('header', 'nope', root=root)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn('there is no header "nope"', result.stderr)
 
     def test_an_unknown_name_fails_with_a_clear_message(self):
         with tempfile.TemporaryDirectory() as tmp:

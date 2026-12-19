@@ -47,11 +47,13 @@ python3 -B -I legible/design.py blueprint validate
 python3 -B -I legible/design.py blueprint show real-estate
 python3 -B -I legible/design.py plan real-estate --format json
 python3 -B -I legible/design.py theme estate
+python3 -B -I legible/design.py header masthead
+python3 -B -I legible/design.py signature --page index.html
 python3 -B -I legible/design.py add specifications --page src/pages/index.html --after property-title
 python3 -B -I legible/design.py remove specifications
 ```
 
-`blueprint show`, `blueprint validate` and `plan` are read-only. `theme`, `add` and `remove` write only within `src/`; related multi-file writes are staged and rolled back on ordinary I/O failure. Inserted section HTML is marked `SAMPLE COPY` until all sample text, links and image placeholders have been replaced.
+`blueprint show`, `blueprint validate`, `plan` and `signature` are read-only. `theme`, `header`, `add` and `remove` write only within `src/`; related multi-file writes are staged and rolled back on ordinary I/O failure. Inserted section HTML is marked `SAMPLE COPY` until all sample text, links and image placeholders have been replaced.
 
 ## Themes (12)
 
@@ -160,6 +162,18 @@ A theme changes colours, type and surfaces; it does not change where things are.
 Every composition declares its shape in its header (`shape:`). The shapes are deliberately few, so that "the same form" can be counted: `cards` (a grid of boxed items), `columns` (items side by side without boxes), `list` (stacked rows), `media` (photographs), `split` (text beside a picture or a panel), `text` (one column of prose), `table` and `band` (a coloured block). A section written by hand is read from its markup: a `card-grid` is `cards`, a `dark-band` is `band`, a picture is `media`, anything else `text`. The one-line signature of a page is `header | hero | shape shape …`, for example `bar | stack | cards cards band text text` for the shipped home.
 
 **The generic look.** The form that AI-generated sites converge on, and the one to avoid unless the content asks for it, is: a one-column hero (eyebrow, big heading, lead, two buttons) under a logo-left/menu-right bar, followed by grids of three boxed cards, a dark call-to-action band and more cards. In signature terms: `bar | stack | cards cards band cards`.
+
+### Header layouts (3)
+
+A header layout is pure CSS on the markup of `src/partials/header.html`: `design.py header NAME` writes one marked block (`Header layout: NAME`) into `site.css`, after the theme and before the compositions, whatever order the commands run in. The layouts use only tokens and set no colour or font of their own, so they work with every theme; every layout with every theme passes the colour audit and the strict validator in the tests. The mobile menu stays the CSS-only checkbox menu.
+
+| Layout | Form | Use it for |
+|---|---|---|
+| `bar` (default) | Logo left, menu right, one bar | Any site; wide logos and long menus |
+| `centered` | Logo centred, menu centred below it; on mobile the logo stays centred | Places and brands that lead with their name |
+| `masthead` | Logo on its own line, menu below on a ruled line in small capitals | Professionals, clinics, studios, portfolios, estate agents |
+
+Each blueprint lists its `header_options` in order of preference; `plan` proposes the first and accepts `--header NAME`. Applying `bar` removes the block and gives back the stylesheet byte for byte.
 
 **Baseline (before layout variants).** Each blueprint's home, with its first theme suggestion and every composition in order, gave a different run of middle sections but always the same `bar | stack` opening, and every site of the same blueprint was identical:
 

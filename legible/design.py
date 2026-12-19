@@ -7,6 +7,8 @@ Standard library only. Run it from the project root:
     python3 -B -I legible/design.py blueprint show hospitality
     python3 -B -I legible/design.py plan hospitality --format json
     python3 -B -I legible/design.py theme orchard            # the default look is: theme terminal
+    python3 -B -I legible/design.py header centered          # the default header layout is: header bar
+    python3 -B -I legible/design.py signature                # header, hero and section shapes (read-only)
     python3 -B -I legible/design.py add facts --page src/pages/index.html
     python3 -B -I legible/design.py remove facts
 
@@ -15,6 +17,8 @@ What it does, and only that:
     of the stylesheet, and sets theme_color in site.json and the color-scheme meta in layout.html. Brand assets
     under src/static/ are never modified when a theme changes. Applying `terminal` again gives back the base
     stylesheet byte for byte.
+  - header: writes the header layout's CSS in one marked block of the stylesheet, after the theme. The layouts
+    are pure CSS on the header partial; `bar` (the default) removes the block.
   - add: puts the composition's CSS in section 12 of the stylesheet (once) and, with --page, inserts its HTML
     before </main> or before/after the section containing --before/--after ID; without --page it prints the HTML.
   - remove: takes the composition's CSS out of the stylesheet. The HTML is yours to remove.
@@ -134,7 +138,7 @@ def header(text):
 
 
 def names(kind, catalogue=CATALOGUE):
-    suffix = '.css' if kind == 'themes' else '.html'
+    suffix = '.css' if kind in ('themes', 'headers') else '.html'
     return sorted(p.stem for p in (catalogue / kind).glob('*' + suffix))
 
 
@@ -166,7 +170,9 @@ def _without_block(css, opening, closing):
     if close < 0:
         raise Problem(f'CSS block "{opening}" has no closing marker "{closing}"')
     end = close + len(closing)
-    return css[:start].rstrip('\n') + '\n' + css[end:].lstrip('\n')
+    rest = css[end:].lstrip('\n')
+    # A block between two others leaves the blank line that separated them; one at the end leaves the final newline.
+    return css[:start].rstrip('\n') + ('\n\n' if rest else '\n') + rest
 
 
 def _write_transaction(changes):
@@ -284,10 +290,19 @@ def themed_css(css, slug, decls, rules):
     if not rules:
         return css
     block = f'{THEME_OPEN}{slug} ---- */\n{rules}\n{THEME_CLOSE}\n'
-    first_comp = css.find(COMP_OPEN.split('{}')[0])
-    if first_comp < 0:
+    return _insert_block_before(css, block, (layouts.HEADER_OPEN, layouts.HERO_OPEN, COMP_OPEN.split('{}')[0]))
+
+
+def _insert_block_before(css, block, markers):
+    """`css` with `block` placed before the first of `markers` that it contains, or at the end.
+
+    The stylesheet keeps one order whatever the order of the commands: theme, header layout, hero layout, then
+    compositions, so that a later block can refine an earlier one and never the other way round."""
+    found = [index for index in (css.find(marker) for marker in markers) if index >= 0]
+    if not found:
         return css.rstrip('\n') + '\n\n' + block
-    return css[:first_comp] + block + '\n' + css[first_comp:]
+    first = min(found)
+    return css[:first] + block + '\n' + css[first:]
 
 
 def _theme_metadata(slug, catalogue=CATALOGUE):
@@ -362,6 +377,50 @@ def apply_theme(root, slug, catalogue=CATALOGUE):
     # Site identity assets are owned by src/static/ and are never coupled to theme changes.
     _write_transaction(changes)
     return [path for path, _ in changes]
+
+
+def read_header(slug, catalogue=CATALOGUE):
+    """(rules, fields) of a header layout: the CSS after its opening comment, which may be empty (`bar`)."""
+    text = catalogue_file('headers', slug, '.css', catalogue)
+    fields = header(text)
+    if fields.get('header') != slug:
+        raise Problem(f'headers/{slug}.css must declare header: {slug}')
+    return HEADER_RE.sub('', text, count=1).strip(), fields
+
+
+def header_css(css, slug, rules):
+    """`css` with the header-layout block of `slug` (none for the default layout, which is the base itself)."""
+    if css.count(layouts.HEADER_OPEN) > 1 or css.count(layouts.HEADER_OPEN) != css.count(layouts.HEADER_CLOSE):
+        raise Problem('src/css/site.css has malformed or duplicated header-layout markers')
+    start = css.find(layouts.HEADER_OPEN)
+    if start >= 0:
+        line_end = css.find('\n', start)
+        css = _without_block(css, css[start:line_end], layouts.HEADER_CLOSE)
+    if not rules:
+        return css
+    block = f'{layouts.HEADER_OPEN}{slug} ---- */\n{rules}\n{layouts.HEADER_CLOSE}\n'
+    return _insert_block_before(css, block, (layouts.HERO_OPEN, COMP_OPEN.split('{}')[0]))
+
+
+def apply_header(root, slug, catalogue=CATALOGUE):
+    """Apply a header layout to the project at `root`. Only the stylesheet changes: the layouts are pure CSS on the
+    markup of src/partials/header.html. Applying the default layout (`bar`) gives back the stylesheet without it."""
+    rules, _ = read_header(slug, catalogue)
+    root = Path(root).resolve()
+    css_path = root / 'src' / 'css' / 'site.css'
+    _assert_safe_project_paths(root, [css_path])
+    try:
+        css = css_path.read_text(encoding='utf-8')
+    except OSError as exc:
+        raise Problem(f'cannot read src/css/site.css: {exc}') from exc
+    updated = header_css(css, slug, rules)
+    report = accessibility.audit_stylesheet(updated, source=f'header {slug}')
+    if not report.passed:
+        raise Problem(accessibility.format_failures(report, source=f'header {slug}'))
+    if updated == css:
+        return []
+    _write_transaction([(css_path, updated)])
+    return [css_path]
 
 
 def read_composition(slug, catalogue=CATALOGUE):
@@ -590,7 +649,7 @@ def read_blueprint(slug, catalogue=CATALOGUE):
         raise Problem(f'blueprints/{slug}.json must contain a JSON object')
 
     required_keys = {'version', 'name', 'summary', 'for', 'primary_goal', 'primary_action', 'action_options',
-                     'entity', 'theme_suggestions', 'sections', 'avoid'}
+                     'entity', 'theme_suggestions', 'header_options', 'sections', 'avoid'}
     missing = sorted(required_keys - set(data))
     unknown = sorted(set(data) - required_keys)
     if missing:
@@ -612,6 +671,8 @@ def read_blueprint(slug, catalogue=CATALOGUE):
     unknown_themes = sorted(set(themes) - available_themes)
     if unknown_themes:
         raise Problem(f'blueprints/{slug}.json refers to unknown themes: {", ".join(unknown_themes)}')
+
+    _catalogue_options(data, 'header_options', 'headers', path, catalogue)
 
     action = data['primary_action']
     action_keys = {'kind', 'label', 'placement', 'description'}
@@ -716,6 +777,17 @@ def read_blueprint(slug, catalogue=CATALOGUE):
     return data
 
 
+def _catalogue_options(data, key, kind, path, catalogue):
+    """A blueprint's ordered, unique list of `kind` names (header or hero layouts) that exist in the catalogue."""
+    options = _blueprint_string_list(data, key, path)
+    if len(set(options)) != len(options):
+        raise Problem(f'blueprints/{path.name}: "{key}" repeats a name')
+    unknown = sorted(set(options) - set(names(kind, catalogue)))
+    if unknown:
+        raise Problem(f'blueprints/{path.name} refers to unknown {kind}: {", ".join(unknown)}')
+    return options
+
+
 def validate_blueprints(catalogue=CATALOGUE):
     """Validate every blueprint and the themes/compositions it references."""
     names_found = blueprint_names(catalogue)
@@ -733,6 +805,7 @@ def show_blueprint(slug, output_format='text', catalogue=CATALOGUE):
         return json.dumps(data, ensure_ascii=False, indent=2)
     lines = [f'Blueprint: {data["name"]}', f'Purpose: {data["primary_goal"]}',
              'For: ' + ', '.join(data['for']), 'Suggested themes: ' + ', '.join(data['theme_suggestions']),
+             'Header layouts: ' + ', '.join(data['header_options']),
              f'Primary action: {data["primary_action"]["label"]} '
              f'({data["primary_action"]["kind"]}; {data["primary_action"]["placement"]})',
              '', 'Page structure:']
@@ -775,7 +848,7 @@ def route_status(action_kind, config):
 
 
 def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE, action=None, omit=None, config=None,
-                      schema_type=None):
+                      schema_type=None, header_slug=None):
     """Resolve a blueprint into one ordered theme + section plan for an AI author.
 
     This is deliberately read-only. It combines existing catalogue contracts; it does not generate HTML,
@@ -803,6 +876,9 @@ def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE, acti
     suggestions = list(blueprint['theme_suggestions'])
     selected_theme = suggestions[0] if theme_slug is None else theme_slug
     _, _, theme_fields, _ = _theme_metadata(selected_theme, catalogue)
+    header_options = list(blueprint['header_options'])
+    selected_header = header_options[0] if header_slug is None else header_slug
+    _, header_fields = read_header(selected_header, catalogue)
 
     planned_sections = []
     for order, source in enumerate(blueprint['sections'], 1):
@@ -857,6 +933,14 @@ def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE, acti
             'recommended_by_blueprint': selected_theme in suggestions,
             'suggestions_in_preference_order': suggestions,
         },
+        'header': {
+            'name': selected_header,
+            'summary': header_fields.get('summary', ''),
+            'selection': 'explicit-override' if header_slug else 'first-blueprint-option',
+            'recommended_by_blueprint': selected_header in header_options,
+            'options_in_preference_order': header_options,
+            'command': f'python3 -B -I legible/design.py header {selected_header}',
+        },
         'primary_action': primary,
         'action_options': [dict(option, needs=ACTIONS[option['kind']][0]) for option in blueprint['action_options']],
         'entity': {'template': blueprint['entity']['template'], 'types': list(blueprint['entity']['types']),
@@ -872,6 +956,7 @@ def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE, acti
             'Use compositions only for sections with confirmed source material; do not ship their sample copy, links or image placeholders.',
             'The owner-provided brand, logo, palette or explicit visual direction takes precedence over theme suggestions.',
             'Use the existing design.py add command with --before/--after to place chosen compositions in the planned order.',
+            'Apply the header layout with design.py header; it changes only the stylesheet, never the header markup.',
             'Keep one primary action and use only a contact or booking route that actually exists.',
             'Choose the action with the owner (--action): the blueprint default is a starting point, not a fact.',
             'Show the omitted conditional sections and why in the proposal (--omit id="reason").',
@@ -893,6 +978,8 @@ def format_design_plan(plan):
         f'Theme selection: {theme["selection"]}' +
         ('' if theme['recommended_by_blueprint'] else ' (explicit override; not in this blueprint’s suggestions)'),
         'Other theme suggestions: ' + ', '.join(theme['suggestions_in_preference_order']),
+        f'Header layout: {plan["header"]["name"]} — {plan["header"]["summary"]}',
+        'Header layouts for this blueprint: ' + ', '.join(plan['header']['options_in_preference_order']),
         f'Primary action: {action["label"]} ({action["kind"]}; {action["placement"]}; {action["selection"]})',
         f'    {action["description"]}',
     ]
@@ -1209,6 +1296,11 @@ def show_list(catalogue=CATALOGUE):
         fields = read_theme(slug, catalogue)[2]
         default = ' (default)' if slug == DEFAULT_THEME else ''
         print(f'  {slug}{default}: {fields.get("summary", "")}\n      for: {fields.get("for", "")}')
+    print('\nHeader layouts (python3 -B -I legible/design.py header <name>):')
+    for slug in names('headers', catalogue):
+        fields = read_header(slug, catalogue)[1]
+        default = ' (default)' if slug == layouts.DEFAULT_HEADER else ''
+        print(f'  {slug}{default}: {fields.get("summary", "")}\n      use: {fields.get("use", "")}')
     print('\nCompositions (python3 -B -I legible/design.py add <name> --page src/pages/<page>/index.html):')
     for slug in names('compositions', catalogue):
         fields = header(catalogue_file('compositions', slug, '.html', catalogue))
@@ -1225,6 +1317,8 @@ def parse_args(argv):
     sub.add_parser('list', help='list the themes and compositions of the catalogue')
     t = sub.add_parser('theme', help='apply a theme (terminal is the default look)')
     t.add_argument('name')
+    h = sub.add_parser('header', help='apply a header layout (bar is the default)')
+    h.add_argument('name')
     a = sub.add_parser('add', help="add a composition's CSS and, with --page, its HTML")
     a.add_argument('name')
     a.add_argument('--page', help='page to add the section to (for example src/pages/index.html)')
@@ -1236,6 +1330,7 @@ def parse_args(argv):
     plan = sub.add_parser('plan', help='resolve one blueprint, theme and ordered composition plan (read-only)')
     plan.add_argument('blueprint')
     plan.add_argument('--theme', help="use an explicit theme instead of the blueprint's first suggestion")
+    plan.add_argument('--header', help="use an explicit header layout instead of the blueprint's first option")
     plan.add_argument('--format', choices=('text', 'json'), default='text')
     plan.add_argument('--action', help="the owner's real primary action, one of the blueprint's action options")
     plan.add_argument('--type', dest='schema_type',
@@ -1275,7 +1370,8 @@ def run(args):
         except (OSError, ValueError):
             config = None
         plan = build_design_plan(args.blueprint, args.theme, action=args.action,
-                                 omit=parse_omissions(args.omit), config=config, schema_type=args.schema_type)
+                                 omit=parse_omissions(args.omit), config=config, schema_type=args.schema_type,
+                                 header_slug=args.header)
         if args.format == 'json':
             print(json.dumps(plan, ensure_ascii=False, indent=2))
         else:
@@ -1340,6 +1436,13 @@ def run(args):
         for path in changed:
             print(f'  wrote {path.relative_to(root).as_posix()}')
         print(f'✓ Theme {args.name} applied. Check the brand assets against the new background, '
+              'then run: python3 legible/check_site.py --readiness --minify --strict')
+        return 0
+    if args.command == 'header':
+        changed = apply_header(root, args.name)
+        for path in changed:
+            print(f'  wrote {path.relative_to(root).as_posix()}')
+        print(f'✓ Header layout {args.name} applied. Look at the header at 360 px and at 1280 px, '
               'then run: python3 legible/check_site.py --readiness --minify --strict')
         return 0
     if args.command == 'add':
