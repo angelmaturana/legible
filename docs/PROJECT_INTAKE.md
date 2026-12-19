@@ -200,7 +200,7 @@ Theme precedence is: owner's explicit direction and brand identity/assets; an ap
 The layout is decided with the owner, by looking, after the structure and before any page is written. This is the moment the owner chooses how the site looks:
 
 ```bash
-python3 -B -I legible/design.py options BLUEPRINT [--theme THEME] [--has photo] [--has facts] [--omit ID="reason"]… --preview
+python3 -B -I legible/design.py options BLUEPRINT --name "BUSINESS NAME" [--theme THEME] [--has photo] [--has facts] [--omit ID="reason"]… --preview
 ```
 
 It prints three options and writes static previews to `intake/previews/` (git-ignored, never built): one page per option and `index.html`, which shows them side by side. Each option combines a theme, a header layout, a hero layout and the forms of the sections, all taken from what the blueprint offers and the owner's material allows:
@@ -209,7 +209,7 @@ It prints three options and writes static previews to `intake/previews/` (git-ig
 - **B, the most different** from A that still fits the blueprint;
 - **C, in between:** as far from A and B as the catalogue allows.
 
-The options differ in at least two of those four pieces whenever the blueprint leaves room; otherwise the output says so. With the owner's own theme or palette (`--theme`), all three keep it and only the form varies.
+The business name seeds the choice among pieces of near rank: the same business always gets the same options, two businesses of the same kind get different ones, and `--seed 2` (any text) asks for another set. The options differ in at least two of those four pieces whenever the blueprint leaves room; otherwise the output says so. With the owner's own theme or palette (`--theme`), all three keep it and only the form varies.
 
 Show the options: screenshots of the three previews at desktop and mobile width when you can take them, otherwise the path of `intake/previews/index.html` for the owner to open. The owner chooses A, B or C, or mixes pieces ("the header of A with the hero of C"). Apply the choice with the option's commands (`--format json` lists them: `theme`, `header`, `hero` after writing the hero text, and `add … --variant`). When the owner asked to proceed without questions, apply option A and label the look provisional. With `legible continue`, the owner can ask for the options again: `header`, `hero` and `variant` change the form of a written site without touching its words.
 

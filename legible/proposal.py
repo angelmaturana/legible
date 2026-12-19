@@ -7,13 +7,17 @@ previews, under the git-ignored `intake/previews/` (never `src/` or `dist/`).
 An option is one combination of the pieces that decide how a site looks: a theme, a header layout, a hero layout
 and the forms of the sections (the plan's composition variants). The three options have fixed roles:
 
-  A  the safest: the blueprint's first choices, the plan itself;
+  A  the safest: the blueprint's first choices (without a seed, the plan itself);
   B  the most different from A that still fits the blueprint;
   C  between the two: as far from both as the catalogue allows, keeping the closest choices to the blueprint.
 
 Every option only uses pieces the blueprint offers and the owner's material allows (a hero that needs a photograph
 is left out without `--has photo`), and an owner's theme (`--theme`) is kept in all three: then only the form varies.
 Two options differ in at least two of the four pieces whenever the blueprint has room for it.
+
+The seed (the site's name, from `design.py options`) reorders choices of near rank, still favouring the blueprint's
+first ones: the same business always gets the same three options, and two bars get different ones. The seed is used
+only here, to propose; nothing in the build depends on it.
 """
 import hashlib
 import html

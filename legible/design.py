@@ -1750,8 +1750,9 @@ def parse_args(argv):
     opts.add_argument('--type', dest='schema_type', help='the Schema.org @type of the activity')
     opts.add_argument('--omit', action='append', metavar='ID=REASON', help='a conditional section left out and why')
     opts.add_argument('--count', type=int, default=3, help='how many options (1 to 3; default 3)')
-    opts.add_argument('--seed', help='any text that varies the options between sites of the same kind')
-    opts.add_argument('--name', help="the site's name for the previews (default: site_name of site.json)")
+    opts.add_argument('--name', help="the business's name: it names the previews and seeds the options "
+                                     "(default: site_name of site.json)")
+    opts.add_argument('--seed', help='any text, to ask for another set of options for the same name')
     opts.add_argument('--preview', action='store_true', help='write static previews to intake/previews/')
     opts.add_argument('--format', choices=('text', 'json'), default='text')
     sig = sub.add_parser('signature', help="show the site's layout: header, hero and the shape of every section (read-only)")
@@ -1811,9 +1812,13 @@ def run(args):
             config = json.loads(config_path.read_text(encoding='utf-8')) if config_path.is_file() else None
         except (OSError, ValueError):
             config = None
+        # The seed is the site's name (plus --seed to ask for another set): the same business always gets the same
+        # options, and two businesses of the same kind get different ones.
+        name = ' '.join(str(args.name or (config or {}).get('site_name') or '').split())
+        seed = ':'.join(part for part in (name, args.seed or '') if part) or None
         result = proposal.build_options(args.blueprint, args.theme, material=args.has, omit=parse_omissions(args.omit),
                                         action=args.action, config=config, schema_type=args.schema_type,
-                                        count=args.count, seed=args.seed)
+                                        count=args.count, seed=seed)
         index = proposal.write_previews(root, result, args.name) if args.preview else None
         if args.format == 'json':
             print(json.dumps({key: value for key, value in result.items() if key != 'plan'}

@@ -155,5 +155,49 @@ class TestPreviews(test_site.TemplateCopy):
         self.assertTrue(re.search(r'invalid choice', bad.stderr))
 
 
+class TestSeed(unittest.TestCase):
+    """The site's name seeds the options: the same name gives the same options, two bars get different ones."""
+    BARS = ('Bar Colón', 'La Taberna', 'Casa Lola', 'El Rincón', 'Bar Pepe', 'Café Central', 'La Bodeguita',
+            'Mesón del Arco', 'Bar Sol', 'El Faro', 'La Parra', 'Bar Manolo', 'Cervecería Norte', 'El Patio',
+            'La Cepa', 'Bar Lucía', 'El Puerto', 'Casa Paco', 'La Esquina', 'Bar Triana')
+
+    def test_the_same_seed_gives_the_same_options(self):
+        first = proposal.build_options('hospitality', material=('photo',), seed='Bar Colón')
+        again = proposal.build_options('hospitality', material=('photo',), seed='Bar Colón')
+        self.assertEqual(first['options'], again['options'])
+        self.assertEqual(first['seed'], 'Bar Colón')
+
+    def test_twenty_bars_get_at_least_five_different_safest_options_all_inside_the_blueprint(self):
+        data = design.read_blueprint('hospitality')
+        safest = set()
+        for name in self.BARS:
+            options = proposal.build_options('hospitality', material=('photo', 'facts'), seed=name)['options']
+            a = options[0]
+            safest.add((a['theme']['name'], a['header']['name'], a['hero']['name']))
+            self.assertIn(a['theme']['name'], data['theme_suggestions'][:3], 'A stays among the first choices')
+            for option in options:
+                self.assertIn(option['header']['name'], data['header_options'])
+                self.assertIn(option['hero']['name'], data['hero_options'])
+        self.assertGreaterEqual(len(safest), 5)
+
+    def test_the_seed_never_overrides_the_owner_or_the_material(self):
+        for name in self.BARS[:5]:
+            result = proposal.build_options('hospitality', theme='noir', seed=name)
+            self.assertEqual({o['theme']['name'] for o in result['options']}, {'noir'})
+            self.assertFalse({o['hero']['requires'] for o in result['options']} - {None})
+
+    def test_the_cli_seeds_with_the_name_and_seed_asks_for_another_set(self):
+        cmd = [sys.executable, '-B', '-I', str(REPO / 'legible' / 'design.py'), 'options', 'hospitality',
+               '--has', 'photo', '--format', 'json']
+        run = lambda *extra: json.loads(subprocess.run(cmd + list(extra), capture_output=True, text=True,  # noqa: E731
+                                                       check=True).stdout)
+        named = run('--name', 'Bar Colón')
+        self.assertEqual(named['seed'], 'Bar Colón')
+        self.assertEqual(named['options'], run('--name', 'Bar Colón')['options'])
+        other = [run('--name', 'Bar Colón', '--seed', str(n)) for n in range(1, 4)]
+        self.assertEqual(other[0]['seed'], 'Bar Colón:1')
+        self.assertTrue(any(o['options'] != named['options'] for o in other))
+
+
 if __name__ == '__main__':
     unittest.main()
