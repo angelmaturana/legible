@@ -1,0 +1,10 @@
+/* hero: band. Every colour pair is one the colour audit already checks: accent-text on accent and accent-hi. */
+.hero--band { width: 100%; padding: clamp(48px, 7vw, 96px) max(16px, calc((100% - 1200px) / 2)); color: var(--accent-text); background: var(--accent); }
+.hero--band + .section { padding-top: clamp(40px, 6vw, 72px); }
+.hero--band h1, .hero--band .lead, .hero--band .eyebrow, .hero--band .eyebrow::before, .hero--band p { color: var(--accent-text); }
+.hero--band a:not(.button) { color: var(--accent-text); text-decoration: underline; }
+.hero--band :focus-visible { outline-color: var(--accent-text); }
+.hero--band .button.primary { color: var(--accent); background: var(--accent-text); border-color: var(--accent-text); }
+.hero--band .button.primary:hover, .hero--band .button.primary:focus-visible { color: var(--accent-hi); background: var(--accent-text); border-color: var(--accent-text); }
+.hero--band .button.secondary { color: var(--accent-text); background: transparent; border-color: var(--accent-text); }
+.hero--band .button.secondary:hover, .hero--band .button.secondary:focus-visible { color: var(--accent); background: var(--accent-text); }

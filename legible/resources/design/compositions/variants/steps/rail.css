@@ -1,0 +1,9 @@
+/* variant: rail
+   shape: list
+   summary: The steps one under another, their numbers on a continuous vertical rule.
+*/
+.steps--rail .steps-list { grid-auto-flow: row; gap: 0; max-width: 46rem; }
+.steps--rail .steps-item { padding: 0; border-top: 0; }
+.steps--rail .steps-item::before { align-self: stretch; padding-right: 18px; border-right: 2px solid var(--line); text-align: right; }
+.steps--rail .steps-item > * { padding-bottom: 6px; }
+.steps--rail .steps-item p { padding-bottom: 28px; }

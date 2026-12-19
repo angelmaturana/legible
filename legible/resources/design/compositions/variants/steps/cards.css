@@ -1,0 +1,5 @@
+/* variant: cards
+   shape: cards
+   summary: Each step in its own box, numbered, in a row on wide screens.
+*/
+.steps--cards .steps-item { padding: 20px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-md); }

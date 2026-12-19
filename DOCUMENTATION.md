@@ -71,6 +71,9 @@ legible/
   resources/design/
     blueprints/                validated page-planning contracts
     compositions/              reusable section HTML/CSS pairs
+      variants/                other forms of five compositions (CSS only)
+    headers/                   header layouts (CSS only; markup is shared)
+    heroes/                    hero layouts (HTML and CSS)
     themes/                    shared visual systems
 src/
   data/                        facts and site configuration
@@ -409,6 +412,12 @@ The audit classifies unique source-level tasks as **blocking**, **conditional** 
 | Replace the main entity with a template | `python3 -B -I legible/design.py entity <template> [--type SchemaType]` |
 | Add the legal drafts in a language | `python3 -B -I legible/design.py legal <language> [--informational]` (`en`, `es`) |
 | Write a provisional logo | `python3 -B -I legible/design.py logo` |
+| Deal three visual options, with previews | `python3 -B -I legible/design.py options <blueprint> [--name NAME] [--seed TEXT] [--has photo\|facts]… [--preview] [--format json]` |
+| Change the header layout | `python3 -B -I legible/design.py header <bar\|centered\|masthead>` |
+| Change a page's hero layout | `python3 -B -I legible/design.py hero <stack\|split\|editorial\|band> [--page P] [--drop]` |
+| Give a section another form | `python3 -B -I legible/design.py variant <composition> <variant\|default> --page P` |
+| Show the layout signature | `python3 -B -I legible/design.py signature [--page P] [--format json]` |
+| Notes on resemblance to the generic look | `python3 legible/check_site.py --design-review` (never fails) |
 
 `run_all.py` runs the tests, then `check_site.py --readiness --show-build-report`, then `dev.py`, in that order. Unittest progress dots and its final summary remain visible in real time. Successful test stdout is suppressed because it can contain reports for temporary fixture projects; the actual source build report is shown once in the readiness phase. When tests fail, captured test stdout is replayed for diagnosis. The readiness source build report reflects the same minification settings as the build.
 
@@ -455,6 +464,8 @@ The readiness command exits non-zero for `NOT READY`, so the host will not publi
 ## Themes, blueprints and compositions
 
 `legible/resources/design/` contains the 12 shared themes, 10 validated page blueprints and 20 section compositions. These files are owned by the engine, shared by every site and kept separate from executable Python code. A **blueprint** is a read-only page plan (audience, goal, ordered sections, the primary action and its alternatives, the main-entity template and inclusion conditions); a **theme** controls the visual identity; a **composition** provides reusable section HTML and CSS. Together they separate what the site must achieve, how it should look and how each section should present its content. `legible/design.py` reads and validates this catalogue and applies themes/compositions to one project's `src/`; its `theme`, `add` and `remove` commands do not edit the engine catalogue. The script is standard-library-only and does not change the build, validator or tests. The catalogue guide is [`docs/design/README.md`](docs/design/README.md). The source theme previews are in `docs/design/previews/` and can be opened locally with `python3 -m http.server 8000`. They are documentation assets, not production build inputs. The public Design System page lists all twelve themes and presents their actual background, surface, accent and text tokens.
+
+**Layouts.** The arrangement is separate from the theme. A header layout (`resources/design/headers/*.css`) only adds CSS to the shared header markup; a hero layout (`heroes/<name>.html` and `.css`) rewrites the hero's markup and keeps its content; a composition variant (`compositions/variants/<slug>/<variant>.css`) is a modifier class `<slug>--<variant>` on the section. `design.py` writes each of them into `src/css/site.css` as a marked block, between the theme and the compositions, and keeps only the parts the site uses, so changing a layout and changing it back leaves the files byte-identical. Every file in these folders declares its shape (`cards`, `columns`, `list`, `media`, `split`, `text`, `table`, `band`), and `legible/layouts.py` reads them to build the layout signature `header | hero | shape shape …` of each page. Blueprints list `header_options` and `hero_options`; `design.py plan` picks the forms of the sections so that two neighbours do not share a shape, and `design.py options` (in `legible/proposal.py`) deals three complete proposals, seeded with the business name. `check_site.py --design-review` is advisory: it prints the signatures and notes the default header and hero together on the home page, and runs of three or more sections with the same non-text shape. See [`docs/design/README.md`](docs/design/README.md#layouts-header-hero-and-section-shapes).
 
 ### Project-specific design and the reserved overrides path
 

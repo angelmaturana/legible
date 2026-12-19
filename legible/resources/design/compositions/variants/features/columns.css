@@ -1,0 +1,6 @@
+/* variant: columns
+   shape: columns
+   summary: The features side by side without boxes, each under a short rule in the accent colour.
+*/
+.features--columns .features-grid { column-gap: clamp(24px, 4vw, 48px); }
+.features--columns .features-item { padding: 18px 0 0; background: none; border: 0; border-top: 2px solid var(--accent); border-radius: 0; }

@@ -47,11 +47,17 @@ python3 -B -I legible/design.py blueprint validate
 python3 -B -I legible/design.py blueprint show real-estate
 python3 -B -I legible/design.py plan real-estate --format json
 python3 -B -I legible/design.py theme estate
+python3 -B -I legible/design.py header masthead
+python3 -B -I legible/design.py hero split --page src/pages/index.html
+python3 -B -I legible/design.py add features --page src/pages/index.html --variant list
+python3 -B -I legible/design.py variant features columns --page src/pages/index.html
+python3 -B -I legible/design.py signature --page index.html
+python3 -B -I legible/design.py options hospitality --has photo --preview
 python3 -B -I legible/design.py add specifications --page src/pages/index.html --after property-title
 python3 -B -I legible/design.py remove specifications
 ```
 
-`blueprint show`, `blueprint validate` and `plan` are read-only. `theme`, `add` and `remove` write only within `src/`; related multi-file writes are staged and rolled back on ordinary I/O failure. Inserted section HTML is marked `SAMPLE COPY` until all sample text, links and image placeholders have been replaced.
+`blueprint show`, `blueprint validate`, `plan`, `signature` and `options` are read-only on `src/` (`options --preview` writes only `intake/previews/`). `theme`, `header`, `hero`, `add`, `variant` and `remove` write only within `src/`; related multi-file writes are staged and rolled back on ordinary I/O failure. Inserted section HTML is marked `SAMPLE COPY` until all sample text, links and image placeholders have been replaced.
 
 ## Themes (12)
 
@@ -146,6 +152,91 @@ The starter compositions currently use `/images/og-image.jpg` as that visible st
 8. Run the full tests, `python3 legible/check_site.py --readiness --minify --strict`.
 
 `plan` is a read-only hand-off for an AI author. It resolves theme choice and section guidance, but it does not decide whether optional evidence exists, generate the page, or write project files.
+
+## Layouts: header, hero and section shapes
+
+A theme changes colours, type and surfaces; it does not change where things are. Two sites with different themes but the same header, the same hero and the same run of sections still read as the same site. Legible therefore treats the *layout* as its own decision and can measure it.
+
+**Layout signature.** `python3 -B -I legible/design.py signature [--page index.html] [--format json]` (read-only) prints, for the project in `src/`:
+
+- the header layout: the `Header layout` block of `site.css` (none means the default, `bar`);
+- per page, the hero layout: the `hero--<name>` class of the section with `id="hero"` (none means `stack`; an inner page's title section is reported as `inner`);
+- per page, the *shape* of every top-level section of `<main>`, in order.
+
+Every composition declares its shape in its header (`shape:`). The shapes are deliberately few, so that "the same form" can be counted: `cards` (a grid of boxed items), `columns` (items side by side without boxes), `list` (stacked rows), `media` (photographs), `split` (text beside a picture or a panel), `text` (one column of prose), `table` and `band` (a coloured block). A section written by hand is read from its markup: a `card-grid` is `cards`, a `dark-band` is `band`, a picture is `media`, anything else `text`. The one-line signature of a page is `header | hero | shape shape …`, for example `bar | stack | cards cards band text text` for the shipped home.
+
+**The generic look.** The form that AI-generated sites converge on, and the one to avoid unless the content asks for it, is: a one-column hero (eyebrow, big heading, lead, two buttons) under a logo-left/menu-right bar, followed by grids of three boxed cards, a dark call-to-action band and more cards. In signature terms: `bar | stack | cards cards band cards`.
+
+### Header layouts (3)
+
+A header layout is pure CSS on the markup of `src/partials/header.html`: `design.py header NAME` writes one marked block (`Header layout: NAME`) into `site.css`, after the theme and before the compositions, whatever order the commands run in. The layouts use only tokens and set no colour or font of their own, so they work with every theme; every layout with every theme passes the colour audit and the strict validator in the tests. The mobile menu stays the CSS-only checkbox menu.
+
+| Layout | Form | Use it for |
+|---|---|---|
+| `bar` (default) | Logo left, menu right, one bar | Any site; wide logos and long menus |
+| `centered` | Logo centred, menu centred below it; on mobile the logo stays centred | Places and brands that lead with their name |
+| `masthead` | Logo on its own line, menu below on a ruled line in small capitals | Professionals, clinics, studios, portfolios, estate agents |
+
+Each blueprint lists its `header_options` in order of preference; `plan` proposes the first and accepts `--header NAME`. Applying `bar` removes the block and gives back the stylesheet byte for byte.
+
+### Hero layouts (4)
+
+The hero is still written for the business: eyebrow, heading, lead and the primary action. A hero layout changes only the structure around that text. `design.py hero NAME [--page src/pages/index.html]` rebuilds the section with `id="hero"`: it keeps its attributes and its text, adds the class `hero--NAME` and writes the layout's CSS as one marked block (`Hero layout: NAME`) after the header layout. Applying `stack` gives back the page and the stylesheet byte for byte.
+
+| Layout | Form | Needs |
+|---|---|---|
+| `stack` (default) | One column of text | Nothing |
+| `split` | Text beside one photograph; the photograph goes under the text on mobile | A real photograph of the business (`requires: photo`) |
+| `editorial` | Very large heading, narrow lead, three short facts in a ruled column | Two or three confirmed short facts (`requires: facts`) |
+| `band` | Full-width block in the theme's accent colour, text and buttons inverted | Nothing; every colour pair is one the audit already checks |
+
+The parts a layout adds beside the text (the stand-in photograph, the sample facts) are marked `SAMPLE COPY` for the prelaunch check. When the layout changes, an untouched sample part is dropped quietly; a part already written for the business is kept unless `--drop` is given, and the command prints what it left out. Each blueprint lists its `hero_options`; `plan` proposes the first one whose needs the owner meets (`--has photo`, `--has facts`), reports the ones it skipped and why, and accepts `--hero NAME`.
+
+### Composition variants and page rhythm
+
+Five compositions have other forms, chosen with `add NAME --variant VARIANT` or changed later with `variant NAME VARIANT|default --page PAGE` (only the class of the section changes; its words, links and pictures stay):
+
+| Composition | Own form | Variants |
+|---|---|---|
+| `features` | `cards` | `list` (ruled rows, no boxes), `columns` (side by side under an accent rule) |
+| `gallery` | `media` grid | `mosaic` (one wide photograph over the others), `wide` (one large photograph per row, caption beside it) |
+| `testimonials` | `cards` | `stack` (large statements one under another against an accent rule) |
+| `price-list` | `list` | `columns` (two newspaper columns), `cards` (one box per item) |
+| `steps` | `columns` | `rail` (numbers on a vertical rule), `cards` (one box per step) |
+
+A variant is a modifier class on the section (`features--list`) and a file under `compositions/variants/<composition>/<variant>.css` with its `shape:`. Its rules join the composition's block in `site.css` after a `/* variant: NAME */` line, only while a page uses it; the first part of the block (the composition's own rules, as the site may have adjusted them) is never rewritten.
+
+**Rhythm.** `plan` gives each section a shape and, when a composition would repeat the shape of the section before it, gives it the first variant with another shape (preferring one that does not repeat the next section either). The reason is printed (`Form: the columns variant, because the previous section is also cards`) and the section's command carries `--variant`. Hand-written sections should follow the same rule: do not write another grid of boxed cards right after one.
+
+### Visual options with previews
+
+`design.py options BLUEPRINT [--theme THEME] [--has photo|facts] [--omit ID="reason"] [--count 1-3] [--seed TEXT] [--preview] [--format json]` combines the pieces into three options with fixed roles: **A** the safest (the plan), **B** the most different from A that still fits the blueprint, **C** in between. It uses only the themes, header layouts and hero layouts the blueprint lists, skips hero layouts whose material the owner lacks, keeps an owner's theme in all three, and reports which pieces each option changes (`theme`, `header`, `hero`, `forms`). The business name (`--name`, by default `site_name`) seeds the choice among pieces of near rank, still favouring the blueprint's first ones: the same business always gets the same options, two bars get different ones (in the tests, twenty bar names give at least five different safest options), and `--seed TEXT` asks for another set. The seed is used only to propose; the build never depends on it. With `--preview` it writes `intake/previews/` (git-ignored): each option as a static page built from the project's stylesheet, the catalogue markup and a provisional wordmark, and an `index.html` that shows them side by side. No script, no external resource; sample and pending text only, so the owner chooses the form, not the words. Each option lists the commands that apply it.
+
+**No generic opening.** `bar` with `stack` is the generic opening, so neither `plan` nor `options` proposes the two together while the blueprint offers anything else: `plan` takes the blueprint's next hero layout the owner's material allows, or else its next header layout, and says so (`Not bar with stack: …`); `options` leaves that pair out of all three options. An owner who wants it asks for it with `--header bar --hero stack`. The same applies to the forms: when a composition is followed by one with the same shape that has no other form (a features grid before the metrics cards), the composition takes a variant instead.
+
+### Design review
+
+`python3 legible/check_site.py --design-review` reads `src/`, prints the header layout and the signature of every page, and adds notes, never errors (it always exits 0): the home page keeps the default header and hero together, or a page has three or more sections in a row with the same shape other than `text` (running text is how legal pages and guides are meant to read). Each note names the command that would change it. The Legible website itself keeps the standard design (`bar | stack`) on purpose, so the review shows that one note for it.
+
+**Result (December 2026).** Fifteen home pages, the three options for five businesses, all built and passed the strict validator and the colour audit with no notes:
+
+| Business | Option A | Option B | Option C |
+|---|---|---|---|
+| Bar Colón (hospitality, photo) | `masthead \| split`, coast | `centered \| band`, sticker | `bar \| split`, mediterranean |
+| Bar La Esquina (hospitality, no photo) | `centered \| band`, orchard | `masthead \| band`, sticker | `centered \| band`, coast, other forms |
+| Clínica Dental Sonrisa (clinic, facts) | `bar \| editorial`, desk | `masthead \| stack`, coast | `masthead \| stack`, desk |
+| Asesoría Martín (professional, facts) | `bar \| editorial`, estate | `masthead \| stack`, noir | `masthead \| editorial`, estate |
+| Cuadrante (SaaS) | `bar \| band`, noir | `centered \| stack`, swiss | `centered \| band`, cobalt |
+
+**Baseline (before layout variants).** Each blueprint's home, with its first theme suggestion and every composition in order, gave a different run of middle sections but always the same `bar | stack` opening, and every site of the same blueprint was identical:
+
+| Blueprint | Signature |
+|---|---|
+| `clinic` | `bar \| stack \| cards cards columns split list` |
+| `education` | `bar \| stack \| cards list cards list cards` |
+| `hospitality` | `bar \| stack \| text list media list list cards split` |
+| `professional` | `bar \| stack \| text list columns list list cards cards cards` |
+| `saas` | `bar \| stack \| cards cards table table list band` |
 
 ## Adding catalogue items
 

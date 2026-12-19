@@ -30,6 +30,7 @@ sys.dont_write_bytecode = True  # importing this module must not leave legible/_
 from common import BuildError, fail, get_git_info, load_site_config, read_text, resolve_site_url
 from reporting import Box as _Box, REPORT_BANNER
 import accessibility
+import layouts
 import legal_review
 
 REPO = Path(__file__).resolve().parent.parent
@@ -1748,6 +1749,8 @@ def _argument_parser():
                     help='run the prepublication audit (NOT READY exits 1; READY WITH REVIEW and READY exit 0)')
     ap.add_argument('--legal-review', action='store_true',
                     help='inventory legal-page status and source-code indicators for external services; not a compliance verdict')
+    ap.add_argument('--design-review', action='store_true',
+                    help='notes on how close the layout is to the generic look (header, hero, runs of one shape); never fails')
     ap.add_argument('--readiness', action='store_true',
                     help='build the current source and combine build, technical, SEO, accessibility, publication and legal checks')
     ap.add_argument('--show-build-report', action='store_true',
@@ -1765,8 +1768,8 @@ def _argument_parser():
 
 def _run_readiness(args):
     """`--readiness`: one build and every check, as text or JSON."""
-    if args.prelaunch or args.legal_review:
-        return fail(BuildError('--readiness cannot be combined with --prelaunch or --legal-review; it already includes both inventories', label=''))
+    if args.prelaunch or args.legal_review or args.design_review:
+        return fail(BuildError('--readiness cannot be combined with --prelaunch, --legal-review or --design-review', label=''))
     if args.show_build_report and args.format == 'json':
         return fail(BuildError('--show-build-report requires the text report format', label=''))
     try:
@@ -1790,6 +1793,15 @@ def _run_legal_review():
     try:
         _inventory, report = legal_review.legal_review_report(REPO)
         print(report, end='')
+        return 0
+    except (OSError, ValueError) as exc:
+        return fail(exc)
+
+
+def _run_design_review():
+    try:
+        layout = layouts.site_layout(REPO)
+        print(layouts.format_design_review(layout, layouts.design_review(layout)), end='')
         return 0
     except (OSError, ValueError) as exc:
         return fail(exc)
@@ -1833,6 +1845,8 @@ def main(argv=None):
         return fail(BuildError('--format, --minify, --no-minify, --show-build-report and --allow-not-ready are only available together with --readiness', label=''))
     if args.legal_review:
         return _run_legal_review()
+    if args.design_review:
+        return _run_design_review()
     try:
         site_url = resolve_site_url(load_site_config(REPO), args.site_url)
     except BuildError as exc:

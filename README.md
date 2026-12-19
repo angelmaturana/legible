@@ -63,6 +63,8 @@ The assistant follows [`AGENTS.md`](AGENTS.md) and the detailed [adaptive projec
 
 Sites built with `legible` share the engine and its guarantees, not their look or information architecture. A **theme** sets the material of the whole site (palette, type, corners, rules, surfaces); a **blueprint** describes the page's purpose, audience, section order and conversion action; a **composition** sets the shape of one section (a signed letter, a price list, a ruled index, questions that open in place). The shared catalogue is owned by the engine in [`legible/resources/design/`](legible/resources/design/), while its guide and manual previews live under [`docs/design/`](docs/design/README.md): twelve themes (`terminal`, the default, `orchard`, `desk`, `sticker`, `atelier`, `cobalt`, `coast`, `noir`, `swiss`, `mediterranean`, `estate` and `play`), ten page blueprints and twenty compositions. It gives a project three independent choices: a visual identity, a page strategy tied to its audience and conversion goal, and reusable patterns for the individual sections. Static source previews for every theme live in [`docs/design/previews/`](docs/design/previews/); the public Design System page explains all twelve themes and shows their actual palette tokens. The full standalone demos remain repository documentation, not part of the production site. Blueprints are planning contracts, not fixed HTML templates: their middle sections are included only when the required facts or genuine assets exist. The read-only `design.py plan` command combines a blueprint, a chosen/default theme and ordered composition notes into one text or JSON hand-off for the AI author. Compositions can be inserted at the end of `<main>` or before/after an existing section by its unique HTML id; inserted sample content is marked for the prelaunch check.
 
+The arrangement of the page is a fourth choice, made by the owner by looking. Three **header layouts** (`bar`, `centered`, `masthead`), four **hero layouts** (`stack`, `split`, `editorial`, `band`) and nine **composition variants** (a features list, a mosaic gallery, a price list in columns…) change where things sit without touching the content. `design.py options` deals three complete proposals for the business (A, the safest; B, the most different; C, in between), seeded with its name so that two businesses of the same kind are not dealt the same set, and `--preview` writes a static page that shows the three side by side. Each page's arrangement reads as a short signature, such as `masthead | editorial | list media band`, and `check_site.py --design-review` points out, without blocking anything, a home page that keeps the default header and hero together or a run of three sections with the same shape.
+
 ```bash
 python3 -B -I legible/design.py list
 python3 -B -I legible/design.py blueprint list
@@ -72,6 +74,12 @@ python3 -B -I legible/design.py blueprint validate
 python3 -B -I legible/design.py theme orchard
 python3 -m http.server 8000  # then open http://localhost:8000/docs/design/previews/
 python3 -B -I legible/design.py add price-list --page src/pages/index.html --after what-title
+python3 -B -I legible/design.py options hospitality --name "Bar Colón" --preview
+python3 -B -I legible/design.py header masthead
+python3 -B -I legible/design.py hero editorial
+python3 -B -I legible/design.py variant features list --page src/pages/index.html
+python3 -B -I legible/design.py signature
+python3 legible/check_site.py --design-review
 ```
 
 ### Where design resources live
@@ -90,6 +98,7 @@ The idea comes from [Hallmark](https://github.com/Nutlope/hallmark) (`/hallmark`
 | | Hallmark | `legible` |
 |---|---|---|
 | Page structure | Agent draws the page anatomy for the job | Agent starts from a validated, editable blueprint and adapts it to confirmed content |
+| Layout | Agent chooses the layout | The owner picks one of three seeded proposals (header, hero, section forms) from a static preview |
 | Runtime | Node.js scripts and a headless browser for its checks | Python standard library only, like the rest of `legible` |
 | Fonts | Web fonts per theme | System fonts only: each theme names the closest face on every platform and recreates the rest with CSS (weight, tracking, case, figures) |
 | Client-side JavaScript | A small script for image slots | None |
@@ -105,6 +114,7 @@ Nothing to install, nothing fetched when the site is built or viewed, no third-p
 - **More visual range:** twelve complete themes make it possible to give different businesses, products and projects a recognisable look without introducing downloaded fonts, external assets, JavaScript or motion.
 - **Better starting structures:** ten blueprints cover distinct goals, from booking a visit or requesting a quote to presenting a property, course, event or software product. Their conditional sections are included only when there is real material to support them.
 - **Reusable sections:** twenty paired HTML/CSS compositions cover common content patterns, from teams and testimonials to comparisons, specifications, timelines and before/after work. They can be placed in the intended order instead of recreated for every site.
+- **Its own arrangement:** header layouts, hero layouts and composition variants give two sites with the same theme and blueprint a different page; the owner chooses between three proposals with previews.
 - **A repeatable AI hand-off:** `design.py plan` resolves the blueprint, theme and ordered section guidance into text or JSON. It is read-only, deterministic and explicit about what the author still has to decide.
 
 The catalogue is a set of adaptable starting points, not a collection of rigid templates. See [`docs/design/README.md`](docs/design/README.md) for every item, the theme previews, the workflow and the rules for extending it. Run `python3 -B -I legible/design.py list` to inspect it and `python3 -B -I legible/design.py plan BLUEPRINT --format json` to produce a validated design hand-off.

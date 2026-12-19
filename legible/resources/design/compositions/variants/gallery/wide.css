@@ -1,0 +1,9 @@
+/* variant: wide
+   shape: media
+   summary: One large photograph per row, with its caption beside it on wide screens.
+*/
+.gallery--wide .gallery-grid { grid-template-columns: minmax(0, 1fr); gap: clamp(28px, 4vw, 48px); }
+@media (min-width: 960px) {
+  .gallery--wide .gallery-item { display: grid; grid-template-columns: minmax(0, 3fr) minmax(12rem, 1fr); column-gap: 28px; align-items: end; }
+  .gallery--wide .gallery-item figcaption { margin: 0; padding-top: 12px; border-top: 1px solid var(--line); }
+}

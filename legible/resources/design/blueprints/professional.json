@@ -51,6 +51,8 @@
     "noir",
     "cobalt"
   ],
+  "header_options": ["masthead", "bar"],
+  "hero_options": ["editorial", "stack", "split"],
   "sections": [
     {
       "id": "hero",

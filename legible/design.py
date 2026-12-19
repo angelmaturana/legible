@@ -7,6 +7,10 @@ Standard library only. Run it from the project root:
     python3 -B -I legible/design.py blueprint show hospitality
     python3 -B -I legible/design.py plan hospitality --format json
     python3 -B -I legible/design.py theme orchard            # the default look is: theme terminal
+    python3 -B -I legible/design.py header centered          # the default header layout is: header bar
+    python3 -B -I legible/design.py hero split --page src/pages/index.html   # the default hero is: hero stack
+    python3 -B -I legible/design.py signature                # header, hero and section shapes (read-only)
+    python3 -B -I legible/design.py options hospitality --has photo --preview   # three looks to choose from
     python3 -B -I legible/design.py add facts --page src/pages/index.html
     python3 -B -I legible/design.py remove facts
 
@@ -15,8 +19,14 @@ What it does, and only that:
     of the stylesheet, and sets theme_color in site.json and the color-scheme meta in layout.html. Brand assets
     under src/static/ are never modified when a theme changes. Applying `terminal` again gives back the base
     stylesheet byte for byte.
+  - header: writes the header layout's CSS in one marked block of the stylesheet, after the theme. The layouts
+    are pure CSS on the header partial; `bar` (the default) removes the block.
+  - hero: rebuilds the section with id="hero" of a page in a hero layout, keeping its text and attributes, and
+    writes the layout's CSS in one marked block; `stack` (the default) gives back the page and the stylesheet.
   - add: puts the composition's CSS in section 12 of the stylesheet (once) and, with --page, inserts its HTML
     before </main> or before/after the section containing --before/--after ID; without --page it prints the HTML.
+    With --variant, the section takes another form of the composition (`<name>--<variant>`).
+  - variant: gives a composition already on a page another of its forms, or back its own (`default`).
   - remove: takes the composition's CSS out of the stylesheet. The HTML is yours to remove.
 
 All related source changes are staged and written with rollback on failure. Inserted catalogue HTML is marked
@@ -43,6 +53,7 @@ LEGIBLE = Path(__file__).resolve().parent
 if str(LEGIBLE) not in sys.path:
     sys.path.insert(0, str(LEGIBLE))
 import accessibility  # noqa: E402
+import layouts  # noqa: E402
 
 # Shared, read-only engine resources are resolved from this module, never from a site's src/ tree.
 CATALOGUE = LEGIBLE / 'resources' / 'design'
@@ -129,22 +140,11 @@ def _assert_safe_source_tree(root):
 
 def header(text):
     """The `key: value` fields of the comment that opens a catalogue file (continuation lines are joined)."""
-    found = HEADER_RE.match(text)
-    if not found:
-        return {}
-    fields, key = {}, None
-    for line in found.group(1).strip().splitlines():
-        m = re.match(r'\s*([a-z]+):\s*(.*)', line)
-        if m:
-            key = m.group(1)
-            fields[key] = m.group(2).strip()
-        elif key:
-            fields[key] += ' ' + line.strip()
-    return fields
+    return layouts.fields(text)
 
 
 def names(kind, catalogue=CATALOGUE):
-    suffix = '.css' if kind == 'themes' else '.html'
+    suffix = '.css' if kind in ('themes', 'headers') else '.html'
     return sorted(p.stem for p in (catalogue / kind).glob('*' + suffix))
 
 
@@ -176,7 +176,9 @@ def _without_block(css, opening, closing):
     if close < 0:
         raise Problem(f'CSS block "{opening}" has no closing marker "{closing}"')
     end = close + len(closing)
-    return css[:start].rstrip('\n') + '\n' + css[end:].lstrip('\n')
+    rest = css[end:].lstrip('\n')
+    # A block between two others leaves the blank line that separated them; one at the end leaves the final newline.
+    return css[:start].rstrip('\n') + ('\n\n' if rest else '\n') + rest
 
 
 def _write_transaction(changes):
@@ -294,10 +296,19 @@ def themed_css(css, slug, decls, rules):
     if not rules:
         return css
     block = f'{THEME_OPEN}{slug} ---- */\n{rules}\n{THEME_CLOSE}\n'
-    first_comp = css.find(COMP_OPEN.split('{}')[0])
-    if first_comp < 0:
+    return _insert_block_before(css, block, (layouts.HEADER_OPEN, layouts.HERO_PREFIX, COMP_OPEN.split('{}')[0]))
+
+
+def _insert_block_before(css, block, markers):
+    """`css` with `block` placed before the first of `markers` that it contains, or at the end.
+
+    The stylesheet keeps one order whatever the order of the commands: theme, header layout, hero layout, then
+    compositions, so that a later block can refine an earlier one and never the other way round."""
+    found = [index for index in (css.find(marker) for marker in markers) if index >= 0]
+    if not found:
         return css.rstrip('\n') + '\n\n' + block
-    return css[:first_comp] + block + '\n' + css[first_comp:]
+    first = min(found)
+    return css[:first] + block + '\n' + css[first:]
 
 
 def _theme_metadata(slug, catalogue=CATALOGUE):
@@ -372,6 +383,261 @@ def apply_theme(root, slug, catalogue=CATALOGUE):
     # Site identity assets are owned by src/static/ and are never coupled to theme changes.
     _write_transaction(changes)
     return [path for path, _ in changes]
+
+
+def read_header(slug, catalogue=CATALOGUE):
+    """(rules, fields) of a header layout: the CSS after its opening comment, which may be empty (`bar`)."""
+    text = catalogue_file('headers', slug, '.css', catalogue)
+    fields = header(text)
+    if fields.get('header') != slug:
+        raise Problem(f'headers/{slug}.css must declare header: {slug}')
+    return HEADER_RE.sub('', text, count=1).strip(), fields
+
+
+def header_css(css, slug, rules):
+    """`css` with the header-layout block of `slug` (none for the default layout, which is the base itself)."""
+    if css.count(layouts.HEADER_OPEN) > 1 or css.count(layouts.HEADER_OPEN) != css.count(layouts.HEADER_CLOSE):
+        raise Problem('src/css/site.css has malformed or duplicated header-layout markers')
+    start = css.find(layouts.HEADER_OPEN)
+    if start >= 0:
+        line_end = css.find('\n', start)
+        css = _without_block(css, css[start:line_end], layouts.HEADER_CLOSE)
+    if not rules:
+        return css
+    block = f'{layouts.HEADER_OPEN}{slug} ---- */\n{rules}\n{layouts.HEADER_CLOSE}\n'
+    return _insert_block_before(css, block, (layouts.HERO_PREFIX, COMP_OPEN.split('{}')[0]))
+
+
+def apply_header(root, slug, catalogue=CATALOGUE):
+    """Apply a header layout to the project at `root`. Only the stylesheet changes: the layouts are pure CSS on the
+    markup of src/partials/header.html. Applying the default layout (`bar`) gives back the stylesheet without it."""
+    rules, _ = read_header(slug, catalogue)
+    root = Path(root).resolve()
+    css_path = root / 'src' / 'css' / 'site.css'
+    _assert_safe_project_paths(root, [css_path])
+    try:
+        css = css_path.read_text(encoding='utf-8')
+    except OSError as exc:
+        raise Problem(f'cannot read src/css/site.css: {exc}') from exc
+    updated = header_css(css, slug, rules)
+    report = accessibility.audit_stylesheet(updated, source=f'header {slug}')
+    if not report.passed:
+        raise Problem(accessibility.format_failures(report, source=f'header {slug}'))
+    if updated == css:
+        return []
+    _write_transaction([(css_path, updated)])
+    return [css_path]
+
+
+HERO_SLOT = '<!-- hero content -->'
+# What a hero layout's `requires:` field asks of the owner's material before the layout may be proposed.
+HERO_REQUIREMENTS = {'photo': 'a real photograph of the business', 'facts': 'two or three confirmed short facts'}
+HERO_SAMPLE = '<!-- hero sample -->'
+
+
+def read_hero(slug, catalogue=CATALOGUE):
+    """(template, rules, fields) of a hero layout. The template is the inside of the hero section, with
+    `<!-- hero content -->` where the page's own hero text goes and `<!-- hero sample -->` before sample parts."""
+    text = catalogue_file('heroes', slug, '.html', catalogue)
+    fields = header(text)
+    if fields.get('hero') != slug:
+        raise Problem(f'heroes/{slug}.html must declare hero: {slug}')
+    template = HEADER_RE.sub('', text, count=1).strip('\n')
+    if template.count(HERO_SLOT) != 1:
+        raise Problem(f'heroes/{slug}.html must contain "{HERO_SLOT}" exactly once')
+    css_path = catalogue / 'heroes' / f'{slug}.css'
+    rules = HEADER_RE.sub('', css_path.read_text(encoding='utf-8'), count=1).strip() if css_path.is_file() else ''
+    if bool(rules) == (slug == layouts.DEFAULT_HERO):
+        raise Problem(f'heroes/{slug}: only the default hero ({layouts.DEFAULT_HERO}) has no CSS')
+    return template, rules, fields
+
+
+class _Children(HTMLParser):
+    """The direct child elements of a fragment: (start, end, classes) offsets into the source."""
+
+    def __init__(self, source):
+        super().__init__(convert_charrefs=False)
+        self.source = source
+        self.line_starts = [0] + [i + 1 for i, char in enumerate(source) if char == '\n']
+        self.depth = 0
+        self.children = []
+
+    def _offset(self):
+        line, column = self.getpos()
+        return self.line_starts[line - 1] + column
+
+    def handle_starttag(self, tag, attrs):
+        if self.depth == 0:
+            self.children.append({'tag': tag, 'start': self._offset(), 'end': None,
+                                  'classes': (dict(attrs).get('class') or '').split(),
+                                  'open_end': self._offset() + len(self.get_starttag_text() or '')})
+        if tag not in _SectionLocator.VOID:
+            self.depth += 1
+        elif self.depth == 0:
+            self.children[-1]['end'] = self.children[-1]['open_end']
+
+    def handle_startendtag(self, tag, attrs):
+        if self.depth == 0:
+            start = self._offset()
+            end = start + len(self.get_starttag_text() or '')
+            self.children.append({'tag': tag, 'start': start, 'end': end, 'open_end': end,
+                                  'classes': (dict(attrs).get('class') or '').split()})
+
+    def handle_endtag(self, tag):
+        if tag in _SectionLocator.VOID:
+            return
+        self.depth -= 1
+        if self.depth == 0 and self.children:
+            end = self.source.find('>', self._offset())
+            self.children[-1]['end'] = len(self.source) if end < 0 else end + 1
+            self.children[-1]['close_start'] = self._offset()
+
+
+def _reindent(block, indent, step):
+    """Dedent `block` and indent it to `indent`, turning each 4 spaces of catalogue indentation into `step`."""
+    lines = block.splitlines()
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    while lines and not lines[-1].strip():
+        lines.pop()
+    margin = min((len(line) - len(line.lstrip(' ')) for line in lines if line.strip()), default=0)
+    out = []
+    for line in lines:
+        if not line.strip():
+            out.append('')
+            continue
+        line = line[margin:]
+        extra = len(line) - len(line.lstrip(' '))
+        out.append(indent + step * (extra // 4) + ' ' * (extra % 4) + line.lstrip(' '))
+    return '\n'.join(out)
+
+
+def _hero_parts(section):
+    """(opening tag, content, left out): the page's own hero text and whatever a previous layout had added."""
+    opening = re.match(r'<section\b[^>]*>', section)
+    if not opening or not section.rstrip().endswith('</section>'):
+        raise Problem('the hero must be a complete <section id="hero"> … </section> on lines of its own')
+    inner = section[opening.end():section.rstrip().rfind('</section>')]
+    parser = _Children(inner)
+    try:
+        parser.feed(inner)
+        parser.close()
+    except Exception as exc:
+        raise Problem(f'could not read the hero section: {exc}') from exc
+    wrapper = next((child for child in parser.children if 'hero-text' in child['classes']), None)
+    if wrapper is None:
+        return opening.group(0), inner, ''
+    if wrapper.get('close_start') is None:
+        raise Problem('the hero-text block of the hero is not closed')
+    content = inner[wrapper['open_end']:wrapper['close_start']]
+    left_out = inner[:wrapper['start']] + inner[wrapper['end']:]
+    left_out = re.sub(r'<!--\s*SAMPLE COPY:.*?-->', '', left_out, flags=re.S).strip()
+    return opening.group(0), content, left_out
+
+
+def hero_html(section, slug, template, indent, step):
+    """The hero `section` rebuilt with the layout `slug`: same opening attributes and text, new structure."""
+    opening, content, left_out = _hero_parts(section)
+    classes_match = re.search(r'\bclass=(["\'])(.*?)\1', opening)
+    classes = [c for c in (classes_match.group(2).split() if classes_match else []) if not c.startswith('hero--')]
+    if slug != layouts.DEFAULT_HERO:
+        classes.append(f'hero--{slug}')
+    if classes_match:
+        opening = opening[:classes_match.start(2)] + ' '.join(classes) + opening[classes_match.end(2):]
+    else:
+        opening = opening[:-1] + f' class="{" ".join(classes)}">'
+    body_indent = indent + step
+    slot_line = next(line for line in template.splitlines() if HERO_SLOT in line)
+    slot_depth = (len(slot_line) - len(slot_line.lstrip(' '))) // 4
+    body = _reindent(template, body_indent, step)
+    text = _reindent(content, body_indent + step * slot_depth, step)
+    body = re.sub(r'(?m)^[ \t]*' + re.escape(HERO_SLOT) + r'$', lambda _m: text, body, count=1)
+    notice = (f'<!-- SAMPLE COPY: hero {slug}; replace the sample facts or the stand-in photograph and its alt text '
+              f'with confirmed content, then remove this comment. -->')
+    body = body.replace(HERO_SAMPLE, notice)
+    return f'{opening}\n{body}\n{indent}</section>', left_out
+
+
+def _used_heroes(root, replaced=None):
+    """Hero layouts used by the source pages, with `replaced` = (page path, new text) standing in for one page."""
+    used = set()
+    for page in sorted((Path(root) / 'src' / 'pages').rglob('*.html')):
+        text = replaced[1] if replaced and page == replaced[0] else page.read_text(encoding='utf-8')
+        used.update(re.findall(r'class="[^"]*\bhero--([a-z0-9-]+)', text))
+    return used
+
+
+def hero_layout_css(css, used, catalogue=CATALOGUE):
+    """`css` with exactly one block per hero layout in `used`, in catalogue order, before the compositions."""
+    for slug in names('heroes', catalogue):
+        opening, closing = layouts.HERO_OPEN.format(slug), layouts.HERO_CLOSE.format(slug)
+        if css.count(opening) > 1 or css.count(opening) != css.count(closing):
+            raise Problem(f'src/css/site.css has malformed or duplicated markers for hero layout "{slug}"')
+        css = _without_block(css, opening, closing)
+    for slug in sorted(used, key=names('heroes', catalogue).index):
+        rules = read_hero(slug, catalogue)[1]
+        block = f'{layouts.HERO_OPEN.format(slug)}\n{rules}\n{layouts.HERO_CLOSE.format(slug)}\n'
+        css = _insert_block_before(css, block, (COMP_OPEN.split('{}')[0],))
+    return css
+
+
+def _is_hero_sample(left_out, catalogue=CATALOGUE):
+    """Whether what a layout drops is only the untouched sample part of a catalogue hero layout."""
+    squeeze = lambda value: re.sub(r'\s+', ' ', value).strip()  # noqa: E731
+    for slug in names('heroes', catalogue):
+        template = read_hero(slug, catalogue)[0]
+        if HERO_SAMPLE in template and squeeze(template.split(HERO_SAMPLE, 1)[1]) == squeeze(left_out):
+            return True
+    return False
+
+
+def apply_hero(root, slug, page, catalogue=CATALOGUE, drop=False):
+    """Give the section with id="hero" of `page` the hero layout `slug`, keeping its text and its attributes.
+
+    The eyebrow, heading, lead and buttons written for the business stay as they are; only the structure around
+    them changes. Sample parts of the new layout (a stand-in photograph, sample facts) are marked SAMPLE COPY.
+    Returns (written paths, left out): what a previous layout had added beside the text and the new one drops; a
+    part that is no longer the untouched catalogue sample is only dropped with `drop`."""
+    template, _, _ = read_hero(slug, catalogue)
+    root = Path(root).resolve()
+    pages_path = root / 'src' / 'pages'
+    candidate = Path(page)
+    candidate = candidate if candidate.is_absolute() else root / candidate
+    css_path = root / 'src' / 'css' / 'site.css'
+    _assert_safe_project_paths(root, [candidate, css_path])
+    _assert_safe_source_tree(root)
+    try:
+        page_path = candidate.resolve(strict=True)
+    except OSError as exc:
+        raise Problem(f'cannot read the page: {exc}') from exc
+    if not page_path.is_relative_to(pages_path) or page_path.suffix.lower() != '.html' or not page_path.is_file():
+        raise Problem('the target page must be an existing .html file inside src/pages/')
+    text = page_path.read_text(encoding='utf-8')
+    css = css_path.read_text(encoding='utf-8')
+    if len(re.findall(r'\bid=["\']hero["\']', text)) != 1:
+        raise Problem(f'{page_path.name} must have exactly one element with id="hero"')
+    start, end = _section_range(text, 'hero')
+    if not re.match(r'<section\b[^>]*\bid=["\']hero["\']', text[start:end]):
+        raise Problem('id="hero" must be on the <section> element itself')
+    line_start = text.rfind('\n', 0, start) + 1
+    indent = text[line_start:start]
+    if indent.strip():
+        raise Problem('the hero section must start on a line of its own')
+    first_child = re.search(r'\n([ \t]+)\S', text[start:end])
+    step = first_child.group(1)[len(indent):] if first_child and len(first_child.group(1)) > len(indent) else '  '
+    section, left_out = hero_html(text[start:end], slug, template, indent, step)
+    if left_out and not drop and not _is_hero_sample(left_out, catalogue):
+        raise Problem('the hero has content beside its text that the new layout has no place for (a photograph '
+                      'or facts already written for the business). Keep the layout, move that content elsewhere, '
+                      f'or pass --drop to leave it out:\n{left_out}')
+    updated = text[:start] + section + text[end:]
+    new_css = hero_layout_css(css, _used_heroes(root, (page_path, updated)), catalogue)
+    report = accessibility.audit_stylesheet(new_css, source=f'hero {slug}')
+    if not report.passed:
+        raise Problem(accessibility.format_failures(report, source=f'hero {slug}'))
+    writes = [(path, new) for path, new, old in ((page_path, updated, text), (css_path, new_css, css)) if new != old]
+    _write_transaction(writes)
+    return [path for path, _ in writes], left_out
 
 
 def read_composition(slug, catalogue=CATALOGUE):
@@ -500,13 +766,75 @@ def _insert_relative_to_section(text, html, element_id, after=False):
     return text[:line_end + 1] + block + '\n' + text[line_end + 1:]
 
 
-def add_composition(root, slug, page=None, catalogue=CATALOGUE, before=None, after=None):
-    """Add CSS once and optionally insert marked HTML at a safe sibling position inside a page."""
+VARIANT_MARK = '/* variant: {} */'
+
+
+def read_variant(slug, variant, catalogue=CATALOGUE):
+    """(rules, fields) of a composition variant: compositions/variants/<slug>/<variant>.css."""
+    available = list(layouts.variant_shapes(slug, catalogue))
+    if variant not in available:
+        listed = ', '.join(available) if available else 'none: it has one form only'
+        raise Problem(f'the {slug} composition has no "{variant}" variant (its variants: {listed})')
+    text = (catalogue / 'compositions' / 'variants' / slug / f'{variant}.css').read_text(encoding='utf-8')
+    fields = header(text)
+    if fields.get('variant') != variant or fields.get('shape') not in layouts.SHAPES:
+        raise Problem(f'compositions/variants/{slug}/{variant}.css must declare variant: {variant} and a known shape')
+    return HEADER_RE.sub('', text, count=1).strip(), fields
+
+
+def _used_variants(root, slug, replaced=None):
+    """Variants of `slug` used by the source pages, with `replaced` = (page path, new text) standing in for one."""
+    used = set()
+    pages = Path(root) / 'src' / 'pages'
+    for page in sorted(pages.rglob('*.html')) if pages.is_dir() else ():
+        text = replaced[1] if replaced and page == replaced[0] else page.read_text(encoding='utf-8')
+        used.update(re.findall(r'class="[^"]*\b%s--([a-z0-9-]+)' % re.escape(slug), text))
+    return used
+
+
+def composition_css(css, slug, rules, used, catalogue=CATALOGUE):
+    """`css` with the block of composition `slug`: its rules once, then the rules of each variant in `used`.
+
+    A new block goes at the end of the stylesheet. An existing block keeps its own first part (the composition's
+    rules, as the site may have adjusted them) and only its variant parts are rewritten."""
+    opening, closing = COMP_OPEN.format(slug), COMP_CLOSE.format(slug)
+    if css.count(opening) != css.count(closing) or css.count(opening) > 1:
+        raise Problem(f'src/css/site.css has malformed or duplicated markers for composition "{slug}"')
+    variants = ''.join(f'\n{VARIANT_MARK.format(name)}\n{read_variant(slug, name, catalogue)[0]}'
+                       for name in sorted(used))
+    if opening not in css:
+        return css.rstrip('\n') + f'\n\n{opening}\n{rules}{variants}\n{closing}\n'
+    start = css.index(opening) + len(opening)
+    end = css.index(closing, start)
+    own = css[start:end].split('\n' + VARIANT_MARK.split('{}')[0], 1)[0].rstrip('\n')
+    return css[:start] + own + variants + '\n' + css[end:]
+
+
+def _with_variant_class(opening_tag, slug, variant):
+    """A section's opening tag with its `slug--*` class replaced by `slug--variant` (none for the default)."""
+    found = re.search(r'\bclass=(["\'])(.*?)\1', opening_tag)
+    if not found or slug not in found.group(2).split():
+        raise Problem(f'the section must carry the class "{slug}" to take one of its variants')
+    classes = [c for c in found.group(2).split() if not c.startswith(slug + '--')]
+    if variant:
+        classes.insert(classes.index(slug) + 1, f'{slug}--{variant}')
+    return opening_tag[:found.start(2)] + ' '.join(classes) + opening_tag[found.end(2):]
+
+
+def add_composition(root, slug, page=None, catalogue=CATALOGUE, before=None, after=None, variant=None):
+    """Add CSS once and optionally insert marked HTML at a safe sibling position inside a page.
+
+    With `variant`, the section takes the class `<slug>--<variant>` and the variant's rules join the composition's
+    block in the stylesheet."""
     if before and after:
         raise Problem('use either --before or --after, not both')
     if (before or after) and page is None:
         raise Problem('--before and --after require --page')
     html, rules = read_composition(slug, catalogue)
+    if variant is not None:
+        read_variant(slug, variant, catalogue)
+        opening_tag = re.match(r'<section\b[^>]*>', html)
+        html = _with_variant_class(opening_tag.group(0), slug, variant) + html[opening_tag.end():]
     notice = (f'<!-- SAMPLE COPY: composition {slug}; replace all sample text, links and image placeholders '
               f'with confirmed content, then remove this comment. -->')
     html = notice + '\n' + html
@@ -519,13 +847,7 @@ def add_composition(root, slug, page=None, catalogue=CATALOGUE, before=None, aft
         raise Problem(f'cannot read src/css/site.css: {exc}') from exc
 
     writes = []
-    opening, closing = COMP_OPEN.format(slug), COMP_CLOSE.format(slug)
-    if css.count(opening) != css.count(closing) or css.count(opening) > 1:
-        raise Problem(f'src/css/site.css has malformed or duplicated markers for composition "{slug}"')
-    if opening not in css:
-        writes_css = css.rstrip('\n') + f'\n\n{opening}\n{rules}\n{closing}\n'
-        writes.append((css_path, writes_css))
-
+    replaced = None
     if page is not None:
         root_path = root
         pages_path = root_path / 'src' / 'pages'
@@ -550,10 +872,51 @@ def add_composition(root, slug, page=None, catalogue=CATALOGUE, before=None, aft
             updated = _insert_relative_to_section(text, html, element_id, after=bool(after))
         else:
             updated = _insert_before_main(text, html)
-        writes.append((page_path, updated))
+        replaced = (page_path, updated)
 
+    used = _used_variants(root, slug, replaced) | ({variant} if variant and page is None else set())
+    new_css = composition_css(css, slug, rules, used, catalogue)
+    if new_css != css:
+        writes.append((css_path, new_css))
+    if replaced:
+        writes.append(replaced)
     _write_transaction(writes)
     return [path for path, _ in writes], html
+
+
+def set_variant(root, slug, variant, page, catalogue=CATALOGUE):
+    """Give the section of composition `slug` (its section with id="<slug>") on `page` another variant.
+
+    `variant` None (or `default`) gives the section back its own form. Only the class changes: the words, links
+    and pictures of the section are kept. The stylesheet keeps the rules of every variant still in use."""
+    _, rules = read_composition(slug, catalogue)
+    if variant == 'default':
+        variant = None
+    if variant is not None:
+        read_variant(slug, variant, catalogue)
+    root = Path(root).resolve()
+    css_path = root / 'src' / 'css' / 'site.css'
+    candidate = Path(page)
+    candidate = candidate if candidate.is_absolute() else root / candidate
+    _assert_safe_project_paths(root, [css_path, candidate])
+    _assert_safe_source_tree(root)
+    try:
+        page_path = candidate.resolve(strict=True)
+        text = page_path.read_text(encoding='utf-8')
+        css = css_path.read_text(encoding='utf-8')
+    except OSError as exc:
+        raise Problem(f'cannot read the page or the stylesheet: {exc}') from exc
+    if not page_path.is_relative_to(root / 'src' / 'pages'):
+        raise Problem('the target page must be an existing .html file inside src/pages/')
+    if COMP_OPEN.format(slug) not in css:
+        raise Problem(f'src/css/site.css has no {slug} composition: add it first with design.py add {slug}')
+    start, end = _section_range(text, slug)
+    opening = re.match(r'<section\b[^>]*>', text[start:end])
+    updated = text[:start] + _with_variant_class(opening.group(0), slug, variant) + text[start + opening.end():]
+    new_css = composition_css(css, slug, rules, _used_variants(root, slug, (page_path, updated)), catalogue)
+    writes = [(path, new) for path, new, old in ((page_path, updated, text), (css_path, new_css, css)) if new != old]
+    _write_transaction(writes)
+    return [path for path, _ in writes]
 
 
 def remove_composition(root, slug, catalogue=CATALOGUE):
@@ -600,7 +963,7 @@ def read_blueprint(slug, catalogue=CATALOGUE):
         raise Problem(f'blueprints/{slug}.json must contain a JSON object')
 
     required_keys = {'version', 'name', 'summary', 'for', 'primary_goal', 'primary_action', 'action_options',
-                     'entity', 'theme_suggestions', 'sections', 'avoid'}
+                     'entity', 'theme_suggestions', 'header_options', 'hero_options', 'sections', 'avoid'}
     missing = sorted(required_keys - set(data))
     unknown = sorted(set(data) - required_keys)
     if missing:
@@ -622,6 +985,9 @@ def read_blueprint(slug, catalogue=CATALOGUE):
     unknown_themes = sorted(set(themes) - available_themes)
     if unknown_themes:
         raise Problem(f'blueprints/{slug}.json refers to unknown themes: {", ".join(unknown_themes)}')
+
+    _catalogue_options(data, 'header_options', 'headers', path, catalogue)
+    _catalogue_options(data, 'hero_options', 'heroes', path, catalogue)
 
     action = data['primary_action']
     action_keys = {'kind', 'label', 'placement', 'description'}
@@ -726,6 +1092,17 @@ def read_blueprint(slug, catalogue=CATALOGUE):
     return data
 
 
+def _catalogue_options(data, key, kind, path, catalogue):
+    """A blueprint's ordered, unique list of `kind` names (header or hero layouts) that exist in the catalogue."""
+    options = _blueprint_string_list(data, key, path)
+    if len(set(options)) != len(options):
+        raise Problem(f'blueprints/{path.name}: "{key}" repeats a name')
+    unknown = sorted(set(options) - set(names(kind, catalogue)))
+    if unknown:
+        raise Problem(f'blueprints/{path.name} refers to unknown {kind}: {", ".join(unknown)}')
+    return options
+
+
 def validate_blueprints(catalogue=CATALOGUE):
     """Validate every blueprint and the themes/compositions it references."""
     names_found = blueprint_names(catalogue)
@@ -743,6 +1120,8 @@ def show_blueprint(slug, output_format='text', catalogue=CATALOGUE):
         return json.dumps(data, ensure_ascii=False, indent=2)
     lines = [f'Blueprint: {data["name"]}', f'Purpose: {data["primary_goal"]}',
              'For: ' + ', '.join(data['for']), 'Suggested themes: ' + ', '.join(data['theme_suggestions']),
+             'Header layouts: ' + ', '.join(data['header_options']),
+             'Hero layouts: ' + ', '.join(data['hero_options']),
              f'Primary action: {data["primary_action"]["label"]} '
              f'({data["primary_action"]["kind"]}; {data["primary_action"]["placement"]})',
              '', 'Page structure:']
@@ -785,7 +1164,7 @@ def route_status(action_kind, config):
 
 
 def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE, action=None, omit=None, config=None,
-                      schema_type=None):
+                      schema_type=None, header_slug=None, hero_slug=None, material=()):
     """Resolve a blueprint into one ordered theme + section plan for an AI author.
 
     This is deliberately read-only. It combines existing catalogue contracts; it does not generate HTML,
@@ -813,6 +1192,23 @@ def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE, acti
     suggestions = list(blueprint['theme_suggestions'])
     selected_theme = suggestions[0] if theme_slug is None else theme_slug
     _, _, theme_fields, _ = _theme_metadata(selected_theme, catalogue)
+    header_options = list(blueprint['header_options'])
+    selected_header = header_options[0] if header_slug is None else header_slug
+    header_selection = 'explicit-override' if header_slug else 'first-blueprint-option'
+    hero = plan_hero(blueprint['hero_options'], hero_slug, material, catalogue)
+    if header_slug is None and hero_slug is None and (selected_header, hero['name']) == layouts.GENERIC_LOOK:
+        # The default header and hero together are the generic look: change the hero if another one is possible,
+        # else the header. The owner can still ask for both with --header and --hero.
+        other = plan_hero([name for name in blueprint['hero_options'] if name != layouts.DEFAULT_HERO],
+                          None, material, catalogue)
+        if other['selection'] == 'first-blueprint-option-met':
+            other['options_in_preference_order'] = list(blueprint['hero_options'])
+            other['selection'] = 'avoids-generic-look'
+            hero = other
+        elif len(header_options) > 1:
+            selected_header = next(name for name in header_options if name != layouts.DEFAULT_HEADER)
+            header_selection = 'avoids-generic-look'
+    _, header_fields = read_header(selected_header, catalogue)
 
     planned_sections = []
     for order, source in enumerate(blueprint['sections'], 1):
@@ -838,6 +1234,18 @@ def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE, acti
             section['status'] = 'omitted'
             section['omitted_because'] = omitted[source['id']]
         planned_sections.append(section)
+
+    kept = [section for section in planned_sections if section['status'] != 'omitted' and section['kind'] != 'hero']
+    hero_shape = read_hero(hero['name'], catalogue)[2].get('shape', 'text')
+    for section, form in zip(kept, layouts.choose_forms(kept, hero_shape, layouts.composition_shapes(catalogue))):
+        section['shape'] = form['shape']
+        if section['kind'] == 'composition':
+            section['variant'] = form['variant']
+            if form['variant']:
+                section['variant_reason'] = form['reason']
+            section['command'] = (f'python3 -B -I legible/design.py add {section["composition"]} --page src/pages/index.html'
+                                  + (f' --variant {form["variant"]}' if form['variant'] else ''))
+    signature = f'{selected_header} | {hero["name"]} | ' + (' '.join(s['shape'] for s in kept) or '-')
 
     if action is None:
         primary = dict(blueprint['primary_action'])
@@ -867,6 +1275,16 @@ def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE, acti
             'recommended_by_blueprint': selected_theme in suggestions,
             'suggestions_in_preference_order': suggestions,
         },
+        'header': {
+            'name': selected_header,
+            'summary': header_fields.get('summary', ''),
+            'selection': header_selection,
+            'recommended_by_blueprint': selected_header in header_options,
+            'options_in_preference_order': header_options,
+            'command': f'python3 -B -I legible/design.py header {selected_header}',
+        },
+        'hero': hero,
+        'layout_signature': signature,
         'primary_action': primary,
         'action_options': [dict(option, needs=ACTIONS[option['kind']][0]) for option in blueprint['action_options']],
         'entity': {'template': blueprint['entity']['template'], 'types': list(blueprint['entity']['types']),
@@ -882,10 +1300,50 @@ def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE, acti
             'Use compositions only for sections with confirmed source material; do not ship their sample copy, links or image placeholders.',
             'The owner-provided brand, logo, palette or explicit visual direction takes precedence over theme suggestions.',
             'Use the existing design.py add command with --before/--after to place chosen compositions in the planned order.',
+            'Apply the header layout with design.py header; it changes only the stylesheet, never the header markup.',
+            'Write the hero text first, then apply the hero layout with design.py hero; it keeps the text and changes the structure.',
+            'Propose a hero layout that needs a photograph or facts only when the owner has them (--has photo, --has facts).',
+            'Add each composition with the variant the plan gives it (--variant): neighbours should not share a shape.',
+            'Do not write a hand-made section as another grid of boxed cards when the previous section is one.',
             'Keep one primary action and use only a contact or booking route that actually exists.',
             'Choose the action with the owner (--action): the blueprint default is a starting point, not a fact.',
             'Show the omitted conditional sections and why in the proposal (--omit id="reason").',
         ],
+    }
+
+
+def plan_hero(options, explicit=None, material=(), catalogue=CATALOGUE):
+    """The hero layout of a plan: the explicit one, else the blueprint's first option whose needs are met.
+
+    `material` names what the owner really has (`photo`, `facts`). A layout that needs something else is skipped
+    and reported, and `stack`, which needs nothing, is the last resort."""
+    material = set(material or ())
+    unknown = sorted(material - set(HERO_REQUIREMENTS))
+    if unknown:
+        raise Problem(f'--has takes {", ".join(HERO_REQUIREMENTS)} (not {", ".join(unknown)})')
+    skipped = []
+    if explicit is not None:
+        selected, selection = explicit, 'explicit-override'
+        read_hero(explicit, catalogue)
+    else:
+        selected, selection = layouts.DEFAULT_HERO, 'default-no-option-met'
+        for name in options:
+            requires = read_hero(name, catalogue)[2].get('requires')
+            if requires and requires not in material:
+                skipped.append({'name': name, 'requires': requires, 'needs': HERO_REQUIREMENTS[requires]})
+                continue
+            selected, selection = name, 'first-blueprint-option-met'
+            break
+    fields = read_hero(selected, catalogue)[2]
+    return {
+        'name': selected,
+        'summary': fields.get('summary', ''),
+        'requires': fields.get('requires'),
+        'selection': selection,
+        'recommended_by_blueprint': selected in options,
+        'options_in_preference_order': list(options),
+        'skipped': skipped,
+        'command': f'python3 -B -I legible/design.py hero {selected} --page src/pages/index.html',
     }
 
 
@@ -903,6 +1361,17 @@ def format_design_plan(plan):
         f'Theme selection: {theme["selection"]}' +
         ('' if theme['recommended_by_blueprint'] else ' (explicit override; not in this blueprint’s suggestions)'),
         'Other theme suggestions: ' + ', '.join(theme['suggestions_in_preference_order']),
+        f'Header layout: {plan["header"]["name"]} — {plan["header"]["summary"]}',
+        'Header layouts for this blueprint: ' + ', '.join(plan['header']['options_in_preference_order']),
+        f'Hero layout: {plan["hero"]["name"]} — {plan["hero"]["summary"]}',
+        'Hero layouts for this blueprint: ' + ', '.join(plan['hero']['options_in_preference_order']),
+    ]
+    lines += [f'    Skipped {item["name"]}: needs {item["needs"]} (--has {item["requires"]})'
+              for item in plan['hero']['skipped']]
+    if 'avoids-generic-look' in (plan['header']['selection'], plan['hero']['selection']):
+        lines.append(f'    Not {layouts.DEFAULT_HEADER} with {layouts.DEFAULT_HERO}: together they are the generic look '
+                     '(ask for them with --header and --hero)')
+    lines += [
         f'Primary action: {action["label"]} ({action["kind"]}; {action["placement"]}; {action["selection"]})',
         f'    {action["description"]}',
     ]
@@ -921,6 +1390,8 @@ def format_design_plan(plan):
     lines.append(f'    {plan["entity"]["command"]}')
     lines += [
         '',
+        f'Layout signature: {plan["layout_signature"]}',
+        '',
         'Ordered page structure:',
     ]
     omitted = [section for section in plan['sections'] if section['status'] == 'omitted']
@@ -929,8 +1400,12 @@ def format_design_plan(plan):
             continue
         name = section.get('composition') or section.get('label') or section['kind']
         label = f'{section["id"]} ({name})' if section.get('id') and section['id'] != name else name
-        lines.append(f'{section["order"]:02d}. {label} [{section["status"]}]')
+        form = f', {section["variant"]} variant' if section.get('variant') else ''
+        lines.append(f'{section["order"]:02d}. {label} [{section["status"]}]'
+                     + (f' — {section["shape"]}{form}' if section.get('shape') else ''))
         lines.append(f'    {section["purpose"]}')
+        if section.get('variant_reason'):
+            lines.append(f'    Form: the {section["variant"]} variant, because {section["variant_reason"]}')
         if section.get('include_if'):
             lines.append('    Include if: ' + '; '.join(section['include_if']))
         if section.get('omit_if'):
@@ -1219,10 +1694,24 @@ def show_list(catalogue=CATALOGUE):
         fields = read_theme(slug, catalogue)[2]
         default = ' (default)' if slug == DEFAULT_THEME else ''
         print(f'  {slug}{default}: {fields.get("summary", "")}\n      for: {fields.get("for", "")}')
+    print('\nHeader layouts (python3 -B -I legible/design.py header <name>):')
+    for slug in names('headers', catalogue):
+        fields = read_header(slug, catalogue)[1]
+        default = ' (default)' if slug == layouts.DEFAULT_HEADER else ''
+        print(f'  {slug}{default}: {fields.get("summary", "")}\n      use: {fields.get("use", "")}')
+    print('\nHero layouts (python3 -B -I legible/design.py hero <name> --page src/pages/index.html):')
+    for slug in names('heroes', catalogue):
+        fields = read_hero(slug, catalogue)[2]
+        default = ' (default)' if slug == layouts.DEFAULT_HERO else ''
+        needs = f' Needs {HERO_REQUIREMENTS[fields["requires"]]}.' if fields.get('requires') else ''
+        print(f'  {slug}{default}: {fields.get("summary", "")}{needs}\n      use: {fields.get("use", "")}')
     print('\nCompositions (python3 -B -I legible/design.py add <name> --page src/pages/<page>/index.html):')
     for slug in names('compositions', catalogue):
         fields = header(catalogue_file('compositions', slug, '.html', catalogue))
-        print(f'  {slug}: {fields.get("summary", "")}\n      use: {fields.get("use", "")}')
+        variants = layouts.variant_shapes(slug, catalogue)
+        forms = ('\n      variants (--variant): ' + ', '.join(f'{name} ({shape})' for name, shape in variants.items())
+                 if variants else '')
+        print(f'  {slug}: {fields.get("summary", "")}\n      use: {fields.get("use", "")}{forms}')
     print('\nPage blueprints (python3 -B -I legible/design.py blueprint show <name>):')
     show_blueprint_list(catalogue)
     print('\nUnified design plan (python3 -B -I legible/design.py plan <blueprint> [--theme <theme>]): read-only')
@@ -1235,23 +1724,56 @@ def parse_args(argv):
     sub.add_parser('list', help='list the themes and compositions of the catalogue')
     t = sub.add_parser('theme', help='apply a theme (terminal is the default look)')
     t.add_argument('name')
+    h = sub.add_parser('header', help='apply a header layout (bar is the default)')
+    h.add_argument('name')
+    hero = sub.add_parser('hero', help='give the section with id="hero" of a page a hero layout (stack is the default)')
+    hero.add_argument('name')
+    hero.add_argument('--page', default='src/pages/index.html', help='the page (default: src/pages/index.html)')
+    hero.add_argument('--drop', action='store_true',
+                      help='leave out what the previous layout added beside the text, even if it is not sample copy')
     a = sub.add_parser('add', help="add a composition's CSS and, with --page, its HTML")
     a.add_argument('name')
     a.add_argument('--page', help='page to add the section to (for example src/pages/index.html)')
+    a.add_argument('--variant', help="one of the composition's variants (design.py list shows them)")
     position = a.add_mutually_exclusive_group()
     position.add_argument('--before', metavar='ID', help='insert before the section containing this HTML id')
     position.add_argument('--after', metavar='ID', help='insert after the section containing this HTML id')
+    v = sub.add_parser('variant', help="give a composition already on a page another of its forms (default: its own)")
+    v.add_argument('name')
+    v.add_argument('variant')
+    v.add_argument('--page', default='src/pages/index.html', help='the page (default: src/pages/index.html)')
     r = sub.add_parser('remove', help="take a composition's CSS out of the stylesheet")
     r.add_argument('name')
     plan = sub.add_parser('plan', help='resolve one blueprint, theme and ordered composition plan (read-only)')
     plan.add_argument('blueprint')
     plan.add_argument('--theme', help="use an explicit theme instead of the blueprint's first suggestion")
+    plan.add_argument('--header', help="use an explicit header layout instead of the blueprint's first option")
+    plan.add_argument('--hero', help="use an explicit hero layout instead of the blueprint's first suitable option")
+    plan.add_argument('--has', action='append', default=[], metavar='MATERIAL', choices=sorted(HERO_REQUIREMENTS),
+                      help='material the owner really has, which some hero layouts need: photo, facts (repeatable)')
     plan.add_argument('--format', choices=('text', 'json'), default='text')
     plan.add_argument('--action', help="the owner's real primary action, one of the blueprint's action options")
     plan.add_argument('--type', dest='schema_type',
                       help="the Schema.org @type that matches the owner's activity, for the entity command")
     plan.add_argument('--omit', action='append', metavar='ID=REASON',
                       help='a conditional section left out and why (repeatable), shown in the proposal')
+    opts = sub.add_parser('options', help='three visual options for a blueprint, with static previews (read-only on src/)')
+    opts.add_argument('blueprint')
+    opts.add_argument('--theme', help="the owner's own theme or palette direction: kept in every option")
+    opts.add_argument('--has', action='append', default=[], metavar='MATERIAL', choices=sorted(HERO_REQUIREMENTS),
+                      help='material the owner really has: photo, facts (repeatable)')
+    opts.add_argument('--action', help="the owner's real primary action")
+    opts.add_argument('--type', dest='schema_type', help='the Schema.org @type of the activity')
+    opts.add_argument('--omit', action='append', metavar='ID=REASON', help='a conditional section left out and why')
+    opts.add_argument('--count', type=int, default=3, help='how many options (1 to 3; default 3)')
+    opts.add_argument('--name', help="the business's name: it names the previews and seeds the options "
+                                     "(default: site_name of site.json)")
+    opts.add_argument('--seed', help='any text, to ask for another set of options for the same name')
+    opts.add_argument('--preview', action='store_true', help='write static previews to intake/previews/')
+    opts.add_argument('--format', choices=('text', 'json'), default='text')
+    sig = sub.add_parser('signature', help="show the site's layout: header, hero and the shape of every section (read-only)")
+    sig.add_argument('--page', help='one source page, relative to src/pages/ (for example index.html)')
+    sig.add_argument('--format', choices=('text', 'json'), default='text')
     sub.add_parser('logo', help='write a provisional typographic logo from site_name and the active theme')
     legal = sub.add_parser('legal', help="add the three legal drafts in a language at that language's routes")
     legal.add_argument('language')
@@ -1282,7 +1804,8 @@ def run(args):
         except (OSError, ValueError):
             config = None
         plan = build_design_plan(args.blueprint, args.theme, action=args.action,
-                                 omit=parse_omissions(args.omit), config=config, schema_type=args.schema_type)
+                                 omit=parse_omissions(args.omit), config=config, schema_type=args.schema_type,
+                                 header_slug=args.header, hero_slug=args.hero, material=args.has)
         if args.format == 'json':
             print(json.dumps(plan, ensure_ascii=False, indent=2))
         else:
@@ -1297,6 +1820,41 @@ def run(args):
             return 0
         valid = validate_blueprints()
         print(f'✓ {len(valid)} page blueprints valid; all theme and composition references resolve.')
+        return 0
+    if args.command == 'options':
+        import proposal
+        config_path = root / 'src' / 'data' / 'site.json'
+        try:
+            config = json.loads(config_path.read_text(encoding='utf-8')) if config_path.is_file() else None
+        except (OSError, ValueError):
+            config = None
+        # The seed is the site's name (plus --seed to ask for another set): the same business always gets the same
+        # options, and two businesses of the same kind get different ones.
+        name = ' '.join(str(args.name or (config or {}).get('site_name') or '').split())
+        seed = ':'.join(part for part in (name, args.seed or '') if part) or None
+        result = proposal.build_options(args.blueprint, args.theme, material=args.has, omit=parse_omissions(args.omit),
+                                        action=args.action, config=config, schema_type=args.schema_type,
+                                        count=args.count, seed=seed)
+        index = proposal.write_previews(root, result, args.name) if args.preview else None
+        if args.format == 'json':
+            print(json.dumps({key: value for key, value in result.items() if key != 'plan'}
+                             | ({'preview': str(index)} if index else {}), ensure_ascii=False, indent=2))
+        else:
+            print(proposal.format_options(result))
+            if index:
+                print(f'\nPreviews: {index.relative_to(root.resolve()).as_posix()} (open it in a browser; '
+                      'each option is also a page of its own)')
+        return 0
+    if args.command == 'signature':
+        layout = layouts.site_layout(root)
+        if args.page is not None and args.page not in layout['pages']:
+            raise Problem(f'there is no source page "{args.page}" under src/pages/')
+        if args.format == 'json':
+            if args.page is not None:
+                layout = {'header': layout['header'], 'pages': {args.page: layout['pages'][args.page]}}
+            print(json.dumps(layout, ensure_ascii=False, indent=2))
+        else:
+            print(layouts.format_layout(layout, args.page))
         return 0
     if args.command == 'logo':
         path = write_provisional_logo(root)
@@ -1338,14 +1896,40 @@ def run(args):
         print(f'✓ Theme {args.name} applied. Check the brand assets against the new background, '
               'then run: python3 legible/check_site.py --readiness --minify --strict')
         return 0
+    if args.command == 'header':
+        changed = apply_header(root, args.name)
+        for path in changed:
+            print(f'  wrote {path.relative_to(root).as_posix()}')
+        print(f'✓ Header layout {args.name} applied. Look at the header at 360 px and at 1280 px, '
+              'then run: python3 legible/check_site.py --readiness --minify --strict')
+        return 0
+    if args.command == 'hero':
+        changed, left_out = apply_hero(root, args.name, args.page, drop=args.drop)
+        for path in changed:
+            print(f'  wrote {path.relative_to(root.resolve()).as_posix()}')
+        if left_out and args.drop:
+            print(f'  left out of the hero:\n{left_out}')
+        requires = read_hero(args.name)[2].get('requires')
+        print(f'✓ Hero layout {args.name} applied; the hero text is unchanged.'
+              + (f' It needs {HERO_REQUIREMENTS.get(requires, requires)}: replace its SAMPLE COPY part with '
+                 'confirmed content.' if requires else '')
+              + ' Then run: python3 legible/check_site.py --readiness --minify --strict')
+        return 0
     if args.command == 'add':
-        changed, html = add_composition(root, args.name, args.page, before=args.before, after=args.after)
+        changed, html = add_composition(root, args.name, args.page, before=args.before, after=args.after,
+                                        variant=args.variant)
         for path in changed:
             print(f'  wrote {path.relative_to(root).as_posix()}')
         if args.page is None:
             print(f'Paste this marked section inside <main> of a page:\n\n{html}\n')
         print(f'✓ Composition {args.name} added. Replace every sample text, link and image placeholder, '
               'then remove its SAMPLE COPY comment and run: python3 legible/check_site.py --readiness --minify --strict')
+        return 0
+    if args.command == 'variant':
+        changed = set_variant(root, args.name, args.variant, args.page)
+        for path in changed:
+            print(f'  wrote {path.relative_to(root.resolve()).as_posix()}')
+        print(f'✓ The {args.name} section now has the {args.variant} form; its content is unchanged.')
         return 0
     still = remove_composition(root, args.name)
     print(f'✓ Composition {args.name} removed from site.css.')
