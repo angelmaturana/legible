@@ -43,6 +43,7 @@ The design release: twelve themes, ten page blueprints and twenty section compos
 
 ### Added
 
+- Layout signature: `design.py signature` prints a site's header layout, its hero layout and the shape of every section (`cards`, `columns`, `list`, `media`, `split`, `text`, `table`, `band`), so two sites can be compared by their form and not only by their colours. Every composition declares its `shape:`; `docs/design/README.md` describes the generic look to avoid and the baseline before layout variants.
 - Address and opening hours in `site.json` (`street_address`, `postal_code`, `opening_hours`), published from that one source: the footer, `{{address}}` and `{{opening_hours}}` in pages, `{{postal_address}}` and `{{opening_hours_spec}}` as whole JSON-LD values in `entity.json`, and a "Contact and location" section in `llms.txt`. Wrong periods stop the build. `opening_hours_closed: true` also lists the closed days, each in its place in the week. `llms.txt` uses the site's language for its headings and labels, like the pages.
 - The interview of `legible start` is kept as a record in `intake/interview.md`, git-ignored and never read by the engine.
 - Main-entity templates in `legible/resources/entity/` (`local-business`, `organization`, `person`, `software`) and `design.py entity <template> --type <SchemaType>`; each blueprint names its template and usual types.

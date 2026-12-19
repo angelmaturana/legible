@@ -147,6 +147,30 @@ The starter compositions currently use `/images/og-image.jpg` as that visible st
 
 `plan` is a read-only hand-off for an AI author. It resolves theme choice and section guidance, but it does not decide whether optional evidence exists, generate the page, or write project files.
 
+## Layouts: header, hero and section shapes
+
+A theme changes colours, type and surfaces; it does not change where things are. Two sites with different themes but the same header, the same hero and the same run of sections still read as the same site. Legible therefore treats the *layout* as its own decision and can measure it.
+
+**Layout signature.** `python3 -B -I legible/design.py signature [--page index.html] [--format json]` (read-only) prints, for the project in `src/`:
+
+- the header layout: the `Header layout` block of `site.css` (none means the default, `bar`);
+- per page, the hero layout: the `hero--<name>` class of the section with `id="hero"` (none means `stack`; an inner page's title section is reported as `inner`);
+- per page, the *shape* of every top-level section of `<main>`, in order.
+
+Every composition declares its shape in its header (`shape:`). The shapes are deliberately few, so that "the same form" can be counted: `cards` (a grid of boxed items), `columns` (items side by side without boxes), `list` (stacked rows), `media` (photographs), `split` (text beside a picture or a panel), `text` (one column of prose), `table` and `band` (a coloured block). A section written by hand is read from its markup: a `card-grid` is `cards`, a `dark-band` is `band`, a picture is `media`, anything else `text`. The one-line signature of a page is `header | hero | shape shape …`, for example `bar | stack | cards cards band text text` for the shipped home.
+
+**The generic look.** The form that AI-generated sites converge on, and the one to avoid unless the content asks for it, is: a one-column hero (eyebrow, big heading, lead, two buttons) under a logo-left/menu-right bar, followed by grids of three boxed cards, a dark call-to-action band and more cards. In signature terms: `bar | stack | cards cards band cards`.
+
+**Baseline (before layout variants).** Each blueprint's home, with its first theme suggestion and every composition in order, gave a different run of middle sections but always the same `bar | stack` opening, and every site of the same blueprint was identical:
+
+| Blueprint | Signature |
+|---|---|
+| `clinic` | `bar \| stack \| cards cards columns split list` |
+| `education` | `bar \| stack \| cards list cards list cards` |
+| `hospitality` | `bar \| stack \| text list media list list cards split` |
+| `professional` | `bar \| stack \| text list columns list list cards cards cards` |
+| `saas` | `bar \| stack \| cards cards table table list band` |
+
 ## Adding catalogue items
 
 Before adding a new item, demonstrate that no existing theme, blueprint or composition can meet the need. New themes must carry every shared token and pass the same contrast/accessibility suite. New blueprints must use existing, unique compositions and valid theme suggestions. New compositions must have a unique section ID, accurate `use` and `avoid` notes, semantic accessible HTML, token-only CSS, and must build under the strict validator with every theme. Every composition must also be referenced by at least one blueprint; the catalogue tests enforce complete coverage.

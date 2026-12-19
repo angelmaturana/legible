@@ -43,6 +43,7 @@ LEGIBLE = Path(__file__).resolve().parent
 if str(LEGIBLE) not in sys.path:
     sys.path.insert(0, str(LEGIBLE))
 import accessibility  # noqa: E402
+import layouts  # noqa: E402
 
 # Shared, read-only engine resources are resolved from this module, never from a site's src/ tree.
 CATALOGUE = LEGIBLE / 'resources' / 'design'
@@ -129,18 +130,7 @@ def _assert_safe_source_tree(root):
 
 def header(text):
     """The `key: value` fields of the comment that opens a catalogue file (continuation lines are joined)."""
-    found = HEADER_RE.match(text)
-    if not found:
-        return {}
-    fields, key = {}, None
-    for line in found.group(1).strip().splitlines():
-        m = re.match(r'\s*([a-z]+):\s*(.*)', line)
-        if m:
-            key = m.group(1)
-            fields[key] = m.group(2).strip()
-        elif key:
-            fields[key] += ' ' + line.strip()
-    return fields
+    return layouts.fields(text)
 
 
 def names(kind, catalogue=CATALOGUE):
@@ -1252,6 +1242,9 @@ def parse_args(argv):
                       help="the Schema.org @type that matches the owner's activity, for the entity command")
     plan.add_argument('--omit', action='append', metavar='ID=REASON',
                       help='a conditional section left out and why (repeatable), shown in the proposal')
+    sig = sub.add_parser('signature', help="show the site's layout: header, hero and the shape of every section (read-only)")
+    sig.add_argument('--page', help='one source page, relative to src/pages/ (for example index.html)')
+    sig.add_argument('--format', choices=('text', 'json'), default='text')
     sub.add_parser('logo', help='write a provisional typographic logo from site_name and the active theme')
     legal = sub.add_parser('legal', help="add the three legal drafts in a language at that language's routes")
     legal.add_argument('language')
@@ -1297,6 +1290,17 @@ def run(args):
             return 0
         valid = validate_blueprints()
         print(f'✓ {len(valid)} page blueprints valid; all theme and composition references resolve.')
+        return 0
+    if args.command == 'signature':
+        layout = layouts.site_layout(root)
+        if args.page is not None and args.page not in layout['pages']:
+            raise Problem(f'there is no source page "{args.page}" under src/pages/')
+        if args.format == 'json':
+            if args.page is not None:
+                layout = {'header': layout['header'], 'pages': {args.page: layout['pages'][args.page]}}
+            print(json.dumps(layout, ensure_ascii=False, indent=2))
+        else:
+            print(layouts.format_layout(layout, args.page))
         return 0
     if args.command == 'logo':
         path = write_provisional_logo(root)
