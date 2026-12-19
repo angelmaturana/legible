@@ -1194,8 +1194,21 @@ def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE, acti
     _, _, theme_fields, _ = _theme_metadata(selected_theme, catalogue)
     header_options = list(blueprint['header_options'])
     selected_header = header_options[0] if header_slug is None else header_slug
-    _, header_fields = read_header(selected_header, catalogue)
+    header_selection = 'explicit-override' if header_slug else 'first-blueprint-option'
     hero = plan_hero(blueprint['hero_options'], hero_slug, material, catalogue)
+    if header_slug is None and hero_slug is None and (selected_header, hero['name']) == layouts.GENERIC_LOOK:
+        # The default header and hero together are the generic look: change the hero if another one is possible,
+        # else the header. The owner can still ask for both with --header and --hero.
+        other = plan_hero([name for name in blueprint['hero_options'] if name != layouts.DEFAULT_HERO],
+                          None, material, catalogue)
+        if other['selection'] == 'first-blueprint-option-met':
+            other['options_in_preference_order'] = list(blueprint['hero_options'])
+            other['selection'] = 'avoids-generic-look'
+            hero = other
+        elif len(header_options) > 1:
+            selected_header = next(name for name in header_options if name != layouts.DEFAULT_HEADER)
+            header_selection = 'avoids-generic-look'
+    _, header_fields = read_header(selected_header, catalogue)
 
     planned_sections = []
     for order, source in enumerate(blueprint['sections'], 1):
@@ -1265,7 +1278,7 @@ def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE, acti
         'header': {
             'name': selected_header,
             'summary': header_fields.get('summary', ''),
-            'selection': 'explicit-override' if header_slug else 'first-blueprint-option',
+            'selection': header_selection,
             'recommended_by_blueprint': selected_header in header_options,
             'options_in_preference_order': header_options,
             'command': f'python3 -B -I legible/design.py header {selected_header}',
@@ -1355,6 +1368,9 @@ def format_design_plan(plan):
     ]
     lines += [f'    Skipped {item["name"]}: needs {item["needs"]} (--has {item["requires"]})'
               for item in plan['hero']['skipped']]
+    if 'avoids-generic-look' in (plan['header']['selection'], plan['hero']['selection']):
+        lines.append(f'    Not {layouts.DEFAULT_HEADER} with {layouts.DEFAULT_HERO}: together they are the generic look '
+                     '(ask for them with --header and --hero)')
     lines += [
         f'Primary action: {action["label"]} ({action["kind"]}; {action["placement"]}; {action["selection"]})',
         f'    {action["description"]}',

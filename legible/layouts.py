@@ -82,7 +82,8 @@ def choose_forms(sections, hero_shape, shapes):
     `sections` are a plan's sections that are kept, in order (dicts with `kind` and, for a composition, its name in
     `composition`). Returns one dict per section: `shape`, `variant` (None for the composition's own form) and
     `reason`. A composition whose own shape repeats the previous section's takes its first variant with another
-    shape, preferring one that does not repeat the next section's shape either."""
+    shape, preferring one that does not repeat the next section's shape either; when the next section repeats a
+    composition's shape and has no other form itself, the composition changes instead."""
     def own(section):
         if section['kind'] == 'composition':
             return shapes[section['composition']]['shape']
@@ -99,6 +100,18 @@ def choose_forms(sections, hero_shape, shapes):
             if options:
                 variant, shape = options[0]
                 reason = f'the previous section is also {previous}'
+        elif section['kind'] == 'composition' and index + 1 < len(sections):
+            # The next section repeats this shape and has no other form of its own: change this one instead.
+            following = sections[index + 1]
+            if (own(following) == shape and following['kind'] == 'composition'
+                    and not any(form not in (shape,) for form in shapes[following['composition']]['variants'].values())):
+                after = own(sections[index + 2]) if index + 2 < len(sections) else None
+                options = [(name, form) for name, form in shapes[section['composition']]['variants'].items()
+                           if form not in (previous, shape)]
+                options.sort(key=lambda item: item[1] == after)
+                if options:
+                    variant, shape = options[0]
+                    reason = f'the next section is also {own(following)} and has no other form'
         forms.append({'shape': shape, 'variant': variant, 'reason': reason})
         previous = shape
     return forms
@@ -222,6 +235,58 @@ def signature(layout, page='index.html'):
     entry = layout['pages'].get(page, {'hero': None, 'sections': []})
     shapes = ' '.join(section['shape'] for section in entry['sections']) or '-'
     return f'{layout["header"]} | {entry["hero"] or "-"} | {shapes}'
+
+
+GENERIC_LOOK = (DEFAULT_HEADER, DEFAULT_HERO)   # the header and hero most generated sites share
+
+
+def design_review(layout, limit=3):
+    """Non-blocking notes on how close a site is to the generic look: a list of {'page', 'note', 'hint'}.
+
+    It never judges taste: it only points at the two patterns that make sites look alike, the default
+    header and hero together on the home page, and runs of `limit` or more sections with the same shape.
+    """
+    notes = []
+    home = layout['pages'].get('index.html')
+    if home is not None and (layout['header'], home['hero']) == GENERIC_LOOK:
+        notes.append({
+            'page': 'index.html',
+            'note': f'the home page uses the default header and hero ({DEFAULT_HEADER} | {DEFAULT_HERO}), '
+                    'the look most generated sites share',
+            'hint': 'compare: python3 legible/design.py options BLUEPRINT --preview',
+        })
+    for name, entry in layout['pages'].items():
+        shapes = [section['shape'] for section in entry['sections']]
+        for start, length, shape in rhythm_findings(shapes, limit):
+            if shape == 'text':
+                continue    # running text is how reading pages (legal, guides) are meant to look
+            run = entry['sections'][start:start + length]
+            movable = [s['name'] for s in run if s['variant'] != 'custom' and variant_shapes(s['name'])]
+            hint = (f'give one of them another form: python3 legible/design.py variant {movable[0]} VARIANT '
+                    f'--page src/pages/{name} (see design.py list)' if movable
+                    else 'rework one of them in another shape (list, split, media, band)')
+            notes.append({
+                'page': name,
+                'note': f'sections {start + 1}-{start + length} are all {shape} '
+                        f'({", ".join(s["name"] for s in run)})',
+                'hint': hint,
+            })
+    return notes
+
+
+def format_design_review(layout, notes):
+    """The text report of `check_site.py --design-review`."""
+    lines = ['Design review (notes only; nothing here blocks publication)', '']
+    lines.append(f'Header layout: {layout["header"]}')
+    for name in layout['pages']:
+        lines.append(f'  {name}: {signature(layout, name)}')
+    lines.append('')
+    if not notes:
+        lines.append('No notes: the site does not repeat the generic look or a long run of one shape.')
+    for item in notes:
+        lines.append(f'- {item["page"]}: {item["note"]}')
+        lines.append(f'  {item["hint"]}')
+    return '\n'.join(lines) + '\n'
 
 
 def format_layout(layout, page=None):

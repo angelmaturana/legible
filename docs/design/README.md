@@ -212,6 +212,22 @@ A variant is a modifier class on the section (`features--list`) and a file under
 
 `design.py options BLUEPRINT [--theme THEME] [--has photo|facts] [--omit ID="reason"] [--count 1-3] [--seed TEXT] [--preview] [--format json]` combines the pieces into three options with fixed roles: **A** the safest (the plan), **B** the most different from A that still fits the blueprint, **C** in between. It uses only the themes, header layouts and hero layouts the blueprint lists, skips hero layouts whose material the owner lacks, keeps an owner's theme in all three, and reports which pieces each option changes (`theme`, `header`, `hero`, `forms`). The business name (`--name`, by default `site_name`) seeds the choice among pieces of near rank, still favouring the blueprint's first ones: the same business always gets the same options, two bars get different ones (in the tests, twenty bar names give at least five different safest options), and `--seed TEXT` asks for another set. The seed is used only to propose; the build never depends on it. With `--preview` it writes `intake/previews/` (git-ignored): each option as a static page built from the project's stylesheet, the catalogue markup and a provisional wordmark, and an `index.html` that shows them side by side. No script, no external resource; sample and pending text only, so the owner chooses the form, not the words. Each option lists the commands that apply it.
 
+**No generic opening.** `bar` with `stack` is the generic opening, so neither `plan` nor `options` proposes the two together while the blueprint offers anything else: `plan` takes the blueprint's next hero layout the owner's material allows, or else its next header layout, and says so (`Not bar with stack: …`); `options` leaves that pair out of all three options. An owner who wants it asks for it with `--header bar --hero stack`. The same applies to the forms: when a composition is followed by one with the same shape that has no other form (a features grid before the metrics cards), the composition takes a variant instead.
+
+### Design review
+
+`python3 legible/check_site.py --design-review` reads `src/`, prints the header layout and the signature of every page, and adds notes, never errors (it always exits 0): the home page keeps the default header and hero together, or a page has three or more sections in a row with the same shape other than `text` (running text is how legal pages and guides are meant to read). Each note names the command that would change it. The Legible website itself keeps the standard design (`bar | stack`) on purpose, so the review shows that one note for it.
+
+**Result (December 2026).** Fifteen home pages, the three options for five businesses, all built and passed the strict validator and the colour audit with no notes:
+
+| Business | Option A | Option B | Option C |
+|---|---|---|---|
+| Bar Colón (hospitality, photo) | `masthead \| split`, coast | `centered \| band`, sticker | `bar \| split`, mediterranean |
+| Bar La Esquina (hospitality, no photo) | `centered \| band`, orchard | `masthead \| band`, sticker | `centered \| band`, coast, other forms |
+| Clínica Dental Sonrisa (clinic, facts) | `bar \| editorial`, desk | `masthead \| stack`, coast | `masthead \| stack`, desk |
+| Asesoría Martín (professional, facts) | `bar \| editorial`, estate | `masthead \| stack`, noir | `masthead \| editorial`, estate |
+| Cuadrante (SaaS) | `bar \| band`, noir | `centered \| stack`, swiss | `centered \| band`, cobalt |
+
 **Baseline (before layout variants).** Each blueprint's home, with its first theme suggestion and every composition in order, gave a different run of middle sections but always the same `bar | stack` opening, and every site of the same blueprint was identical:
 
 | Blueprint | Signature |

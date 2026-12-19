@@ -3,6 +3,8 @@
 
     python3 -B -m unittest tests.test_layouts
 """
+import contextlib
+import io
 import json
 import shutil
 import subprocess
@@ -10,6 +12,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -99,6 +102,72 @@ class TestSiteLayout(test_site.TemplateCopy):
         self.assertEqual(missing.returncode, 1)
         self.assertIn('there is no source page "nope.html"', missing.stderr)
         self.assertEqual(before, {p: p.read_bytes() for p in (self.root / 'src').rglob('*') if p.is_file()})
+
+
+class TestDesignReview(unittest.TestCase):
+    @staticmethod
+    def layout(header, hero, *sections):
+        return {'header': header, 'pages': {'index.html': {'hero': hero, 'sections': [
+            {'name': name, 'variant': variant, 'shape': shape} for name, variant, shape in sections]}}}
+
+    def test_the_default_header_and_hero_together_are_noted(self):
+        notes = layouts.design_review(self.layout('bar', 'stack', ('features', 'default', 'cards')))
+        self.assertEqual(len(notes), 1)
+        self.assertIn('(bar | stack)', notes[0]['note'])
+        self.assertIn('design.py options', notes[0]['hint'])
+
+    def test_one_of_them_changed_is_enough(self):
+        self.assertEqual(layouts.design_review(self.layout('centered', 'stack')), [])
+        self.assertEqual(layouts.design_review(self.layout('bar', 'split')), [])
+
+    def test_a_run_of_three_cards_is_noted_with_a_section_that_has_variants(self):
+        notes = layouts.design_review(self.layout(
+            'masthead', 'band', ('services', 'default', 'cards'), ('features', 'default', 'cards'),
+            ('testimonials', 'default', 'cards')))
+        self.assertEqual(len(notes), 1)
+        self.assertIn('sections 1-3 are all cards (services, features, testimonials)', notes[0]['note'])
+        self.assertIn('variant features VARIANT --page src/pages/index.html', notes[0]['hint'])
+
+    def test_running_text_and_short_runs_are_not_noted(self):
+        text = [('custom', 'custom', 'text')] * 6
+        self.assertEqual(layouts.design_review(self.layout('bar', 'split', *text)), [])
+        two = [('features', 'default', 'cards')] * 2
+        self.assertEqual(layouts.design_review(self.layout('bar', 'split', *two)), [])
+
+    def test_a_run_of_custom_sections_gets_a_general_hint(self):
+        notes = layouts.design_review(self.layout('bar', 'split', *[('custom', 'custom', 'cards')] * 3))
+        self.assertIn('rework one of them', notes[0]['hint'])
+
+
+class TestDesignReviewCommand(test_site.TemplateCopy):
+    def run_review(self, *argv):
+        import check_site
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), mock.patch.object(check_site, 'REPO', self.root):
+            code = check_site.main(['--design-review', *argv])
+        return code, out.getvalue()
+
+    def test_it_never_fails_and_changes_nothing(self):
+        before = {p: p.read_bytes() for p in (self.root / 'src').rglob('*') if p.is_file()}
+        code, text = self.run_review()
+        self.assertEqual(code, 0)
+        self.assertIn('index.html: bar | stack | cards cards band text text', text)
+        self.assertIn('the look most generated sites share', text)
+        self.assertNotIn('legal-notice', text.split('\n\n', 2)[-1])   # running text is not a note
+        self.assertEqual(before, {p: p.read_bytes() for p in (self.root / 'src').rglob('*') if p.is_file()})
+
+    def test_a_new_header_clears_the_generic_note(self):
+        design.apply_header(self.root, 'centered')
+        code, text = self.run_review()
+        self.assertEqual(code, 0)
+        self.assertIn('No notes', text)
+
+    def test_it_is_not_combined_with_readiness(self):
+        import check_site
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()), \
+                mock.patch.object(check_site, 'REPO', self.root):
+            self.assertEqual(check_site.main(['--readiness', '--design-review']), 1)
 
 
 if __name__ == '__main__':

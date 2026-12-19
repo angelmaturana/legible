@@ -22,6 +22,7 @@ The `Box` class exposes the common frame, section, row, paragraph and finding-li
 | `python3 legible/check_site.py --readiness` | Unified build, technical, publication and legal-readiness report |
 | `python3 legible/check_site.py --prelaunch` | Focused prepublication audit |
 | `python3 legible/check_site.py --legal-review` | Legal-page and source-integration inventory |
+| `python3 legible/check_site.py --design-review` | Layout signatures and notes on resemblance to the generic look (advisory) |
 
 The readiness text report is framed in the same way as the build report. When `run_all.py` requests the actual source build report, the build frame is printed first and the readiness frame follows it. The temporary fixture-build output is not presented as the project's real build report.
 

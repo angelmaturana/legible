@@ -128,6 +128,17 @@ def build_options(blueprint, theme=None, material=(), omit=None, action=None, co
     if rng is None:
         first = {'theme': plan['theme']['name'], 'header': plan['header']['name'], 'hero': plan['hero']['name']}
 
+    def generic(option):
+        return (option['header'], option['hero']) == layouts.GENERIC_LOOK
+
+    # No option repeats the generic opening (bar | stack) when the blueprint offers another header or hero.
+    avoid_generic = len(headers) > 1 or len(heroes) > 1
+    if avoid_generic and generic(first):
+        if len(heroes) > 1:
+            first['hero'] = min((h for h in heroes if h != layouts.DEFAULT_HERO), key=hero_rank.get)
+        else:
+            first['header'] = min((h for h in headers if h != layouts.DEFAULT_HEADER), key=header_rank.get)
+
     candidates = []
     for theme_name in themes:
         for header_name in headers:
@@ -144,6 +155,8 @@ def build_options(blueprint, theme=None, material=(), omit=None, action=None, co
     unique, seen = [], set()
     for option in candidates:
         key = (option['theme'], option['header'], option['hero'], json.dumps(option['forms'], sort_keys=True))
+        if avoid_generic and generic(option):
+            continue
         if key not in seen:
             seen.add(key)
             unique.append(option)

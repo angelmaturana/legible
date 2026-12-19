@@ -87,6 +87,7 @@ python3 -B -m unittest discover tests
 python3 legible/check_site.py --readiness --minify --strict  # one build + unified release checks
 python3 legible/check_site.py --legal-review               # focused source inventory; not a compliance verdict
 python3 legible/check_site.py --prelaunch                  # focused publication-only audit for an existing dist/
+python3 legible/check_site.py --design-review              # notes on resemblance to the generic look; never fails
 ```
 
 In `starter` mode the readiness command exits 1 by design (`PREVIEW READY — PUBLICATION PENDING`): the publication gate is locked until a real domain and `production` mode exist. That is not a failure to fix. Report the status as shown and do not change `project_mode`, `site_url` or any check to make it exit 0.

@@ -966,7 +966,16 @@ class TestPageRhythm(unittest.TestCase):
     def test_omitted_sections_do_not_count_as_neighbours(self):
         plan = design.build_design_plan('professional', omit={'team-profiles': 'no team page'})
         features = next(s for s in plan['sections'] if s.get('composition') == 'features')
-        self.assertIsNone(features['variant'], 'facts and faq are lists; features follows them as cards')
+        # faq (a list) now comes before features, so the omitted team (cards) is not its neighbour; features changes
+        # only because the next section, metrics, is also cards and has no other form.
+        self.assertEqual(features['variant_reason'], 'the next section is also cards and has no other form')
+
+    def test_a_section_changes_when_the_next_repeats_it_and_cannot_change(self):
+        forms = layouts.choose_forms(
+            [{'kind': 'composition', 'composition': 'features'}, {'kind': 'composition', 'composition': 'metrics'}],
+            'text', layouts.composition_shapes())
+        self.assertEqual([f['shape'] for f in forms], ['columns', 'cards'])
+        self.assertEqual(forms[1]['variant'], None)
 
     def test_rhythm_findings_report_runs_of_three(self):
         self.assertEqual(layouts.rhythm_findings(['cards', 'cards', 'cards', 'text', 'list', 'list']),

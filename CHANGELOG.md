@@ -43,6 +43,7 @@ The design release: twelve themes, ten page blueprints and twenty section compos
 
 ### Added
 
+- Design review: `check_site.py --design-review` prints each page's layout signature and notes, without failing, a home page with the default header and hero together and runs of three or more sections with the same shape. `plan` and `options` no longer propose `bar` with `stack` together while the blueprint offers another header or hero, and a composition takes another form when the next section repeats its shape and has none.
 - The business name seeds the visual options (`options --name`, by default `site_name`; `--seed` asks for another set): the same business always gets the same options and two businesses of the same kind get different ones, always within the blueprint's choices.
 - Visual options: `design.py options BLUEPRINT --preview` proposes three looks (A safest, B most different, C in between), each a theme, a header layout, a hero layout and section forms from the blueprint's own choices, and writes static previews to the git-ignored `intake/previews/` so the owner chooses by looking. `AGENTS.md` and the intake guide make this the step where the owner picks the look.
 - Composition variants: `features`, `gallery`, `testimonials`, `price-list` and `steps` have other forms (`add --variant`, `design.py variant`), each a modifier class plus its rules in the composition's block. `plan` gives every section a shape and picks a variant when a section would repeat its neighbour's shape, and prints the page's layout signature.
