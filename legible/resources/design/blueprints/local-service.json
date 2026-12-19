@@ -53,6 +53,7 @@
     "terminal"
   ],
   "header_options": ["bar", "masthead"],
+  "hero_options": ["editorial", "split", "stack"],
   "sections": [
     {
       "id": "hero",

@@ -28,6 +28,7 @@ import layouts  # noqa: E402
 
 THEMES = design.names('themes')
 HEADERS = design.names('headers')
+HEROES = design.names('heroes')
 COMPOSITIONS = design.names('compositions')
 BLUEPRINTS = design.blueprint_names()
 HOME = Path('src') / 'pages' / 'index.html'
@@ -702,6 +703,142 @@ for _header in HEADERS:
     globals().update(headed(_header))
 
 
+
+class TestHeroLayouts(test_site.TemplateCopy):
+    """Hero layouts restructure the section with id="hero" and keep its text; their CSS is one block per layout."""
+
+    def css(self):
+        return (self.root / 'src' / 'css' / 'site.css').read_text(encoding='utf-8')
+
+    def home(self):
+        return (self.root / HOME).read_text(encoding='utf-8')
+
+    def test_the_catalogue_has_four_hero_layouts_with_their_header(self):
+        self.assertEqual(HEROES, ['band', 'editorial', 'split', 'stack'])
+        shared = {'section', 'button', 'primary', 'secondary', 'lead', 'eyebrow'}
+        for slug in HEROES:
+            with self.subTest(hero=slug):
+                template, rules, fields = design.read_hero(slug)
+                for key in ('hero', 'summary', 'use', 'avoid', 'shape'):
+                    self.assertTrue(fields.get(key), f'heroes/{slug}.html: "{key}:" missing in the header')
+                self.assertIn(fields['shape'], layouts.SHAPES)
+                self.assertIn(fields.get('requires'), (None, *design.HERO_REQUIREMENTS))
+                self.assertEqual(bool(rules), slug != 'stack')
+                self.assertEqual(design.HERO_SAMPLE in template, bool(fields.get('requires')),
+                                 'a layout with sample parts states what it requires, and the other way round')
+                self.assertNotRegex(template, r'<script|\sstyle=|\son\w+=|<section')
+                plain = re.sub(r'/\*.*?\*/', '', rules, flags=re.S)
+                self.assertNotRegex(plain, r'#[0-9A-Fa-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|color-mix)\(')
+                self.assertNotRegex(plain, r'font-family:')
+                own = set(re.findall(r'\.([A-Za-z_][\w-]*)', plain))
+                self.assertEqual(sorted(c for c in own - shared if not c.startswith('hero')), [])
+                self.assertEqual(sorted(c for c in own - shared if c != f'hero--{slug}' and c.startswith('hero--')), [])
+
+    def test_every_layout_keeps_the_text_and_stack_gives_back_the_page_and_the_stylesheet(self):
+        page, css = self.home(), self.css()
+        heading = re.search(r'<h1>.*?</h1>', page).group(0)
+        for slug in HEROES:
+            with self.subTest(hero=slug):
+                design.apply_hero(self.root, slug, HOME)
+                home = self.home()
+                self.assertIn(heading, home)
+                self.assertEqual(home.count('id="hero"'), 1)
+                self.assertEqual(f'hero--{slug}' in home, slug != 'stack')
+                self.assertEqual('SAMPLE COPY: hero' in home, slug in ('split', 'editorial'))
+                self.assertEqual(layouts.site_layout(self.root)['pages']['index.html']['hero'], slug)
+                self.assertEqual(self.css().count(layouts.HERO_PREFIX), 0 if slug == 'stack' else 1)
+        self.assertEqual(self.home(), page)
+        self.assertEqual(self.css(), css)
+
+    def test_written_content_beside_the_text_is_only_dropped_when_asked(self):
+        design.apply_hero(self.root, 'split', HOME)
+        design.apply_hero(self.root, 'editorial', HOME)        # the untouched stand-in photograph goes quietly
+        self.assertNotIn('hero-media', self.home())
+        home = self.home().replace('First fact', 'Opening hours')
+        (self.root / HOME).write_text(home, encoding='utf-8')
+        before = (self.home(), self.css())
+        with self.assertRaises(design.Problem) as caught:
+            design.apply_hero(self.root, 'band', HOME)
+        self.assertIn('Opening hours', str(caught.exception))
+        self.assertEqual((self.home(), self.css()), before)
+        _, left_out = design.apply_hero(self.root, 'band', HOME, drop=True)
+        self.assertIn('Opening hours', left_out)
+        self.assertNotIn('Opening hours', self.home())
+
+    def test_the_blocks_keep_their_order_theme_header_hero_compositions(self):
+        design.add_composition(self.root, 'facts')
+        design.apply_hero(self.root, 'band', HOME)
+        design.apply_header(self.root, 'masthead')
+        design.apply_theme(self.root, 'noir')
+        css = self.css()
+        order = [css.index(design.THEME_OPEN), css.index(layouts.HEADER_OPEN), css.index(layouts.HERO_PREFIX),
+                 css.index(design.COMP_OPEN.format('facts'))]
+        self.assertEqual(order, sorted(order))
+
+    def test_a_page_without_a_hero_section_is_refused_without_writing(self):
+        contact = self.root / 'src' / 'pages' / 'contact' / 'index.html'
+        before = (contact.read_bytes(), self.css())
+        with self.assertRaises(design.Problem):
+            design.apply_hero(self.root, 'band', contact)
+        with self.assertRaises(design.Problem):
+            design.apply_hero(self.root, 'cover', HOME)
+        self.assertEqual((contact.read_bytes(), self.css()), before)
+
+    def test_every_layout_with_every_theme_passes_the_colour_audit(self):
+        base = self.css()
+        for theme in THEMES:
+            decls, rules, _ = design.read_theme(theme)
+            themed = design.themed_css(base, theme, decls, rules)
+            for slug in HEROES:
+                with self.subTest(theme=theme, hero=slug):
+                    css = design.hero_layout_css(themed, {slug} - {'stack'})
+                    report = design.accessibility.audit_stylesheet(css)
+                    self.assertTrue(report.passed, design.accessibility.format_failures(report))
+
+    def test_every_layout_builds_and_passes_the_strict_validator(self):
+        for slug in HEROES:
+            with self.subTest(hero=slug):
+                design.apply_hero(self.root, slug, HOME, drop=True)
+                ok, out = self.build()
+                self.assertTrue(ok, out)
+                self.assertEqual(self.strict_checks(), [])
+
+    def test_the_plan_skips_a_layout_whose_material_the_owner_lacks(self):
+        plan = design.build_design_plan('hospitality')
+        self.assertEqual(plan['hero']['name'], 'band')
+        self.assertEqual([item['name'] for item in plan['hero']['skipped']], ['split', 'editorial'])
+        self.assertIn('Skipped split', design.format_design_plan(plan))
+        self.assertEqual(design.build_design_plan('hospitality', material=['photo'])['hero']['name'], 'split')
+        self.assertEqual(design.build_design_plan('hospitality', material=['facts'])['hero']['name'], 'editorial')
+        explicit = design.build_design_plan('hospitality', hero_slug='stack')['hero']
+        self.assertEqual((explicit['name'], explicit['selection'], explicit['skipped']), ('stack', 'explicit-override', []))
+        with self.assertRaises(design.Problem):
+            design.build_design_plan('hospitality', material=['video'])
+
+    def test_every_blueprint_offers_at_least_two_hero_layouts_and_one_without_material(self):
+        for slug in BLUEPRINTS:
+            with self.subTest(blueprint=slug):
+                options = design.read_blueprint(slug)['hero_options']
+                self.assertGreaterEqual(len(options), 2)
+                self.assertTrue([name for name in options if not design.read_hero(name)[2].get('requires')],
+                                'a site without photographs or facts still gets one of its own options')
+
+
+def heroed(hero):
+    """The stylesheet tests of the base (no dead class, no undefined token) on a copy with `hero` applied."""
+    name = f'TestTemplateStylesheetWithHero{hero.title()}'
+
+    def setUp(self):
+        test_site.TemplateCopy.setUp(self)
+        design.apply_hero(self.root, hero, HOME)
+        self.css = test_site.stylesheet(self.root)
+    return {name: type(name, (test_site.TestTemplateStylesheet,), {'setUp': setUp})}
+
+
+for _hero in HEROES:
+    globals().update(heroed(_hero))
+
+
 class TestCommandLine(unittest.TestCase):
     def run_cli(self, *args, root=None):
         cmd = [sys.executable, '-B', '-I', str(REPO / 'legible' / 'design.py')]
@@ -712,7 +849,7 @@ class TestCommandLine(unittest.TestCase):
     def test_list_names_every_theme_and_composition(self):
         result = self.run_cli('list')
         self.assertEqual(result.returncode, 0, result.stderr)
-        for slug in THEMES + COMPOSITIONS + HEADERS:
+        for slug in THEMES + COMPOSITIONS + HEADERS + HEROES:
             self.assertIn(f'  {slug}', result.stdout)
         self.assertIn('terminal (default)', result.stdout)
         for slug in BLUEPRINTS:
@@ -746,6 +883,20 @@ class TestCommandLine(unittest.TestCase):
             result = self.run_cli('header', 'nope', root=root)
             self.assertEqual(result.returncode, 1)
             self.assertIn('there is no header "nope"', result.stderr)
+
+    def test_hero_on_a_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copytree(test_site.STARTER, root / 'src')
+            result = self.run_cli('hero', 'split', root=root)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('✓ Hero layout split applied', result.stdout)
+            self.assertIn('a real photograph of the business', result.stdout)
+            self.assertIn('hero--split', (root / 'src/pages/index.html').read_text(encoding='utf-8'))
+            result = self.run_cli('hero', 'split', '--page', 'src/pages/contact/index.html', root=root)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn('id="hero"', result.stderr)
+            self.assertIn('Nothing was written', result.stderr)
 
     def test_an_unknown_name_fails_with_a_clear_message(self):
         with tempfile.TemporaryDirectory() as tmp:

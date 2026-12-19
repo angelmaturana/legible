@@ -48,6 +48,7 @@
     "atelier"
   ],
   "header_options": ["centered", "masthead"],
+  "hero_options": ["band", "split", "editorial"],
   "sections": [
     {
       "id": "hero",

@@ -46,6 +46,7 @@
     "terminal"
   ],
   "header_options": ["bar", "centered"],
+  "hero_options": ["stack", "band", "split"],
   "sections": [
     {
       "id": "hero",

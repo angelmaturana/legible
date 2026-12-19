@@ -44,6 +44,7 @@
     "desk"
   ],
   "header_options": ["masthead", "bar"],
+  "hero_options": ["split", "editorial", "stack"],
   "sections": [
     {
       "id": "hero",

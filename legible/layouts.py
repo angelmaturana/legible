@@ -32,8 +32,10 @@ DEFAULT_HEADER = 'bar'
 DEFAULT_HERO = 'stack'
 HEADER_OPEN = '/* ---- 11a. Header layout: '
 HEADER_CLOSE = '/* ---- end of header layout ---- */'
-HERO_OPEN = '/* ---- 11b. Hero layout: '
-HERO_CLOSE = '/* ---- end of hero layout ---- */'
+# One block per hero layout in use (a site can give its home and a landing page different heroes).
+HERO_OPEN = '/* ---- 11b. Hero layout: {} ---- */'
+HERO_CLOSE = '/* ---- end of hero layout: {} ---- */'
+HERO_PREFIX = HERO_OPEN.split('{}')[0]
 _FIELDS = re.compile(r'^\s*(?:/\*|<!--)(.*?)(?:\*/|-->)', re.S)
 
 

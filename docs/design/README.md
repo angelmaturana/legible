@@ -48,12 +48,13 @@ python3 -B -I legible/design.py blueprint show real-estate
 python3 -B -I legible/design.py plan real-estate --format json
 python3 -B -I legible/design.py theme estate
 python3 -B -I legible/design.py header masthead
+python3 -B -I legible/design.py hero split --page src/pages/index.html
 python3 -B -I legible/design.py signature --page index.html
 python3 -B -I legible/design.py add specifications --page src/pages/index.html --after property-title
 python3 -B -I legible/design.py remove specifications
 ```
 
-`blueprint show`, `blueprint validate`, `plan` and `signature` are read-only. `theme`, `header`, `add` and `remove` write only within `src/`; related multi-file writes are staged and rolled back on ordinary I/O failure. Inserted section HTML is marked `SAMPLE COPY` until all sample text, links and image placeholders have been replaced.
+`blueprint show`, `blueprint validate`, `plan` and `signature` are read-only. `theme`, `header`, `hero`, `add` and `remove` write only within `src/`; related multi-file writes are staged and rolled back on ordinary I/O failure. Inserted section HTML is marked `SAMPLE COPY` until all sample text, links and image placeholders have been replaced.
 
 ## Themes (12)
 
@@ -174,6 +175,19 @@ A header layout is pure CSS on the markup of `src/partials/header.html`: `design
 | `masthead` | Logo on its own line, menu below on a ruled line in small capitals | Professionals, clinics, studios, portfolios, estate agents |
 
 Each blueprint lists its `header_options` in order of preference; `plan` proposes the first and accepts `--header NAME`. Applying `bar` removes the block and gives back the stylesheet byte for byte.
+
+### Hero layouts (4)
+
+The hero is still written for the business: eyebrow, heading, lead and the primary action. A hero layout changes only the structure around that text. `design.py hero NAME [--page src/pages/index.html]` rebuilds the section with `id="hero"`: it keeps its attributes and its text, adds the class `hero--NAME` and writes the layout's CSS as one marked block (`Hero layout: NAME`) after the header layout. Applying `stack` gives back the page and the stylesheet byte for byte.
+
+| Layout | Form | Needs |
+|---|---|---|
+| `stack` (default) | One column of text | Nothing |
+| `split` | Text beside one photograph; the photograph goes under the text on mobile | A real photograph of the business (`requires: photo`) |
+| `editorial` | Very large heading, narrow lead, three short facts in a ruled column | Two or three confirmed short facts (`requires: facts`) |
+| `band` | Full-width block in the theme's accent colour, text and buttons inverted | Nothing; every colour pair is one the audit already checks |
+
+The parts a layout adds beside the text (the stand-in photograph, the sample facts) are marked `SAMPLE COPY` for the prelaunch check. When the layout changes, an untouched sample part is dropped quietly; a part already written for the business is kept unless `--drop` is given, and the command prints what it left out. Each blueprint lists its `hero_options`; `plan` proposes the first one whose needs the owner meets (`--has photo`, `--has facts`), reports the ones it skipped and why, and accepts `--hero NAME`.
 
 **Baseline (before layout variants).** Each blueprint's home, with its first theme suggestion and every composition in order, gave a different run of middle sections but always the same `bar | stack` opening, and every site of the same blueprint was identical:
 
