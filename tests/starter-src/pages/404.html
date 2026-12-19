@@ -1,22 +1,20 @@
 ---
-title: Page Not Found | Legible
-description: The requested page is not available. Return to the Legible home page or browse the product documentation.
+title: {{ui_not_found_title}} | {{site_name}}
+description: {{ui_not_found_lead}}
 robots: noindex, follow
 canonical: none
 ---
 
 <main id="main">
-  <section class="inner-hero page-width">
+  <section class="inner-hero page-width" id="not-found">
     <p class="eyebrow">Error 404</p>
-    <h1>This page could not be found.</h1>
-    <p class="lead">The address does not match a page currently published on the Legible website.</p>
+    <h1>{{ui_not_found_heading}}</h1>
+    <p class="lead">{{ui_not_found_lead}}</p>
   </section>
-  <section class="section page-width">
-    <h2>Where to go next</h2>
+  <section class="section page-width" id="next-steps" aria-labelledby="next-steps-title">
+    <h2 id="next-steps-title">{{ui_not_found_next}}</h2>
     <ul>
-      <li><a href="/">Return to the home page</a></li>
-      <li><a href="/documentation/">Read the documentation</a></li>
-      <li><a href="/design/">Explore the design system</a></li>
+      <li><a href="/">{{ui_not_found_home}}</a></li>
     </ul>
   </section>
 </main>

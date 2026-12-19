@@ -18,6 +18,28 @@
     "placement": "hero-and-end",
     "description": "Use a real contact page, email or telephone channel supplied by the organisation."
   },
+  "action_options": [
+    {
+      "kind": "contact",
+      "label": "Make a qualified enquiry"
+    },
+    {
+      "kind": "register",
+      "label": "Enrol through the existing registration page"
+    },
+    {
+      "kind": "visit",
+      "label": "Visit the centre"
+    }
+  ],
+  "entity": {
+    "template": "organization",
+    "types": [
+      "EducationalOrganization",
+      "School",
+      "CollegeOrUniversity"
+    ]
+  },
   "theme_suggestions": [
     "play",
     "swiss",

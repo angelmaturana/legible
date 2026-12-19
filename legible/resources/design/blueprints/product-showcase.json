@@ -19,6 +19,27 @@
     "placement": "hero-and-end",
     "description": "Use a real contact route. Do not create a checkout, cart, stock status or delivery promise."
   },
+  "action_options": [
+    {
+      "kind": "purchase-inquiry",
+      "label": "Ask about a product"
+    },
+    {
+      "kind": "order",
+      "label": "Order through the existing shop"
+    },
+    {
+      "kind": "visit",
+      "label": "Visit the shop or workshop"
+    }
+  ],
+  "entity": {
+    "template": "organization",
+    "types": [
+      "Organization",
+      "Store"
+    ]
+  },
   "theme_suggestions": [
     "orchard",
     "atelier",

@@ -241,3 +241,66 @@ class TestLegalReviewCLI(LegalReviewFixture):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class IdentityNotice(unittest.TestCase):
+    """A non-blocking reminder of the publisher's identity data, with a country pointer where one is known."""
+
+    def notice(self, level='minimal', pages=(), **config):
+        return legal_review.identity_notice({'site_name': 'Bar Colón', **config}, level, pages)
+
+    def test_spain_gets_the_lssi_pointer(self):
+        message = self.notice(country_code='es')['message']
+        self.assertIn('LSSI', message)
+        self.assertIn('minimal', message)
+
+    def test_another_eu_country_gets_the_directive_and_others_only_the_general_reminder(self):
+        self.assertIn('2000/31/EC', self.notice(country_code='FR')['message'])
+        message = self.notice(country_code='US')['message']
+        self.assertNotIn('2000/31/EC', message)
+        self.assertNotIn('LSSI', message)
+
+    def test_it_goes_away_with_full_data_a_decided_legal_notice_or_on_the_legible_website(self):
+        self.assertIsNone(self.notice(level='full'))
+        for review in ('owner-reviewed', 'professional-reviewed', 'not-applicable'):
+            with self.subTest(review=review):
+                self.assertIsNone(self.notice(pages=[{'kind': 'legal-notice', 'review': review}]))
+        self.assertIsNotNone(self.notice(pages=[{'kind': 'legal-notice', 'review': 'pending'}]))
+        self.assertIsNone(self.notice(site_name='Legible'))
+
+    def test_it_never_reads_as_legal_advice(self):
+        self.assertIn('not legal advice', self.notice()['action'])
+
+
+class ThirdPartyChannels(unittest.TestCase):
+    """WhatsApp and external booking, order, registration or demo routes must be named in the privacy policy."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = fixtures.copy_starter(Path(tmp.name) / 'site')
+
+    def channels(self, privacy_extra='', **site):
+        config_path = self.root / 'src/data/site.json'
+        config = json.loads(config_path.read_text(encoding='utf-8'))
+        config.update(site)
+        config_path.write_text(json.dumps(config), encoding='utf-8')
+        page = self.root / 'src/pages/privacy-policy/index.html'
+        page.write_text(page.read_text(encoding='utf-8').replace('</main>', privacy_extra + '</main>'), encoding='utf-8')
+        return {c['label']: c['named_in_privacy_policy'] for c in legal_review.legal_inventory(self.root)['channels']}
+
+    def test_whatsapp_and_external_routes_are_listed(self):
+        found = self.channels(whatsapp_e164='+34600000000', booking_url='https://www.bookings.example/bar')
+        self.assertEqual(found, {'WhatsApp': False, 'www.bookings.example': False})
+
+    def test_the_draft_instruction_does_not_count_as_naming_them(self):
+        self.assertIn('WhatsApp', (self.root / 'src/pages/privacy-policy/index.html').read_text(encoding='utf-8'))
+        self.assertEqual(self.channels(whatsapp_e164='+34600000000'), {'WhatsApp': False})
+
+    def test_a_policy_that_names_them_clears_the_task(self):
+        found = self.channels('<p>We answer on WhatsApp; bookings go through bookings.example.</p>',
+                              whatsapp_e164='+34600000000', booking_url='https://www.bookings.example/bar')
+        self.assertEqual(found, {'WhatsApp': True, 'www.bookings.example': True})
+
+    def test_no_channel_no_entry(self):
+        self.assertEqual(self.channels(), {})

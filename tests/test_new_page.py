@@ -46,7 +46,7 @@ class TestPageWithoutSection(_Base):
         self.make_plain()
         self.assertEqual(kit.strict_findings(self.root), ([], []))
         sitemap = (self.root / 'dist' / 'sitemap.xml').read_text(encoding='utf-8')
-        self.assertIn('https://fixture.test/prices-and-booking/', sitemap)
+        self.assertIn('https://fixture-site.dev/prices-and-booking/', sitemap)
 
     def test_a_page_has_no_article_data_and_the_date_is_the_run_date(self):
         self.make_plain()

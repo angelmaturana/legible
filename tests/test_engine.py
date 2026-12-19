@@ -91,7 +91,7 @@ class TestLoadSite(Project):
     def test_fields(self):
         site = build.load_site(self.root)
         self.assertEqual(site.root, self.root)
-        self.assertEqual(site.site_url, 'https://fixture.test')
+        self.assertEqual(site.site_url, 'https://fixture-site.dev')
         self.assertEqual((site.language, site.lang, site.og_locale, site.in_language),
                          ('en', 'en', 'en_US', 'en-US'))
         self.assertEqual(site.business['@type'], 'Organization')
@@ -139,7 +139,7 @@ class TestClearErrors(Project):
         self.assertIn('must contain a JSON object', self.error(site='[1, 2]'))
 
     def test_invalid_url(self):
-        self.assertIn('SITE_URL must start with https://', self.error(site={'site_url': 'http://fixture.test'}))
+        self.assertIn('SITE_URL must start with https://', self.error(site={'site_url': 'http://fixture-site.dev'}))
 
     def test_first_problem_wins(self):
         self.assertIn('SITE_URL must start with https://', self.error(site={'site_url': 'nope', 'language': 'fr'}))
@@ -170,9 +170,9 @@ class TestBuildWithTheFixture(Project):
                          ['404.html', 'css/site.css', 'index.html', 'robots.txt', 'sitemap.xml'])
         home = (dist / 'index.html').read_text(encoding='utf-8')
         self.assertIn('<h1>Fixture Site</h1>', home)
-        self.assertIn('href="https://fixture.test/"', home)
-        self.assertIn('<loc>https://fixture.test/</loc>', (dist / 'sitemap.xml').read_text(encoding='utf-8'))
-        self.assertIn('Sitemap: https://fixture.test/sitemap.xml', (dist / 'robots.txt').read_text(encoding='utf-8'))
+        self.assertIn('href="https://fixture-site.dev/"', home)
+        self.assertIn('<loc>https://fixture-site.dev/</loc>', (dist / 'sitemap.xml').read_text(encoding='utf-8'))
+        self.assertIn('Sitemap: https://fixture-site.dev/sitemap.xml', (dist / 'robots.txt').read_text(encoding='utf-8'))
 
     def test_out_dir_and_minify(self):
         out = self.root / 'elsewhere'
@@ -202,7 +202,7 @@ class TestBuildWithTheFixture(Project):
         self.assertIn('Fixture Site', (self.root / 'dist' / 'index.html').read_text(encoding='utf-8'))
         second = (Path(other.name) / 'dist' / 'index.html').read_text(encoding='utf-8')
         self.assertIn('Second Site', second)
-        self.assertNotIn('fixture.test', second)
+        self.assertNotIn('fixture-site.dev', second)
 
     def test_the_output_folder_cannot_be_the_project(self):
         with self.assertRaises(common.BuildError) as ctx:
@@ -339,18 +339,18 @@ class TestPageMarkers(Project):
         fixtures.write(self.root, 'src/pages/company/team/index.html',
                        fixtures.page('Team page of the fixture', f'<a href="{{{{page_url}}}}">me</a>{self.LD}', updated='2026-02-03'))
         home, team = self.built(), self.built('company/team/index.html')
-        self.assertIn('<p>https://fixture.test/</p>', home)
-        self.assertEqual(self.jsonld(home, 'https://fixture.test/#webpage')['url'], 'https://fixture.test/')
-        self.assertIn('<a href="https://fixture.test/company/team/">me</a>', team)
-        node = self.jsonld(team, 'https://fixture.test/company/team/#webpage')
-        self.assertEqual((node['url'], node['dateModified']), ('https://fixture.test/company/team/', '2026-02-03'))
+        self.assertIn('<p>https://fixture-site.dev/</p>', home)
+        self.assertEqual(self.jsonld(home, 'https://fixture-site.dev/#webpage')['url'], 'https://fixture-site.dev/')
+        self.assertIn('<a href="https://fixture-site.dev/company/team/">me</a>', team)
+        node = self.jsonld(team, 'https://fixture-site.dev/company/team/#webpage')
+        self.assertEqual((node['url'], node['dateModified']), ('https://fixture-site.dev/company/team/', '2026-02-03'))
 
     def test_page_updated_in_html_and_in_json_ld(self):
         fixtures.write(self.root, 'src/pages/talk/index.html',
                        fixtures.page('Talk page of the fixture', f'<p>Updated {{{{page_updated}}}}</p>{self.LD}', updated='2026-03-04'))
         talk = self.built('talk/index.html')
         self.assertIn('<p>Updated 2026-03-04</p>', talk)
-        self.assertEqual(self.jsonld(talk, 'https://fixture.test/talk/#webpage')['dateModified'], '2026-03-04')
+        self.assertEqual(self.jsonld(talk, 'https://fixture-site.dev/talk/#webpage')['dateModified'], '2026-03-04')
 
     def test_the_url_follows_the_site_url_override(self):
         fixtures.write(self.root, 'src/pages/talk/index.html', fixtures.page('Talk page of the fixture', '<p>{{page_url}}</p>'))
@@ -372,7 +372,7 @@ class TestPageMarkers(Project):
         fixtures.write(self.root, 'src/pages/talk/index.html',
                        '---\ntitle: Talk page of the fixture\ndescription: Talk page description.\nrobots: noindex, follow\n---\n'
                        '<main id="main"><h1>Talk</h1><p>{{page_url}}</p></main>\n')
-        self.assertIn('<p>https://fixture.test/talk/</p>', self.built('talk/index.html'))
+        self.assertIn('<p>https://fixture-site.dev/talk/</p>', self.built('talk/index.html'))
 
     def test_the_markers_are_reserved_values_not_expanded_twice(self):
         fixtures.write(self.root, 'src/pages/talk/index.html',
@@ -387,7 +387,7 @@ class TestPageMarkers(Project):
         fixtures.write(self.root, 'src/pages/talk/index.html', fixtures.page('Talk page of the fixture', body))
         ok, stdout, _ = self.run_build()
         self.assertTrue(ok, stdout)
-        self.assertIn('https://fixture.test/talk/', (self.root / 'dist' / 'sitemap.xml').read_text(encoding='utf-8'))
+        self.assertIn('https://fixture-site.dev/talk/', (self.root / 'dist' / 'sitemap.xml').read_text(encoding='utf-8'))
 
         shutil.move(str(self.root / 'src/pages/talk'), str(self.root / 'src/pages/hablemos'))
         site = {'nav': [{'label': 'Home', 'url': '/'}, {'label': 'Hablemos', 'url': '/hablemos/', 'action': True}]}
@@ -395,11 +395,11 @@ class TestPageMarkers(Project):
         ok, stdout, _ = self.run_build()
         self.assertTrue(ok, stdout)
         page = (self.root / 'dist' / 'hablemos' / 'index.html').read_text(encoding='utf-8')
-        self.assertIn('<p>https://fixture.test/hablemos/</p>', page)
-        self.assertEqual(self.jsonld(page, 'https://fixture.test/hablemos/#webpage')['url'], 'https://fixture.test/hablemos/')
+        self.assertIn('<p>https://fixture-site.dev/hablemos/</p>', page)
+        self.assertEqual(self.jsonld(page, 'https://fixture-site.dev/hablemos/#webpage')['url'], 'https://fixture-site.dev/hablemos/')
         self.assertNotIn('/talk/', page)
         self.assertIn('<a class="nav-link nav-action active" href="/hablemos/" aria-current="page">Hablemos</a>', page)
-        self.assertIn('https://fixture.test/hablemos/', (self.root / 'dist' / 'sitemap.xml').read_text(encoding='utf-8'))
+        self.assertIn('https://fixture-site.dev/hablemos/', (self.root / 'dist' / 'sitemap.xml').read_text(encoding='utf-8'))
 
 
 class TestSitemapOrder(Project):
@@ -410,7 +410,7 @@ class TestSitemapOrder(Project):
         ok, stdout, _ = self.run_build()
         self.assertTrue(ok, stdout)
         text = (self.root / 'dist' / 'sitemap.xml').read_text(encoding='utf-8')
-        return re.findall(r'<loc>https://fixture.test(.*?)</loc>', text)
+        return re.findall(r'<loc>https://fixture-site.dev(.*?)</loc>', text)
 
     def test_home_first_then_by_url_whatever_the_menu_says(self):
         for rel in ('zeta', 'alpha', 'company/team', 'company', 'talk'):
@@ -499,15 +499,15 @@ class TestLlmsPages(Project):
         lines = self.llms()
         self.assertEqual(lines[:3], ['# Fixture Site', '', '> What the site is.'])
         urls = [line.split('](')[1].split(')')[0] for line in lines if line.startswith('- [')]
-        self.assertEqual(urls, ['https://fixture.test/', 'https://fixture.test/company/', 'https://fixture.test/talk/',
-                                'https://fixture.test/alpha/', 'https://fixture.test/zeta/'])
+        self.assertEqual(urls, ['https://fixture-site.dev/', 'https://fixture-site.dev/company/', 'https://fixture-site.dev/talk/',
+                                'https://fixture-site.dev/alpha/', 'https://fixture-site.dev/zeta/'])
 
     def test_titles_and_descriptions_come_resolved_unescaped_and_with_spaces_collapsed(self):
         self.build_llms(site_description='x')
         fixtures.write(self.root, 'src/pages/talk/index.html', fixtures.page(
             'Fish & Chips [menu] | {{site_name}}', description='Fresh "daily" &   more.'))
         line = next(l for l in self.llms() if '/talk/' in l)
-        self.assertEqual(line, '- [Fish & Chips (menu) | Fixture Site](https://fixture.test/talk/): Fresh "daily" & more.')
+        self.assertEqual(line, '- [Fish & Chips (menu) | Fixture Site](https://fixture-site.dev/talk/): Fresh "daily" & more.')
 
     def test_a_page_without_a_description_is_an_error_that_names_it(self):
         self.build_llms(site_description='x')
@@ -716,17 +716,30 @@ class TestInterfaceTexts(Project):
         """Build the fixture (a page with a breadcrumb included) and return the text of everything it wrote."""
         fixtures.make_project(self.root, site=site)
         fixtures.write(self.root, 'src/pages/inner/index.html', fixtures.page('Inner page of the fixture', self.BREADCRUMB))
-        fixtures.write(self.root, 'src/pages/contact/index.html', fixtures.page('Contact page of the fixture', '{{contact_methods}}'))
+        fixtures.write(self.root, 'src/pages/contact/index.html',
+                       fixtures.page('Contact page of the fixture',
+                                     '{{contact_methods}}' + ('{{opening_hours}}' if 'opening_hours' in site else '')))
+        fixtures.write(self.root, 'src/static/llms.txt', '# {{site_name}}\n\n{{llms_details}}\n## {{ui_llms_pages}}\n\n'
+                                                         '{{llms_pages}}\n\n## {{ui_llms_files}}\n')
         ok, stdout, _ = self.run_build()
         self.assertTrue(ok, stdout)
         return {f.relative_to(self.root / 'dist'): f.read_text(encoding='utf-8')
-                for f in (self.root / 'dist').rglob('*.html')}
+                for pattern in ('*.html', '*.txt') for f in (self.root / 'dist').rglob(pattern)}
+
+    # Texts that a normal build cannot publish: llms.txt says there are no indexable pages only when every
+    # page carries noindex (render_llms_pages is tested with it on its own).
+    UNPUBLISHED = {'llms_no_pages'}
+    HOURS = dict(street_address='Calle Real 1', opening_hours=[{'days': ['Mo', 'Tu'], 'opens': '09:00', 'closes': '14:00'}],
+                 opening_hours_closed=True)
 
     def everything(self, **site):
         """The text of every page of two builds: one with email and phone, one with no contact data at all (so
         that every interface text, `contact_empty` included, has a place where it is published)."""
-        with_contact = self.built(contact_email='hello@fixture.test', phone_e164='+34600111222', **site)
-        without_contact = self.built(contact_email='', phone_e164='', **site)
+        with_contact = self.built(contact_email='hello@fixture-site.dev', phone_e164='+34600111222',
+                                  whatsapp_e164='+34600111222', **self.HOURS, **site)
+        # Without a street address llms.txt names the area (city, region) instead.
+        hours = {key: value for key, value in self.HOURS.items() if key != 'street_address'}
+        without_contact = self.built(contact_email='', phone_e164='', **hours, **site)
         return '\n'.join(list(with_contact.values()) + list(without_contact.values()))
 
     def test_every_language_has_the_same_interface_keys(self):
@@ -740,7 +753,8 @@ class TestInterfaceTexts(Project):
         everything = self.everything()
         for key, text in build.UI['en'].items():
             with self.subTest(key=key):
-                self.assertIn(text, everything)
+                if key not in self.UNPUBLISHED:
+                    self.assertIn(text, everything)
 
     def test_spanish_site_gets_the_language_attributes_and_every_text_in_spanish(self):
         pages = self.built(language='es')
@@ -750,7 +764,8 @@ class TestInterfaceTexts(Project):
         everything = self.everything(language='es')
         for key, text in build.UI['es'].items():
             with self.subTest(key=key):
-                self.assertIn(text, everything, 'every interface text must reach the pages')
+                if key not in self.UNPUBLISHED:
+                    self.assertIn(text, everything, 'every interface text must reach the pages')
 
     def test_spanish_site_publishes_no_english_interface_text(self):
         """The content of the fixture is made neutral (no word of the English table in it), so any English text
@@ -864,6 +879,15 @@ class TestRenderContactMarkers(unittest.TestCase):
 class TestContactOptional(Project):
     """Email, phone and WhatsApp are optional: what is not given is not written, so no link is broken."""
 
+    UI_WHATSAPP = build.UI['en']['whatsapp_contact']
+
+    def build_error(self, **site):
+        """The message of the BuildError that `site` causes."""
+        fixtures.make_project(self.root, site=site)
+        with self.assertRaises(common.BuildError) as ctx:
+            self.run_build()
+        return str(ctx.exception)
+
     def everything(self, **site):
         fixtures.make_project(self.root, site=site)
         fixtures.write(self.root, 'src/pages/contact/index.html', fixtures.page('Contact page of the fixture', '{{contact_methods}}'))
@@ -881,12 +905,13 @@ class TestContactOptional(Project):
                 text = self.everything(phone_e164=phone)
                 for forbidden in ('wa.me', 'whatsapp-float', 'tel:'):
                     self.assertNotIn(forbidden, text)
-                self.assertIn('mailto:hello@fixture.test', text)
+                self.assertIn('mailto:hello@fixture-site.dev', text)
 
     def test_without_an_email_there_is_no_mailto(self):
         for email in ('', None, '   '):
             with self.subTest(email=email):
-                text = self.everything(contact_email=email, phone_e164='+34 600 11 22 33')
+                text = self.everything(contact_email=email, phone_e164='+34 600 11 22 33',
+                                       whatsapp_e164='+34 600 11 22 33')
                 self.assertNotIn('mailto:', text)
                 self.assertIn('href="tel:+34600112233"', text)
                 self.assertIn('https://wa.me/34600112233', text)
@@ -903,11 +928,43 @@ class TestContactOptional(Project):
         self.assertIn(build.UI['es']['contact_empty'], text)
         self.assertNotIn(build.UI['en']['contact_empty'], text)
 
-    def test_a_phone_that_is_a_whatsapp_link_gives_whatsapp_but_no_tel(self):
-        text = self.everything(contact_email='', phone_e164='https://wa.me/message/ABC123')
+    def test_a_whatsapp_link_gives_whatsapp_but_no_tel(self):
+        text = self.everything(contact_email='', phone_e164='', whatsapp_e164='https://wa.me/message/ABC123')
         self.assertIn('href="https://wa.me/message/ABC123"', text)
         self.assertIn('whatsapp-float', text)
         self.assertNotIn('tel:', text)
+
+    def test_a_phone_alone_gives_tel_and_never_whatsapp(self):
+        text = self.everything(contact_email='', phone_e164='+34600111222', whatsapp_e164=None)
+        self.assertIn('href="tel:+34600111222"', text)
+        for forbidden in ('wa.me', 'whatsapp-float', self.UI_WHATSAPP):
+            self.assertNotIn(forbidden, text)
+
+    def test_whatsapp_alone_gives_no_tel(self):
+        text = self.everything(contact_email='', phone_e164='', whatsapp_e164='+34600111222')
+        self.assertIn('https://wa.me/34600111222', text)
+        self.assertNotIn('tel:', text)
+
+    def test_phone_and_whatsapp_can_be_different_numbers(self):
+        text = self.everything(contact_email='', phone_e164='+34910000000', whatsapp_e164='+34600111222')
+        self.assertIn('href="tel:+34910000000"', text)
+        self.assertIn('https://wa.me/34600111222', text)
+        self.assertNotIn('wa.me/34910000000', text)
+
+    def test_a_link_in_phone_e164_stops_the_build_with_the_migration(self):
+        self.assertIn('whatsapp_e164', self.build_error(phone_e164='https://wa.me/message/ABC123'))
+
+    def test_phone_display_is_the_text_and_e164_the_link(self):
+        text = self.everything(contact_email='', phone_e164='+34652148546', phone_display='652 14 85 46')
+        self.assertIn('href="tel:+34652148546"', text)
+        self.assertIn('652 14 85 46', text)
+        self.assertNotIn('>+34652148546<', text)
+
+    def test_phone_display_must_be_the_same_number(self):
+        for display in ('652 14 85 47', '+33 652 14 85 46', '85 46'):
+            with self.subTest(display=display):
+                self.assertIn('phone_display', self.build_error(phone_e164='+34652148546', phone_display=display))
+        self.assertIn('phone_e164', self.build_error(phone_e164='', phone_display='652 14 85 46'))
 
 
 class TestOgImageSize(Project):
@@ -1037,7 +1094,7 @@ class TestRunAll(Project):
     def test_all_is_a_build_plus_the_validation_of_the_output(self):
         code, _, _ = self.run_cli('--all')
         self.assertEqual(code, 0)
-        self.run_checks.assert_called_once_with(self.root / 'dist', 'https://fixture.test')
+        self.run_checks.assert_called_once_with(self.root / 'dist', 'https://fixture-site.dev')
         self.assertTrue((self.root / 'dist' / 'index.html').is_file())
 
     def test_all_produces_the_same_output_as_a_minified_build_followed_by_the_validation(self):
@@ -1088,7 +1145,7 @@ class TestRunAll(Project):
         code, _, _ = self.run_cli('--all', '--out', str(out))
         self.assertEqual(code, 0)
         self.assertTrue((out / 'index.html').is_file())
-        self.run_checks.assert_called_once_with(out, 'https://fixture.test')
+        self.run_checks.assert_called_once_with(out, 'https://fixture-site.dev')
 
     def test_example_data_left_is_a_notice_on_stderr_and_never_a_failure(self):
         fixtures.make_project(self.root, site={'site_name': 'Your Business'})
@@ -1479,13 +1536,13 @@ class TestDomain(Project):
         ok, _, _ = self.run_build()
         self.assertTrue(ok)
         everything = read_dist(self.root)
-        self.assertIn('https://fixture.test/', everything['index.html'])
-        self.assertIn('https://fixture.test/sitemap.xml', everything['robots.txt'])
+        self.assertIn('https://fixture-site.dev/', everything['index.html'])
+        self.assertIn('https://fixture-site.dev/sitemap.xml', everything['robots.txt'])
 
     def test_site_url_changes_the_domain_across_the_output(self):
         everything = self.build_with('https://example.org')
         for route, text in everything.items():
-            self.assertNotIn('https://fixture.test', text, f'{route} keeps the default domain')
+            self.assertNotIn('https://fixture-site.dev', text, f'{route} keeps the default domain')
         self.assertIn('<loc>https://example.org/talk/</loc>', everything['sitemap.xml'])
         self.assertIn('https://example.org/sitemap.xml', everything['robots.txt'])
         self.assertIn('<link rel="canonical" href="https://example.org/">', everything['index.html'].replace('"/>', '">'))
@@ -1503,8 +1560,8 @@ class TestDomain(Project):
     def test_empty_site_url_falls_back_to_site_json(self):
         """An empty SITE_URL (common in CI panels) must behave as if it were not set."""
         everything = self.build_with('')
-        self.assertIn('https://fixture.test/', everything['index.html'])
-        self.assertIn('https://fixture.test/sitemap.xml', everything['robots.txt'])
+        self.assertIn('https://fixture-site.dev/', everything['index.html'])
+        self.assertIn('https://fixture-site.dev/sitemap.xml', everything['robots.txt'])
 
     def test_invalid_domain_aborts_with_a_clear_message(self):
         for value in ('http://example.org', 'example.org'):
@@ -1517,7 +1574,7 @@ class TestDomain(Project):
         """Only {{site_url}} and {{page_url}} give the domain: a build under another one leaves no trace of the first."""
         for f in (self.root / 'src').rglob('*'):
             if f.is_file() and f.name != 'site.json':
-                self.assertNotIn('fixture.test', f.read_text(encoding='utf-8'), f.relative_to(self.root).as_posix())
+                self.assertNotIn('fixture-site.dev', f.read_text(encoding='utf-8'), f.relative_to(self.root).as_posix())
 
 
 class TestMarkers(Project):
@@ -1546,7 +1603,7 @@ class TestMarkers(Project):
         ok, stdout, _ = self.run_build()
         self.assertTrue(ok, stdout)
         talk = read_dist(self.root)['talk/index.html']
-        self.assertIn('<p>https://fixture.test/talk/ 2026-04-05 Talk page of the fixture Description of Talk page of the fixture.</p>', talk)
+        self.assertIn('<p>https://fixture-site.dev/talk/ 2026-04-05 Talk page of the fixture Description of Talk page of the fixture.</p>', talk)
         self.assertNotIn('{{', talk)
 
     def test_a_stray_marker_next_to_page_markers_is_the_one_reported(self):
@@ -1654,7 +1711,7 @@ class TestMainNodeType(Project):
         return next(n for n in data['@graph'] if str(n.get('@id', '')).endswith('/#business'))
 
     def validator_says_main_node_is_missing(self):
-        errors, _ = check_site.run_checks(self.root / 'dist', 'https://fixture.test')
+        errors, _ = check_site.run_checks(self.root / 'dist', 'https://fixture-site.dev')
         return any('missing main node' in message for _, message in errors)
 
     def test_the_first_type_of_every_class_is_published_as_the_type_of_the_main_node(self):
@@ -1700,7 +1757,7 @@ class TestMainNodeType(Project):
             self.assertNotIn(key, node)
         self.assertNotIn('None', home)
         self.assertIn('Fixture City, Fixture Region', home)
-        self.assertIn('hello@fixture.test', home)
+        self.assertIn('hello@fixture-site.dev', home)
 
 
 class TestSpecialCharactersAndReports(Project):
@@ -1720,7 +1777,7 @@ class TestSpecialCharactersAndReports(Project):
         return (self.root / 'dist' / rel).read_text(encoding='utf-8')
 
     def errors(self):
-        errors, _ = check_site.run_checks(self.root / 'dist', 'https://fixture.test')
+        errors, _ = check_site.run_checks(self.root / 'dist', 'https://fixture-site.dev')
         return [message for _, message in errors]
 
     def test_quotes_and_ampersand_in_the_name_are_escaped_in_html_and_intact_in_the_json_ld(self):
@@ -1779,15 +1836,15 @@ class TestSpecialCharactersAndReports(Project):
         ok, stdout, _ = self.run_build()
         self.assertTrue(ok, stdout)
         text = self.dist(f'{slug}/index.html')
-        self.assertIn(f'rel="canonical" href="https://fixture.test/{slug}/"', text)
-        self.assertIn(f'property="og:url" content="https://fixture.test/{slug}/"', text)
+        self.assertIn(f'rel="canonical" href="https://fixture-site.dev/{slug}/"', text)
+        self.assertIn(f'property="og:url" content="https://fixture-site.dev/{slug}/"', text)
         self.assertNotIn('my--page', text)
 
     def test_an_internal_http_link_is_an_error(self):
         self.build_ok()
         page = self.root / 'dist' / 'index.html'
         page.write_text(page.read_text(encoding='utf-8').replace(
-            '</main>', '<p><a href="http://fixture.test/">c</a></p></main>', 1), encoding='utf-8')
+            '</main>', '<p><a href="http://fixture-site.dev/">c</a></p></main>', 1), encoding='utf-8')
         self.assertTrue(any('http instead of https' in m for m in self.errors()), self.errors())
 
 
@@ -1816,7 +1873,7 @@ class TestContactEmailMarker(Project):
     def test_with_an_email_the_marker_is_printed(self):
         ok, stdout, _ = self.build_page('<p>Write to {{contact_email}}.</p>')
         self.assertTrue(ok, stdout)
-        self.assertIn('Write to hello@fixture.test.', (self.root / 'dist' / 'legal' / 'index.html').read_text(encoding='utf-8'))
+        self.assertIn('Write to hello@fixture-site.dev.', (self.root / 'dist' / 'legal' / 'index.html').read_text(encoding='utf-8'))
 
     def test_another_empty_marker_is_not_an_error(self):
         ok, stdout, _ = self.build_page('<p>Based in {{location}}.</p>', city='', region='')

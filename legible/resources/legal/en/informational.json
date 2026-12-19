@@ -1,0 +1,121 @@
+{
+    "_about": "Base text for the most common case: an informational website without forms, user accounts, analytics, cookies or embedded third-party content, contacted by email, phone or WhatsApp. `design.py legal en --informational` writes it in place of the [CONFIRM: ...] notes; the sections left out keep them. It is a starting point to check with the owner, not legal advice. A paragraph may be {\"if\": key or [keys], \"text\": \"...\"}: it is written only when one of those site.json keys has a value ({\"unless\": ...} only when none has). {third_party} names WhatsApp and the hosts of the external booking, order, registration or demo links. {channels} lists the contact channels site.json sets, with the words of \"_channels\".",
+    "_channels": {
+        "contact_email": "email",
+        "phone_e164": "phone",
+        "whatsapp_e164": "WhatsApp",
+        "or": " or ",
+        "none": "the website's contact details"
+    },
+    "legal-notice": {
+        "description": "Legal notice of {{site_name}}: who runs this website, terms of use and applicable law.",
+        "lead": "Who runs {{site_name}} and the terms that apply to this website.",
+        "comment": "SAMPLE COPY: base text for an informational website without forms, accounts, analytics or cookies. Confirm it with the owner, complete the confirmation markers left and remove this comment.",
+        "owner-title": [
+            "These are the details that identify who runs this website."
+        ],
+        "activity-title": [
+            "This website gives information about {{site_name}}: what it offers, where to find it and how to get in touch. Nothing is sold or contracted through the website."
+        ],
+        "terms-title": [
+            "Anyone can read this website freely and without signing up. It has no forms, user accounts, purchases or bookings of its own. The information it shows, such as opening hours or services, is a guide and may change: if in doubt, confirm it through the contact in section 1."
+        ],
+        "ip-title": [
+            "The texts, images, logos and design of this website belong to its owner or are used with their authors' permission. They may be linked to and quoted with the source named; any other use needs prior permission."
+        ],
+        "liability-title": [
+            "The owner tries to keep the information correct and up to date, but it may contain mistakes or become outdated. The website may be unavailable for a while because of maintenance or technical causes outside the owner's control."
+        ],
+        "external-title": [
+            "This website is hosted by an outside provider, which processes technical connection data, such as the IP address, to serve the pages. It loads no third-party content inside its pages. Links to third-party services open outside the website and are governed by those services' own terms."
+        ],
+        "changes-title": [
+            "The owner may update this notice when the website or the law changes. The date of the last review is at the end of this page. For any question, use the contact in section 1."
+        ]
+    },
+    "privacy-policy": {
+        "description": "Privacy policy of {{site_name}}: what data is processed when you get in touch, why, and how to exercise your rights.",
+        "lead": "How {{site_name}} processes the personal data of people who visit this website or contact its owner.",
+        "comment": "SAMPLE COPY: base text for an informational website without forms, accounts, analytics or cookies. Confirm it with the owner, complete the confirmation markers left and remove this comment.",
+        "controller-title": [
+            "The controller of the personal data processed through this website is the owner named above."
+        ],
+        "purposes-title": [
+            "This website has no forms, user accounts or analytics tools. Personal data is only processed when someone chooses to get in touch, by {channels}, and only to answer their enquiry."
+        ],
+        "data-title": [
+            "The data processed is what the person gives when they get in touch, such as their name, their contact details and the content of their message. The hosting provider also logs technical connection data, such as the IP address, to serve and protect the website."
+        ],
+        "bases-title": [
+            "Enquiries are answered with the consent of the person who gets in touch and, when the enquiry comes before an order or a purchase, to take steps they ask for before a contract. The hosting provider's technical logs rely on the legitimate interest in keeping the website available and secure."
+        ],
+        "recipients-title": [
+            "No data is passed on to third parties unless the law requires it. The website's hosting provider processes data on the controller's behalf, as a processor.",
+            {
+                "if": "contact_email",
+                "text": "The email provider also processes, as a processor, the messages received by email."
+            }
+        ],
+        "channels-title": [
+            {
+                "if": [
+                    "whatsapp_e164",
+                    "booking_url",
+                    "order_url",
+                    "registration_url",
+                    "demo_url"
+                ],
+                "text": "If you use {third_party}, that provider processes your data under its own privacy terms. The controller uses that data only to answer your enquiry or request and keeps it no longer than needed."
+            },
+            {
+                "unless": [
+                    "whatsapp_e164",
+                    "booking_url",
+                    "order_url",
+                    "registration_url",
+                    "demo_url"
+                ],
+                "text": "This website offers no contact or booking channels run by third parties."
+            }
+        ],
+        "retention-title": [
+            "The data of an enquiry is kept while it is being answered and, afterwards, only as long as needed to deal with possible claims or meet legal obligations. The hosting provider keeps its technical logs for the period it sets."
+        ],
+        "rights-title": [
+            "You can ask for access to your data, its correction or erasure, object to its processing or ask for it to be restricted or ported, through the contact in section 1. If you believe your rights have not been respected, you can complain to the competent data protection authority."
+        ],
+        "security-title": [
+            "The website is served over an encrypted connection (HTTPS) and its pages store no personal data."
+        ],
+        "minors-title": [
+            "This website is not aimed at children and does not ask them for data."
+        ],
+        "changes-title": [
+            "This policy will be updated before the website starts processing data in any other way. The date of the last review is at the end of this page. For any privacy question, use the contact in section 1."
+        ]
+    },
+    "cookie-policy": {
+        "description": "Cookie policy of {{site_name}}: this website sets no cookies and loads no third-party services.",
+        "lead": "Which cookies and similar technologies {{site_name}} uses.",
+        "comment": "SAMPLE COPY: base text for a website without cookies, analytics or embedded third-party content. Check it on the deployed site, confirm it with the owner and remove this comment.",
+        "technologies-title": [
+            "This website sets no cookies of its own or of third parties, and uses no local storage, pixels, analytics or advertising tools."
+        ],
+        "inventory-title": [
+            "There are no cookies or similar technologies to list.",
+            "[CONFIRM: check on the deployed site, with the browser's tools, that neither the website nor its hosting sets cookies. If any appears, list it here and remove this marker.]"
+        ],
+        "third-party-title": [
+            "This website loads no third-party content inside its pages, such as maps, videos or social media buttons. Links to outside services open outside the website."
+        ],
+        "consent-title": [
+            "As no cookies or optional technologies are used, there is no need to ask for consent or show a cookie banner."
+        ],
+        "manage-title": [
+            "You can block or delete cookies in your browser's settings. This website works the same with them blocked."
+        ],
+        "changes-title": [
+            "If the website starts using cookies or third-party services, this policy will be updated first. For any question, use the contact in the legal notice."
+        ]
+    }
+}

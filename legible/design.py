@@ -25,6 +25,8 @@ src/ and never touches the build, the validator or the tests. The catalogue stat
 composition is sample copy to replace with what the user gave.
 """
 import argparse
+from html import escape as html_escape
+import datetime
 import json
 import os
 import re
@@ -33,6 +35,7 @@ import sys
 import tempfile
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import urlsplit
 
 # The script is intentionally runnable with Python's isolated mode (-I), which removes the
 # working directory from sys.path. Add only its own trusted module directory for this sibling import.
@@ -56,6 +59,31 @@ THEME_CLOSE = '/* ---- end of theme ---- */'
 COMP_OPEN = '/* ---- 12. Composition: {} ---- */'
 COMP_CLOSE = '/* ---- end of composition: {} ---- */'
 HEADER_RE = re.compile(r'^\s*(?:/\*|<!--)(.*?)(?:\*/|-->)', re.S)
+
+
+ENTITY_TEMPLATES = LEGIBLE / 'resources' / 'entity'
+# Legal drafts per language: resources/legal/<language>/<route>/index.html, each with its `legal_page` kind.
+LEGAL_DRAFTS = LEGIBLE / 'resources' / 'legal'
+SCHEMA_TYPE = re.compile(r'[A-Z][A-Za-z]+$')
+
+# The primary action a page can lead to, and the site.json keys that can carry its real route: the action is
+# only honest when at least one of them is set (an empty list means no channel is needed, e.g. viewing work).
+# `booking_url`, `order_url`, `registration_url` and `demo_url` are optional text keys of site.json.
+ACTIONS = {
+    'contact': ('a real contact channel', ('contact_email', 'phone_e164', 'whatsapp_e164')),
+    'quote': ('a real channel to request a quote', ('contact_email', 'phone_e164', 'whatsapp_e164')),
+    'booking': ('an existing booking route: a booking link, or a channel that takes bookings',
+                ('booking_url', 'phone_e164', 'whatsapp_e164', 'contact_email')),
+    'visit': ('the street address of a place that can be visited', ('street_address',)),
+    'call': ('a phone number that takes calls', ('phone_e164',)),
+    'order': ('an existing order route: a shop or delivery link, or a channel that takes orders',
+              ('order_url', 'phone_e164', 'whatsapp_e164')),
+    'purchase-inquiry': ('a channel to ask about a product, or an existing shop link',
+                         ('contact_email', 'phone_e164', 'whatsapp_e164', 'order_url')),
+    'register': ('an existing registration or sign-up page', ('registration_url',)),
+    'demo': ('an existing scheduler link, or an email that books demonstrations', ('demo_url', 'contact_email')),
+    'view-work': ('published work on the site itself', ()),
+}
 
 
 class Problem(Exception):
@@ -571,8 +599,8 @@ def read_blueprint(slug, catalogue=CATALOGUE):
     if not isinstance(data, dict):
         raise Problem(f'blueprints/{slug}.json must contain a JSON object')
 
-    required_keys = {'version', 'name', 'summary', 'for', 'primary_goal', 'primary_action',
-                     'theme_suggestions', 'sections', 'avoid'}
+    required_keys = {'version', 'name', 'summary', 'for', 'primary_goal', 'primary_action', 'action_options',
+                     'entity', 'theme_suggestions', 'sections', 'avoid'}
     missing = sorted(required_keys - set(data))
     unknown = sorted(set(data) - required_keys)
     if missing:
@@ -599,8 +627,28 @@ def read_blueprint(slug, catalogue=CATALOGUE):
     action_keys = {'kind', 'label', 'placement', 'description'}
     if not isinstance(action, dict) or set(action) != action_keys:
         raise Problem(f'blueprints/{slug}.json: "primary_action" must contain exactly {", ".join(sorted(action_keys))}')
-    if action.get('kind') not in ('contact', 'quote', 'booking', 'visit', 'purchase-inquiry'):
+    if action.get('kind') not in ACTIONS:
         raise Problem(f'blueprints/{slug}.json: primary_action.kind is not supported')
+    options = data['action_options']
+    if not isinstance(options, list) or not options:
+        raise Problem(f'blueprints/{slug}.json: "action_options" must be a non-empty list')
+    for option in options:
+        if (not isinstance(option, dict) or set(option) != {'kind', 'label'} or option['kind'] not in ACTIONS
+                or not isinstance(option['label'], str) or not option['label'].strip()):
+            raise Problem(f'blueprints/{slug}.json: each action option needs a supported "kind" and a "label" '
+                          f'(kinds: {", ".join(ACTIONS)})')
+    option_kinds = [option['kind'] for option in options]
+    if len(set(option_kinds)) != len(option_kinds):
+        raise Problem(f'blueprints/{slug}.json: an action kind is repeated in "action_options"')
+    if action['kind'] not in option_kinds:
+        raise Problem(f'blueprints/{slug}.json: primary_action.kind must be one of its action_options')
+    entity = data['entity']
+    if (not isinstance(entity, dict) or set(entity) != {'template', 'types'}
+            or not (ENTITY_TEMPLATES / f'{entity.get("template")}.json').is_file()
+            or not isinstance(entity['types'], list) or not entity['types']
+            or not all(isinstance(t, str) and SCHEMA_TYPE.fullmatch(t) for t in entity['types'])):
+        raise Problem(f'blueprints/{slug}.json: "entity" needs an existing "template" '
+                      f'({", ".join(entity_template_names())}) and a list of Schema.org "types"')
     if action.get('placement') not in ('hero-and-end', 'end'):
         raise Problem(f'blueprints/{slug}.json: primary_action.placement must be hero-and-end or end')
     for key in ('label', 'description'):
@@ -713,13 +761,55 @@ def show_blueprint(slug, output_format='text', catalogue=CATALOGUE):
     return '\n'.join(lines)
 
 
-def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE):
+def entity_template_names():
+    return sorted(path.stem for path in ENTITY_TEMPLATES.glob('*.json'))
+
+
+def parse_omissions(items):
+    """`["gallery=no photos yet", ...]` -> {"gallery": "no photos yet"}; every item needs an id and a reason."""
+    omitted = {}
+    for item in items or []:
+        section_id, _, reason = str(item).partition('=')
+        if not section_id.strip() or not reason.strip():
+            raise Problem(f'--omit "{item}" needs a section id and a reason: --omit gallery="no photos yet"')
+        omitted[section_id.strip()] = reason.strip()
+    return omitted
+
+
+def route_status(action_kind, config):
+    """Which site.json keys can carry the action's route, and which of them the project already sets."""
+    _need, keys = ACTIONS[action_kind]
+    if config is None:
+        return list(keys), None
+    return list(keys), [key for key in keys if str(config.get(key) or '').strip()]
+
+
+def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE, action=None, omit=None, config=None,
+                      schema_type=None):
     """Resolve a blueprint into one ordered theme + section plan for an AI author.
 
     This is deliberately read-only. It combines existing catalogue contracts; it does not generate HTML,
-    select facts, decide whether optional evidence exists, or modify the target site.
+    select facts, decide whether optional evidence exists, or modify the target site. `action` chooses one of the
+    blueprint's action options (the owner's real conversion, not the blueprint's default); `omit` maps the ids
+    of conditional sections left out to the reason, so the proposal can show them; `config` (site.json) lets the
+    plan say whether the action's route already exists; `schema_type` is the Schema.org type that matches the
+    owner's activity. Without it the entity command leaves the type for the agent to choose: the first type of
+    the list is not a default (a bar is not a Restaurant).
     """
     blueprint = read_blueprint(blueprint_slug, catalogue)
+    options = {option['kind']: option for option in blueprint['action_options']}
+    if action is not None and action not in options:
+        raise Problem(f'the {blueprint_slug} blueprint has no "{action}" action. Its options: {", ".join(options)}')
+    if schema_type is not None and schema_type not in blueprint['entity']['types']:
+        if not re.fullmatch(r'[A-Z][A-Za-z]+', schema_type):
+            raise Problem(f'"{schema_type}" is not a Schema.org type name (e.g. BarOrPub)')
+    omitted = omit or {}
+    section_ids = {section['id']: section for section in blueprint['sections']}
+    for section_id in omitted:
+        if section_id not in section_ids:
+            raise Problem(f'--omit {section_id}: the blueprint has no such section ({", ".join(section_ids)})')
+        if section_ids[section_id]['required']:
+            raise Problem(f'--omit {section_id}: that section is required')
     suggestions = list(blueprint['theme_suggestions'])
     selected_theme = suggestions[0] if theme_slug is None else theme_slug
     _, _, theme_fields, _ = _theme_metadata(selected_theme, catalogue)
@@ -744,7 +834,22 @@ def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE):
                 f'Use the {source["composition"]} composition only when the conditions below are supported. '
                 'Place it in this order relative to the preceding section.'
             )
+        if source['id'] in omitted:
+            section['status'] = 'omitted'
+            section['omitted_because'] = omitted[source['id']]
         planned_sections.append(section)
+
+    if action is None:
+        primary = dict(blueprint['primary_action'])
+        primary['selection'] = 'blueprint-default'
+    else:
+        default = blueprint['primary_action']
+        primary = {'kind': action, 'label': options[action]['label'], 'placement': default['placement'],
+                   'description': f'Lead to {ACTIONS[action][0]}. Do not imply a route that does not exist.',
+                   'selection': 'owner-confirmed'}
+    keys, configured = route_status(primary['kind'], config)
+    primary['route_keys'] = keys
+    primary['route_configured'] = configured
 
     return {
         'plan_version': 1,
@@ -762,7 +867,12 @@ def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE):
             'recommended_by_blueprint': selected_theme in suggestions,
             'suggestions_in_preference_order': suggestions,
         },
-        'primary_action': dict(blueprint['primary_action']),
+        'primary_action': primary,
+        'action_options': [dict(option, needs=ACTIONS[option['kind']][0]) for option in blueprint['action_options']],
+        'entity': {'template': blueprint['entity']['template'], 'types': list(blueprint['entity']['types']),
+                   'type': schema_type,
+                   'command': f'python3 -B -I legible/design.py entity {blueprint["entity"]["template"]} '
+                              f'--type {schema_type or "<the type that matches the activity>"}'},
         'avoid': list(blueprint['avoid']),
         'sections': planned_sections,
         'authoring_rules': [
@@ -773,6 +883,8 @@ def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE):
             'The owner-provided brand, logo, palette or explicit visual direction takes precedence over theme suggestions.',
             'Use the existing design.py add command with --before/--after to place chosen compositions in the planned order.',
             'Keep one primary action and use only a contact or booking route that actually exists.',
+            'Choose the action with the owner (--action): the blueprint default is a starting point, not a fact.',
+            'Show the omitted conditional sections and why in the proposal (--omit id="reason").',
         ],
     }
 
@@ -791,14 +903,33 @@ def format_design_plan(plan):
         f'Theme selection: {theme["selection"]}' +
         ('' if theme['recommended_by_blueprint'] else ' (explicit override; not in this blueprint’s suggestions)'),
         'Other theme suggestions: ' + ', '.join(theme['suggestions_in_preference_order']),
-        f'Primary action: {action["label"]} ({action["kind"]}; {action["placement"]})',
+        f'Primary action: {action["label"]} ({action["kind"]}; {action["placement"]}; {action["selection"]})',
         f'    {action["description"]}',
+    ]
+    if action['route_keys']:
+        if action['route_configured'] is None:
+            lines.append('    Route: one of ' + ', '.join(action['route_keys']) + ' in site.json')
+        elif action['route_configured']:
+            lines.append('    Route configured: ' + ', '.join(action['route_configured']))
+        else:
+            lines.append('    ⚠ No route yet: set one of ' + ', '.join(action['route_keys'])
+                         + ' in site.json, or choose another action')
+    lines.append('Action options (--action): ' + '; '.join(
+        f'{option["kind"]} = {option["label"]}' for option in plan['action_options']))
+    lines.append(f'Main entity: {plan["entity"]["template"]} template, @type one of '
+                 + ', '.join(plan['entity']['types']))
+    lines.append(f'    {plan["entity"]["command"]}')
+    lines += [
         '',
         'Ordered page structure:',
     ]
+    omitted = [section for section in plan['sections'] if section['status'] == 'omitted']
     for section in plan['sections']:
+        if section['status'] == 'omitted':
+            continue
         name = section.get('composition') or section.get('label') or section['kind']
-        lines.append(f'{section["order"]:02d}. {section["kind"].upper()} — {name} [{section["status"]}]')
+        label = f'{section["id"]} ({name})' if section.get('id') and section['id'] != name else name
+        lines.append(f'{section["order"]:02d}. {label} [{section["status"]}]')
         lines.append(f'    {section["purpose"]}')
         if section.get('include_if'):
             lines.append('    Include if: ' + '; '.join(section['include_if']))
@@ -808,11 +939,270 @@ def format_design_plan(plan):
             lines.append('    Catalogue use: ' + section['catalogue_use'])
         if section.get('catalogue_avoid'):
             lines.append('    Catalogue avoid: ' + section['catalogue_avoid'])
+    if omitted:
+        lines.extend(['', 'Omitted sections:'])
+        lines.extend(f'- {section["id"]} ({section.get("composition") or section["kind"]}): '
+                     f'{section["omitted_because"]}' for section in omitted)
     lines.extend(['', 'Avoid:'])
     lines.extend(f'- {item}' for item in plan['avoid'])
     lines.extend(['', 'Authoring rules:'])
     lines.extend(f'- {rule}' for rule in plan['authoring_rules'])
     return '\n'.join(lines)
+
+
+def write_entity(root, template, schema_type=None):
+    """Replace src/data/entity.json with a catalogue template, optionally refining the main node's @type."""
+    if template not in entity_template_names():
+        raise Problem(f'there is no entity template "{template}". Available: {", ".join(entity_template_names())}')
+    if schema_type is not None and not SCHEMA_TYPE.fullmatch(schema_type):
+        raise Problem(f'"{schema_type}" is not a Schema.org type name (for example Restaurant, Dentist)')
+    nodes = json.loads((ENTITY_TEMPLATES / f'{template}.json').read_text(encoding='utf-8'))
+    if schema_type:
+        nodes[0]['@type'] = schema_type
+    root = Path(root).resolve()
+    target = root / 'src' / 'data' / 'entity.json'
+    # A Person is named as the person, not as the brand: "Marta Vidal", not "Marta Vidal Photography".
+    if nodes[0].get('@type') == 'Person':
+        site_path = root / 'src' / 'data' / 'site.json'
+        try:
+            config = json.loads(site_path.read_text(encoding='utf-8')) if site_path.is_file() else {}
+        except ValueError:
+            config = {}
+        if _has(config, 'legal_name'):
+            nodes[0]['name'] = '{{legal_name}}'
+    _assert_safe_project_paths(root, [target])
+    _write_transaction([(target, json.dumps(nodes, ensure_ascii=False, indent=2) + '\n')])
+    return target
+
+
+PROVISIONAL_LOGO = 'legible:provisional-logo'
+
+
+def _root_tokens(css):
+    """The custom properties of :root in a stylesheet: {'--text': '#123456', ...}."""
+    found = ROOT_RE.search(css)
+    return dict((name, value.strip()) for name, value in DECL_RE.findall(found.group(1))) if found else {}
+
+
+def provisional_logo(name, text_color, accent_color, font_stack):
+    """A typographic SVG logo: the name in the theme's display font and text colour, over a short accent rule.
+
+    The text is drawn by each visitor's system font, so its shape changes from one device to another: it is not
+    stretched to a fixed width (that distorted it wherever the theme's fonts were missing); the box is wide
+    enough for wide fonts and a narrower font leaves space on the right. The root carries a marker that readiness reports until the owner's own logo replaces it."""
+    name = ' '.join(str(name).split())
+    if not name:
+        raise Problem('site.json has no site_name to write in the logo')
+    size = 64
+    width = max(2, round(len(name) * size * 0.64))
+    height = round(size * 1.5)
+    font = html_escape(font_stack.replace('"', "'"), quote=True)
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="100%" height="100%" '
+            f'role="img" aria-label="{html_escape(name, quote=True)}" data-legible="{PROVISIONAL_LOGO}">'
+            f'<title>{html_escape(name)}</title>'
+            f'<text x="0" y="{round(size * 0.95)}" '
+            f'font-family="{font}" font-size="{size}" font-weight="700" fill="{html_escape(text_color, quote=True)}">'
+            f'{html_escape(name)}</text>'
+            f'<rect x="0" y="{round(size * 1.2)}" width="{round(size * 1.2)}" height="{round(size * 0.12)}" '
+            f'fill="{html_escape(accent_color, quote=True)}"/></svg>\n')
+
+
+def write_provisional_logo(root):
+    """Replace src/static/images/logo.svg with a provisional logo made from site_name and the active theme."""
+    root = Path(root).resolve()
+    css_path, site_path = root / 'src' / 'css' / 'site.css', root / 'src' / 'data' / 'site.json'
+    target = root / 'src' / 'static' / 'images' / 'logo.svg'
+    _assert_safe_project_paths(root, [target])
+    try:
+        tokens = _root_tokens(css_path.read_text(encoding='utf-8'))
+        config = json.loads(site_path.read_text(encoding='utf-8'))
+    except (OSError, ValueError) as exc:
+        raise Problem(f'cannot read the stylesheet or site.json: {exc}') from exc
+    missing = [token for token in ('--text', '--accent', '--font-display') if token not in tokens]
+    if missing:
+        raise Problem(f'src/css/site.css has no {", ".join(missing)} in :root')
+    svg = provisional_logo(config.get('site_name', ''), tokens['--text'], tokens['--accent'], tokens['--font-display'])
+    _write_transaction([(target, svg)])
+    return target
+
+
+def legal_languages():
+    return sorted(path.name for path in LEGAL_DRAFTS.iterdir() if path.is_dir())
+
+
+# Identity lines of the legal drafts that print a site.json value. A draft published with one of them empty
+# would fail the build (`{{contact_email}}`) or print an empty line, so `legal` leaves those lines out. Without a
+# `site_url` the preview builds on the reserved https://legible.invalid origin, which must not be printed either.
+LEGAL_DRAFT_FIELDS = ('legal_name', 'legal_tax_id', 'legal_address', 'contact_email', 'site_url')
+# Third-party channels the privacy base text names: WhatsApp and the hosts of the external action links.
+THIRD_PARTY_KEYS = ('whatsapp_e164', 'booking_url', 'order_url', 'registration_url', 'demo_url')
+LEGAL_FIELD_LINE = re.compile(r'^[ \t]*<li>.*\{\{(' + '|'.join(LEGAL_DRAFT_FIELDS) + r')\}\}.*</li>\n', re.M)
+CONFIRM_LINE = re.compile(r'^([ \t]*)<p>\[CONFIRM:[^\]]*\]</p>\n', re.M)
+
+
+# The contact line of the legal drafts links every channel site.json sets, in this order.
+LEGAL_CONTACT_LINKS = (
+    ('contact_email', '<a href="mailto:{{contact_email}}">{{contact_email}}</a>'),
+    ('phone_e164', '<a href="tel:+{{phone_digits}}">{{phone_display}}</a>'),
+    ('whatsapp_e164', '<a href="{{whatsapp_link}}">WhatsApp</a>'),
+)
+
+
+def _has(config, key):
+    return bool(str(config.get(key) or '').strip())
+
+
+def fit_legal_draft(text, config):
+    """Leave out the identity lines whose site.json value is empty. The contact line links every channel that
+    exists (email, phone, WhatsApp), and goes only when there is none. Without `legal_name`, a list that would
+    name nobody (the controller of the privacy policy) names the site instead. Returns the text and the fields
+    left out or replaced."""
+    left_out = []
+    names_the_site = re.search(r'<li>.*\{\{site_name\}\}.*</li>', text)
+
+    def fit(match):
+        key = match.group(1)
+        if key == 'contact_email':
+            links = [link for channel, link in LEGAL_CONTACT_LINKS if _has(config, channel)]
+            if links:
+                return match.group(0).replace('{{contact_email}}', ' · '.join(links))
+        elif _has(config, key):
+            return match.group(0)
+        elif key == 'legal_name' and not names_the_site:
+            left_out.append(key)
+            return match.group(0).replace('{{legal_name}}', '{{site_name}}')
+        left_out.append(key)
+        return ''
+    return LEGAL_FIELD_LINE.sub(fit, text), left_out
+
+
+def legal_channels(config, words):
+    """`{channels}` of the base text: the contact channels site.json sets, as `words` names them."""
+    names = [words[key] for key, _link in LEGAL_CONTACT_LINKS if _has(config, key)]
+    if not names:
+        return words['none']
+    return names[0] if len(names) == 1 else ', '.join(names[:-1]) + words['or'] + names[-1]
+
+
+def third_party_channels(config, words):
+    """`{third_party}` of the base text: WhatsApp and the hosts of the external action links site.json sets."""
+    names = []
+    for key in THIRD_PARTY_KEYS:
+        value = str(config.get(key) or '').strip()
+        if not value:
+            continue
+        name = 'WhatsApp' if key == 'whatsapp_e164' else urlsplit(value).hostname or value
+        if name not in names:
+            names.append(name)
+    return names[0] if len(names) == 1 else ', '.join(names[:-1]) + words['or'] + names[-1] if names else ''
+
+
+def hosting_hint(config):
+    """The hosting provider that site_url shows, to name in the transfers section, or ''."""
+    host = re.sub(r'^https?://', '', str(config.get('site_url') or '')).split('/')[0].lower()
+    if host.endswith(('.workers.dev', '.pages.dev')):
+        return 'Cloudflare'
+    if host.endswith('.netlify.app'):
+        return 'Netlify'
+    if host.endswith('.vercel.app'):
+        return 'Vercel'
+    if host.endswith('.github.io'):
+        return 'GitHub Pages'
+    return ''
+
+
+def read_legal_base(language):
+    """The base text of `language` for an informational site (no forms, accounts, analytics or cookies)."""
+    path = LEGAL_DRAFTS / language / 'informational.json'
+    if not path.is_file():
+        raise Problem(f'there is no informational base text in "{language}"')
+    return json.loads(path.read_text(encoding='utf-8'))
+
+
+def _condition(config, paragraph):
+    """Whether a conditional paragraph `{"if": key or [keys]}` / `{"unless": ...}` is written."""
+    keys = paragraph.get('if', paragraph.get('unless'))
+    keys = [keys] if isinstance(keys, str) else keys
+    found = any(_has(config, key) for key in keys)
+    return found if 'if' in paragraph else not found
+
+
+def apply_legal_base(text, base, config=None, words=None):
+    """Write the base text of one draft: its description, lead and SAMPLE COPY comment, and, in each section
+    the base names, its paragraphs in place of the [CONFIRM: ...] notes. Other sections keep their notes.
+    Values are HTML written by hand; they may hold markers such as {{site_name}}. A paragraph that is
+    `{"if": key, "text": ...}` is written only when site.json (`config`) sets that key, and `{channels}` lists
+    the contact channels it sets, with `words` (the `_channels` of the base file)."""
+    config = config or {}
+    if 'description' in base:
+        text = re.sub(r'^description: .*$', lambda m: 'description: ' + base['description'], text, count=1, flags=re.M)
+    if 'lead' in base:
+        text = re.sub(r'<p class="lead">.*?</p>', lambda m: f'<p class="lead">{base["lead"]}</p>', text, count=1)
+        text = re.sub(r'^[ \t]*<p class="page-note">.*?</p>\n', '', text, count=1, flags=re.M)
+    if 'comment' in base:
+        text = re.sub(r'<!-- SAMPLE COPY:.*?-->', lambda m: f'<!-- {base["comment"]} -->', text, count=1)
+    for section, paragraphs in base.items():
+        if section in ('description', 'lead', 'comment'):
+            continue
+        paragraphs = [p['text'] if isinstance(p, dict) else p for p in paragraphs
+                      if not isinstance(p, dict) or _condition(config, p)]
+        if words:
+            paragraphs = [p.replace('{channels}', legal_channels(config, words))
+                          .replace('{third_party}', third_party_channels(config, words)) for p in paragraphs]
+        found = re.search(r'aria-labelledby="' + re.escape(section) + r'">.*?</section>', text, re.S)
+        if not found:
+            raise Problem(f'the base text names section "{section}", which the draft does not have')
+        body, first = found.group(0), CONFIRM_LINE.search(found.group(0))
+        if first:
+            indent = first.group(1)
+            written = ''.join(f'{indent}<p>{paragraph}</p>\n' for paragraph in paragraphs)
+            body = body[:first.start()] + written + CONFIRM_LINE.sub('', body[first.end():])
+        text = text[:found.start()] + body + text[found.end():]
+    return text
+
+
+def install_legal_drafts(root, language, informational=False):
+    """Copy the three legal drafts of `language` into src/pages/ at that language's routes, unpublished and
+    pending review, without the identity lines site.json leaves empty. `informational` writes the base text
+    for an informational site in place of most [CONFIRM: ...] notes. Nothing is overwritten: an existing folder
+    stops the command before anything is written. Returns the files written and the fields left out."""
+    if language not in legal_languages():
+        raise Problem(f'there are no legal drafts in "{language}". Available: {", ".join(legal_languages())}')
+    root = Path(root).resolve()
+    sources = sorted((LEGAL_DRAFTS / language).glob('*/index.html'))
+    targets = [root / 'src' / 'pages' / source.parent.name / 'index.html' for source in sources]
+    _assert_safe_project_paths(root, targets)
+    taken = [target.parent.relative_to(root).as_posix() for target in targets if target.parent.exists()]
+    if taken:
+        raise Problem(f'{", ".join(taken)} already exist; rename or remove them first')
+    site_path = root / 'src' / 'data' / 'site.json'
+    try:
+        config = json.loads(site_path.read_text(encoding='utf-8')) if site_path.is_file() else {}
+    except ValueError as exc:
+        raise Problem(f'src/data/site.json is not valid JSON: {exc}') from exc
+    base = read_legal_base(language) if informational else {}
+    today = datetime.date.today().isoformat()
+    writes, left_out = [], []
+    for source, target in zip(sources, targets):
+        text = source.read_text(encoding='utf-8')
+        text = re.sub(r'^updated: .*$', f'updated: {today}', text, count=1, flags=re.M)
+        if informational:
+            text = apply_legal_base(text, base.get(source.parent.name, {}), config, base.get('_channels'))
+        text, fields = fit_legal_draft(text, config)
+        left_out += [field for field in fields if field not in left_out]
+        writes.append((target, text))
+    created = []
+    try:
+        for target in targets:
+            target.parent.mkdir()
+            created.append(target.parent)
+        _write_transaction(writes)
+    except BaseException:
+        for folder in reversed(created):
+            if folder.is_dir() and not any(folder.iterdir()):
+                folder.rmdir()
+        raise
+    return targets, left_out
 
 
 def show_blueprint_list(catalogue=CATALOGUE):
@@ -857,6 +1247,19 @@ def parse_args(argv):
     plan.add_argument('blueprint')
     plan.add_argument('--theme', help="use an explicit theme instead of the blueprint's first suggestion")
     plan.add_argument('--format', choices=('text', 'json'), default='text')
+    plan.add_argument('--action', help="the owner's real primary action, one of the blueprint's action options")
+    plan.add_argument('--type', dest='schema_type',
+                      help="the Schema.org @type that matches the owner's activity, for the entity command")
+    plan.add_argument('--omit', action='append', metavar='ID=REASON',
+                      help='a conditional section left out and why (repeatable), shown in the proposal')
+    sub.add_parser('logo', help='write a provisional typographic logo from site_name and the active theme')
+    legal = sub.add_parser('legal', help="add the three legal drafts in a language at that language's routes")
+    legal.add_argument('language')
+    legal.add_argument('--informational', action='store_true',
+                       help='write the base text of an informational site: no forms, accounts, analytics or cookies')
+    e = sub.add_parser('entity', help='replace src/data/entity.json with a catalogue template')
+    e.add_argument('template')
+    e.add_argument('--type', dest='schema_type', help='the Schema.org @type of the main node (e.g. BarOrPub)')
     b = sub.add_parser('blueprint', help='inspect the page-structure catalogue (read-only)')
     blueprint_commands = b.add_subparsers(dest='blueprint_command', required=True)
     blueprint_commands.add_parser('list', help='list available page blueprints')
@@ -873,7 +1276,13 @@ def run(args):
         show_list()
         return 0
     if args.command == 'plan':
-        plan = build_design_plan(args.blueprint, args.theme)
+        config_path = root / 'src' / 'data' / 'site.json'
+        try:
+            config = json.loads(config_path.read_text(encoding='utf-8')) if config_path.is_file() else None
+        except (OSError, ValueError):
+            config = None
+        plan = build_design_plan(args.blueprint, args.theme, action=args.action,
+                                 omit=parse_omissions(args.omit), config=config, schema_type=args.schema_type)
         if args.format == 'json':
             print(json.dumps(plan, ensure_ascii=False, indent=2))
         else:
@@ -888,6 +1297,39 @@ def run(args):
             return 0
         valid = validate_blueprints()
         print(f'✓ {len(valid)} page blueprints valid; all theme and composition references resolve.')
+        return 0
+    if args.command == 'logo':
+        path = write_provisional_logo(root)
+        print(f'  wrote {path.relative_to(root.resolve()).as_posix()}')
+        print("✓ Provisional logo written. It is live text in the visitor's system fonts, so it looks slightly "
+              "different on each device; readiness lists it until the owner's own logo replaces it. Re-run this "
+              'command after changing the theme.')
+        return 0
+    if args.command == 'legal':
+        paths, left_out = install_legal_drafts(root, args.language, args.informational)
+        for path in paths:
+            print(f'  wrote {path.relative_to(root.resolve()).as_posix()}')
+        if left_out:
+            print(f'  left out the lines of {", ".join(left_out)}: empty in src/data/site.json (without legal_name '
+                  'the privacy controller is the site name). Write them there and add the lines back if the owner '
+                  'confirms them.')
+        host = hosting_hint(json.loads((root / 'src' / 'data' / 'site.json').read_text(encoding='utf-8')))
+        if host:
+            print(f'  site_url is hosted by {host}: name it in the privacy policy (recipients and international '
+                  'transfers) once the owner confirms it.')
+        if args.informational:
+            print('  wrote the base text of an informational site (no forms, accounts, analytics or cookies). '
+                  'Confirm every sentence with the owner; the [CONFIRM: ...] notes left still need facts.')
+        print('✓ Legal drafts added, unpublished and pending review. Remove the drafts of the other language if '
+              'they are not needed, then run: python3 legible/check_site.py --legal-review')
+        return 0
+    if args.command == 'entity':
+        path = write_entity(root, args.template, args.schema_type)
+        print(f'  wrote {path.relative_to(root.resolve()).as_posix()}')
+        print('✓ Main entity replaced. Every empty value is left out of the JSON-LD; fill only confirmed facts.')
+        if '"Person"' in path.read_text(encoding='utf-8') and '{{site_name}}' in path.read_text(encoding='utf-8'):
+            print('  A Person is named after the person: set legal_name in site.json and re-run, or write the '
+                  'name in entity.json, if the site name is a brand ("Marta Vidal Photography").')
         return 0
     if args.command == 'theme':
         changed = apply_theme(root, args.name)

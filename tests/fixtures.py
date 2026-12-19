@@ -70,10 +70,10 @@ body { margin: 0; color: var(--text); background: var(--bg); }
 """
 
 SITE = {
-    'site_url': 'https://fixture.test',
+    'site_url': 'https://fixture-site.dev',
     'site_name': 'Fixture Site',
     'language': 'en',
-    'contact_email': 'hello@fixture.test',
+    'contact_email': 'hello@fixture-site.dev',
     'city': 'Fixture City',
     'region': 'Fixture Region',
     'nav': [
@@ -121,9 +121,10 @@ HOME = (
     '<main id="main"><h1>{{site_name}}</h1><p>Visit {{site_url}}/.</p></main>\n'
 )
 NOT_FOUND = (
-    '---\ntitle: Page not found in the fixture\ndescription: The fixture 404 page.\n'
+    '---\ntitle: {{ui_not_found_title}} | {{site_name}}\ndescription: {{ui_not_found_lead}}\n'
     'robots: noindex, follow\ncanonical: none\nupdated: 2026-01-01\n---\n'
-    '<main id="main"><h1>404</h1></main>\n'
+    '<main id="main"><h1>{{ui_not_found_heading}}</h1><p>{{ui_not_found_lead}}</p>'
+    '<h2>{{ui_not_found_next}}</h2><p><a href="/">{{ui_not_found_home}}</a></p></main>\n'
 )
 
 
@@ -200,7 +201,7 @@ def make_project(root, site=None, entity=None):
 # A complete project for which `run_checks` reports NOTHING: the base of the rule table in
 # `test_validator_rules.py`. Independent of `src/` (a site adapted by a client does not change it).
 
-CLEAN_SITE_URL = 'https://fixture.test'
+CLEAN_SITE_URL = 'https://fixture-site.dev'
 
 CLEAN_LAYOUT = (
     '<!doctype html>\n<html lang="{{lang}}" dir="ltr">\n<head>\n<meta charset="utf-8">\n'
@@ -286,7 +287,9 @@ def make_clean_project(root):
     write(root, 'src/pages/404.html', NOT_FOUND)
     write(root, 'src/static/robots.txt', 'User-agent: *\nAllow: /\n\nSitemap: {{site_url}}/sitemap.xml\n')
     write(root, 'src/static/llms.txt', '# {{site_name}}\n\n> {{site_description}}\n\n## Pages\n\n{{llms_pages}}\n')
-    write_bytes(root, 'src/static/favicon.ico', b'\x00\x00\x01\x00')
+    # An ICO directory with the 16, 32 and 48 px entries the brand contract asks for (no image data needed).
+    write_bytes(root, 'src/static/favicon.ico', b'\x00\x00\x01\x00\x03\x00' + b''.join(
+        bytes([size, size]) + bytes(14) for size in (16, 32, 48)))
     write_bytes(root, 'src/static/images/apple-touch-icon.png', png_header(180, 180))
     write_bytes(root, 'src/static/images/og-image.jpg', jpeg_header(1200, 630))
     return root

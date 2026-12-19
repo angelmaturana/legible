@@ -20,6 +20,29 @@
     "placement": "hero-and-end",
     "description": "Use only confirmed contact channels and do not imply a free consultation unless the owner confirms it."
   },
+  "action_options": [
+    {
+      "kind": "contact",
+      "label": "Arrange an enquiry or consultation"
+    },
+    {
+      "kind": "call",
+      "label": "Call the office"
+    },
+    {
+      "kind": "booking",
+      "label": "Book a consultation through an existing route"
+    }
+  ],
+  "entity": {
+    "template": "local-business",
+    "types": [
+      "ProfessionalService",
+      "AccountingService",
+      "LegalService",
+      "LocalBusiness"
+    ]
+  },
   "theme_suggestions": [
     "desk",
     "swiss",

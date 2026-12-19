@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "about": "Text and brand files of the Legible website that src/ ships as its base. Readiness reports any of them in a site that is no longer the Legible website (site_name other than Legible). tests/test_residue.py keeps this list aligned with tests/starter-src/.",
+  "phrases": [
+    "Legible — Python Static Site Generator",
+    "A clear, testable path from source files to a static website.",
+    "Legible Documentation",
+    "Understand the project. Build with confidence.",
+    "Getting Started with Legible",
+    "Build and preview the real Legible project.",
+    "Legible Design System: Themes and Layouts",
+    "One engine. Twelve visual identities. A flexible page system.",
+    "Legible Architecture and Build Pipeline",
+    "A transparent pipeline from source to verified output.",
+    "Legible Capabilities and Limitations",
+    "A focused static generator, with deliberate boundaries.",
+    "A Python static-site generator for clear, accessible and inspectable websites"
+  ],
+  "legacy_phrases": [
+    "Page Not Found | Legible",
+    "published on the Legible website",
+    "Return to the Legible home page",
+    "**Type:** Static-site generator",
+    "Python 3.10+ and the standard library"
+  ],
+  "brand_files": {
+    "src/static/images/logo.svg": "35b8fb96bfaaff3bd060dd5e7c8d5b71cda1094e911e6580a1a9f2b636e8600b",
+    "src/static/images/og-image.jpg": "568e03e065f289058cc8a1b08adb490c7fa1c69b34e04dae0559059f91688354",
+    "src/static/images/apple-touch-icon.png": "966e1ed7575f92f0a538a243c63d6e895c799509c79913dcdae226c48fc41dd9",
+    "src/static/favicon.ico": "6c31431d141d03b1058a74665b0dde72bd7067591d72f9d2ba819c278b175eaa"
+  }
+}

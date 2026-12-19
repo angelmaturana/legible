@@ -20,6 +20,30 @@
     "placement": "hero-and-end",
     "description": "Use a real phone number or contact route supplied by the owner. Never fabricate availability or response times."
   },
+  "action_options": [
+    {
+      "kind": "quote",
+      "label": "Call or request a quote"
+    },
+    {
+      "kind": "call",
+      "label": "Call now"
+    },
+    {
+      "kind": "contact",
+      "label": "Send a message"
+    }
+  ],
+  "entity": {
+    "template": "local-business",
+    "types": [
+      "HomeAndConstructionBusiness",
+      "Plumber",
+      "Electrician",
+      "HVACBusiness",
+      "LocalBusiness"
+    ]
+  },
   "theme_suggestions": [
     "desk",
     "coast",

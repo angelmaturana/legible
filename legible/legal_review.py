@@ -22,7 +22,7 @@ LEGAL_PAGES = {
     'cookie-policy': 'Cookie policy',
 }
 LEGAL_IDENTITY_FIELDS = ('legal_name', 'legal_tax_id', 'legal_address', 'legal_jurisdiction')
-CONTACT_FIELDS = ('contact_email', 'phone_e164')
+CONTACT_FIELDS = ('contact_email', 'phone_e164', 'whatsapp_e164')
 SAMPLE_VALUES = {
     'legal_name': 'Your legal name',
     'legal_tax_id': 'Your registration number',
@@ -287,6 +287,64 @@ def detect_integrations(root):
     return sorted(output, key=lambda x: (x['category'], x['label']))
 
 
+REVIEWED_OR_NOT_APPLICABLE = {'owner-reviewed', 'professional-reviewed', 'not-applicable'}
+EU_COUNTRIES = frozenset('AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK'.split())
+# Where a country has a well-known rule, one sentence pointing to it. Information, never a legal opinion.
+IDENTITY_NOTES = {
+    'ES': 'In Spain, the LSSI (Ley 34/2002, article 10) asks a website that offers goods or services for the '
+          'name or company name, the tax identification number (NIF), an address and a contact email.',
+}
+EU_NOTE = ('In the EU, the e-Commerce Directive (2000/31/EC, article 5) asks an information-society service for '
+           'its name, geographic address, email and, where they apply, its registration and VAT numbers.')
+
+
+def identity_notice(config, data_level, pages=()):
+    """A one-time reminder when the publisher's legal identity is incomplete, or None.
+
+    Many jurisdictions ask a business website to say who is behind it. The reminder never blocks and never says
+    the rule applies: it names what is usually asked for and, for a known country, where the rule is.
+    It disappears once the owner has decided: the legal notice is reviewed or recorded as not applicable. The
+    shipped Legible website (a software project) is left out."""
+    if data_level == 'full' or str(config.get('site_name', '')).strip() == 'Legible':
+        return None
+    if any(page.get('kind') == 'legal-notice' and page.get('review') in REVIEWED_OR_NOT_APPLICABLE for page in pages):
+        return None
+    country = str(config.get('country_code') or '').strip().upper()
+    note = IDENTITY_NOTES.get(country) or (EU_NOTE if country in EU_COUNTRIES else '')
+    message = (f'Publisher identity data is {data_level}: many jurisdictions ask a business website for the legal '
+               'name or company name and a tax or registration number, not only a trade name and a phone.')
+    return {'file': 'src/data/site.json', 'message': message + (f' {note}' if note else ''),
+            'action': 'Ask the owner whether the rule applies and, if so, add legal_name, legal_tax_id, '
+                      'legal_address and legal_jurisdiction. This is information, not legal advice.'}
+
+
+# site.json keys whose value sends visitors to a channel that a third party runs.
+THIRD_PARTY_ROUTES = ('booking_url', 'order_url', 'registration_url', 'demo_url')
+
+
+def third_party_channels(config, pages, root):
+    """Contact or booking channels run by third parties that the site publishes, and whether the privacy policy
+    names each one. WhatsApp is named by "WhatsApp"; an external route by its host name."""
+    channels = []
+    if str(config.get('whatsapp_e164') or '').strip():
+        channels.append(('WhatsApp', 'WhatsApp', 'whatsapp_e164'))
+    for key in THIRD_PARTY_ROUTES:
+        value = str(config.get(key) or '').strip()
+        host = urlsplit(value).hostname if value.startswith('https://') else None
+        if host:
+            channels.append((host, host.removeprefix('www.'), key))
+    privacy_text = ''
+    for page in pages:
+        if page.get('kind') == 'privacy-policy' and page.get('exists'):
+            try:
+                # A pending [CONFIRM: ...] instruction is not a disclosure, even when it names the channel.
+                privacy_text += re.sub(r'\[CONFIRM:[^\]]*\]', ' ', read_text(Path(root) / page['file'])).lower()
+            except OSError:
+                pass
+    return [{'label': label, 'source': key, 'named_in_privacy_policy': needle.lower() in privacy_text}
+            for label, needle, key in channels]
+
+
 def legal_inventory(root):
     """Build a structured, non-legal inventory suitable for CLI display or later readiness integration."""
     root = Path(root)
@@ -305,7 +363,7 @@ def legal_inventory(root):
         value = str(config.get(key) or '').strip()
         if not value:
             state = 'missing'
-        elif value == SAMPLE_VALUES[key]:
+        elif value == SAMPLE_VALUES.get(key):
             state = 'example value'
         else:
             state = 'configured; owner confirmation still required'
@@ -322,6 +380,8 @@ def legal_inventory(root):
     return {
         'legal_data_level': data_level,
         'identity': identity,
+        'identity_notice': identity_notice(config, data_level, pages),
+        'channels': third_party_channels(config, pages, root),
         'pages': pages,
         'integrations': integrations,
         'limitations': [
@@ -390,6 +450,9 @@ def format_legal_report(inventory):
     box.section('LEGAL REVIEW INVENTORY')
     box.paragraph('Technical inventory only — not legal advice or a compliance verdict.')
     box.row('Legal data availability', inventory['legal_data_level'].upper())
+    for channel in inventory.get('channels', []):
+        named = 'named in the privacy policy' if channel['named_in_privacy_policy'] else 'NOT named in the privacy policy'
+        box.row('Third-party channel', f"{channel['label']} ({channel['source']}): {named}")
     box.paragraph('(Availability label only; it does not determine which details are legally required.)')
     box.section('OWNER / CONTROLLER INFORMATION')
     for key, state in inventory['identity'].items():

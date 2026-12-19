@@ -19,6 +19,26 @@
     "placement": "hero-and-end",
     "description": "Use the supplied contact details or a real contact page."
   },
+  "action_options": [
+    {
+      "kind": "contact",
+      "label": "Discuss a project"
+    },
+    {
+      "kind": "view-work",
+      "label": "See the work"
+    },
+    {
+      "kind": "quote",
+      "label": "Request a quote"
+    }
+  ],
+  "entity": {
+    "template": "person",
+    "types": [
+      "Person"
+    ]
+  },
   "theme_suggestions": [
     "atelier",
     "swiss",

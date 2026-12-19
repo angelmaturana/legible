@@ -18,6 +18,27 @@
     "placement": "hero-and-end",
     "description": "Use a real demo or contact route. Do not claim that a trial, checkout or free plan exists unless confirmed."
   },
+  "action_options": [
+    {
+      "kind": "contact",
+      "label": "Request a product demonstration"
+    },
+    {
+      "kind": "demo",
+      "label": "Book a demo through the existing scheduler"
+    },
+    {
+      "kind": "register",
+      "label": "Start a trial or sign up through the existing service"
+    }
+  ],
+  "entity": {
+    "template": "software",
+    "types": [
+      "SoftwareApplication",
+      "WebApplication"
+    ]
+  },
   "theme_suggestions": [
     "cobalt",
     "swiss",

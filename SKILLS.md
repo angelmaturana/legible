@@ -338,7 +338,7 @@ Front matter primero; JSON-LD con marcadores (nunca URLs ni fechas a mano); cont
 - **Imágenes:** `alt` real y breve (≤ 125; decorativas, `alt=""`), `width` y `height` siempre, `loading="lazy"` bajo el primer pantallazo, `loading="eager"` + `fetchpriority="high"` solo en el elemento LCP, `decoding="async"`.
 - **Enlaces internos:** rutas **absolutas** con barra final (`/contact/`), nunca `http://`, nunca relativas; las anclas deben existir.
 - **Externos:** `https://`; con `target="_blank"`, siempre `rel="noopener noreferrer"`.
-- **`mailto:` y `tel:` bien formados.** Con teléfono hay enlace `tel:` además del de WhatsApp.
+- **`mailto:` y `tel:` bien formados.** El teléfono (`phone_e164`) da `tel:`; WhatsApp solo aparece con `whatsapp_e164`.
 - **Cada página fuera de menú/pie** necesita ≥ 1 enlace **contextual** desde el `<main>` de otra página.
 - **Datos por marcador** (`{{site_name}}`, `{{contact_email}}`, `{{page_url}}`, `{{ui_*}}`…). Si una página usa `{{contact_email}}` y el email está vacío, el build falla nombrando la página: es intencionado.
 
@@ -371,7 +371,7 @@ Una hoja, *mobile-first*, 10 secciones numeradas: 1 Tokens · 2 Base · 3 Tipogr
 
 ### 9.2 Tokens (`:root`)
 
-La lista vive en el propio `:root` de `site.css`; no la copies aquí. Familias: **superficies** (`--bg*`, `--surface-2`), **líneas** (`--line`, `--edge`, `--nav-line`), **texto** (`--text*`), **marca y estado** (`--accent*`, `--success`, `--warn`, brillos y solapes, `--whatsapp*`), **tipografía** (`--font-*`) y **medidas** (`--header-h`, `--r-*`, `--z-*`, `--gap`, `--hero-top`, `--breadcrumb-*`, `--logo-ratio`). `color-scheme` también se declara en `:root` pero no cuenta como token.
+La lista vive en el propio `:root` de `site.css`; no la copies aquí. Familias: **superficies** (`--bg*`, `--surface-2`), **líneas** (`--line`, `--edge`, `--nav-line`), **texto** (`--text*`), **marca y estado** (`--accent*`, `--success`, `--warn`, brillos y solapes, `--whatsapp*`), **tipografía** (`--font-*`) y **medidas** (`--header-h`, `--r-*`, `--z-*`, `--gap`, `--hero-top`, `--breadcrumb-*`; el tamaño del logo sale de su `viewBox`). `color-scheme` también se declara en `:root` pero no cuenta como token.
 
 **Nombres antiguos prohibidos** (un test falla si reaparecen): `--ink`, `--soft`, `--muted`, `--accent-ink`, `--blue`, `--blue-2`, `--glow-teal`, `--glow-amber`, `--s1`, `--s2`, `--s3`, `--term`, `--deep`, `--deep-line`, `--line-2`, `--green`, `--amber`, `--font-mono`.
 
@@ -391,7 +391,7 @@ La lista vive en el propio `:root` de `site.css`; no la copies aquí. Familias: 
 | Los tests ignoran los **comentarios** CSS (el helper `stylesheet()` los elimina) | Documenta decisiones en comentarios de sección sin disparar reglas |
 | Un solo `@media (forced-colors: active)` con **una sola** regla | No lo amplíes sin cambiar el test |
 | Toda clase se usa en una página o la escribe el motor; todo token se usa y todo uso está definido | **No se puede añadir un token ni una clase “por si acaso”** |
-| `var(--logo-ratio)` exactamente 2 veces fuera de `:root`; prohibido `aspect-ratio: <número>` suelto | Proporción nueva = token nuevo, usado |
+| Las `<img>` del logo llevan `width`/`height` con los marcadores `{{logo_header_*}}` y `{{logo_footer_*}}`; prohibido `aspect-ratio: <número>` suelto | El tamaño sale del `viewBox` de `logo.svg`; no escribas números a mano |
 | `.site-nav` móvil con `overflow-y: auto`, `max-height: calc(100dvh - var(--header-h))` y `overscroll-behavior: contain` | No lo quites |
 
 ### 9.4 Buenas prácticas dentro de esas reglas

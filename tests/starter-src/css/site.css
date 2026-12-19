@@ -76,9 +76,6 @@
   --font-text: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-label: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
 
-  /* Logo proportions (aspect ratio of logo.svg): header and footer reserve the same box */
-  --logo-ratio: 585 / 140;
-
   /* Radius scale */
   --r-sm: 8px;
   --r-md: 12px;
@@ -162,13 +159,15 @@ body {
 img { display: block; max-width: 100%; height: auto; }
 
 a { color: inherit; text-decoration: none; }
-p a, dd a, summary a {
+/* Links inside running text and in content lists (a list of contact channels, for one) must look like links,
+   not only change the cursor (WCAG 1.4.1). Links with a class (buttons, cards, navigation) keep their own style. */
+p a, dd a, summary a, main li > a:not([class]) {
   color: var(--accent);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
-p a:hover, dd a:hover { color: var(--text); }
+p a:hover, dd a:hover, main li > a:not([class]):hover { color: var(--text); }
 
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 ::selection { background: var(--accent); color: var(--accent-text); }
@@ -255,7 +254,8 @@ p { margin: 0; }
 .site-header .page-width { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--header-h); padding-block: 12px; }
 
 .brand { display: inline-flex; align-items: center; gap: 12px; min-width: 0; }
-.brand-logo { width: 230px; height: auto; aspect-ratio: var(--logo-ratio); }
+/* The logo keeps its own proportion: the build writes its width and height from the SVG viewBox. */
+.brand-logo { display: block; max-width: min(230px, 100%); height: auto; }
 
 .nav-toggle {
   position: absolute;
@@ -360,7 +360,7 @@ p { margin: 0; }
    and the menu fit on one row; below that the mobile menu is used. */
 @media (min-width: 960px) {
   .site-header .page-width { gap: 16px; }
-  .brand-logo { width: 295px; }
+  .brand-logo { max-width: 295px; }
   .nav-toggle-label { display: none; }
   .site-nav {
     position: static;
@@ -445,6 +445,10 @@ p { margin: 0; }
 .inner-hero:has(> .breadcrumb) { padding-top: max(0px, calc(var(--hero-top) - var(--breadcrumb-h))); }
 /* First section after the hero: less space above (it used to add up to ~150 px) */
 .inner-hero + .section { padding-top: clamp(24px, 4vw, 40px); }
+/* Legal pages: short numbered sections read as one document, not as separate page bands. */
+.legal-section { padding-block: clamp(12px, 2vw, 24px); }
+.legal-section:last-of-type { padding-bottom: clamp(40px, 6vw, 72px); }
+.legal-section > h2 { font-size: clamp(1.3rem, 1.1rem + 0.9vw, 1.75rem); margin-bottom: 0.5em; }
 .inner-hero h1 { font-size: clamp(2rem, 1.3rem + 3vw, 3.5rem); }
 
 .dark-band {
@@ -502,11 +506,13 @@ p { margin: 0; }
 
 .footer-entity { margin: 0 0 20px; line-height: 1.5; }
 .footer-brand-row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 40px; }
-.footer-logo { flex: none; display: inline-flex; align-items: center; width: 240px; min-height: 44px; }
-.footer-logo img { display: block; width: 100%; height: auto; aspect-ratio: var(--logo-ratio); }
+.footer-logo { flex: none; display: inline-flex; align-items: center; max-width: 100%; min-height: 44px; }
+.footer-logo img { display: block; max-width: 100%; height: auto; }
 .footer-contact { display: flex; flex-direction: column; margin: 0; font-style: normal; }
 .footer-contact-item { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--accent); line-height: 1.5; }
 .footer-contact-item:hover, .footer-contact-item:focus-visible { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+/* The address is a place, not a link: it keeps the footer's text colour and never underlines. */
+span.footer-contact-item, span.footer-contact-item:hover { color: inherit; text-decoration: none; }
 .footer-icon { flex: none; }
 
 .footer-nav-title { margin: 0 0 12px; color: var(--warn); font: 700 .75rem/1.2 var(--font-label); letter-spacing: .12em; text-transform: uppercase; }
@@ -517,6 +523,11 @@ p { margin: 0; }
 .footer-bottom { margin-top: 24px; padding: 16px 72px 0 0; border-top: 1px solid var(--line); font-size: .8125rem; }
 /* On mobile (the base) the text keeps clear of the floating WhatsApp button; from 768 px it no longer needs to */
 @media (min-width: 768px) { .footer-bottom { padding-right: 0; } }
+
+/* Opening hours ({{opening_hours}}): one row per period, days and times aligned. */
+.opening-hours { margin: 0; padding: 0; list-style: none; max-width: 30rem; }
+.opening-hours li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding-block: 8px; border-bottom: 1px solid var(--line); }
+.opening-hours-time { font-variant-numeric: tabular-nums; }
 
 /* Floating WhatsApp button: flat circle in the official green with a white icon.
    No shadows, no motion and no pseudo-elements. */
@@ -540,6 +551,11 @@ p { margin: 0; }
 @media (min-width: 768px) {
   .whatsapp-float { right: 24px; bottom: 24px; width: 60px; height: 60px; }
   .whatsapp-float svg { width: 34px; height: 34px; }
+}
+/* With the floating button, the end of the footer stays clear of it: button height + its offset + 16 px. */
+.site-footer:has(~ .whatsapp-float) { padding-bottom: 88px; }
+@media (min-width: 768px) {
+  .site-footer:has(~ .whatsapp-float) { padding-bottom: 100px; }
 }
 
 /* ---- 10. Performance: skip rendering what is below the fold --------------- */

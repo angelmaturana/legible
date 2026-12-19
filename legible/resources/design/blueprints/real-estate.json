@@ -17,6 +17,26 @@
     "placement": "hero-and-end",
     "description": "Use the real enquiry or viewing request route; never imply that a property is available without confirmation."
   },
+  "action_options": [
+    {
+      "kind": "visit",
+      "label": "Arrange a property viewing"
+    },
+    {
+      "kind": "call",
+      "label": "Call the agency"
+    },
+    {
+      "kind": "contact",
+      "label": "Ask about a property"
+    }
+  ],
+  "entity": {
+    "template": "local-business",
+    "types": [
+      "RealEstateAgent"
+    ]
+  },
   "theme_suggestions": [
     "estate",
     "atelier",

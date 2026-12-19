@@ -45,7 +45,7 @@ class TestOgImageSizeWarning(FixtureProject):
         if jpeg is not None:
             fixtures.write_bytes(self.root, 'src/static/images/og-image.jpg', jpeg)
         out = self.build()
-        _errors, warnings = check_site.run_checks(out, 'https://fixture.test')
+        _errors, warnings = check_site.run_checks(out, 'https://fixture-site.dev')
         return [msg for rel, msg in warnings if rel == 'index.html' and msg.startswith('og:image')]
 
     def test_a_1200_by_630_image_gives_no_warning(self):
@@ -206,6 +206,51 @@ class TestPrelaunch(FixtureProject):
         self.assertIn('\"site_description\" is missing or empty', text)
 
 
+class TestPrelaunchReservedDomains(FixtureProject):
+    """A site_url or contact_email on a reserved test domain (example.com, *.example, *.test...) is test data that
+    would ship as the real address: a blocking finding of the prepublication audit."""
+
+    def findings(self, **site):
+        fixtures.make_project(self.root, site=site)
+        env = {k: v for k, v in os.environ.items() if k not in ('SITE_URL', 'PROJECT_MODE')}
+        with mock.patch.dict(os.environ, env, clear=True):
+            out = self.build()
+            return check_site.prelaunch_findings(self.root, out)
+
+    def test_reserved_domains_block(self):
+        for site in ({'site_url': 'https://fontaneria-paco.example.com'}, {'site_url': 'https://clinica.example'},
+                     {'contact_email': 'citas@clinica.example'}, {'contact_email': 'paco@example.org'}):
+            with self.subTest(site=site):
+                reserved = [f for f in self.findings(**site) if 'reserved test domain' in f[1]]
+                self.assertEqual(len(reserved), 1)
+                self.assertEqual(check_site.prelaunch_severity(reserved[0]), 'blocking')
+
+    def test_a_real_domain_is_not_reserved(self):
+        self.assertFalse([f for f in self.findings() if 'reserved test domain' in f[1]])
+        self.assertFalse(check_site.is_reserved_host('examples.com'))
+        self.assertTrue(check_site.is_reserved_host('www.example.net'))
+
+
+class TestPrelaunchThinContentInThePreview(FixtureProject):
+    """In `starter` every page is noindex, so thin content is listed as a content task instead of appearing
+    only once the site goes to production."""
+
+    def thin(self, mode):
+        fixtures.make_project(self.root, site={'project_mode': mode})
+        env = {k: v for k, v in os.environ.items() if k not in ('SITE_URL', 'PROJECT_MODE')}
+        with mock.patch.dict(os.environ, env, clear=True):
+            out = self.build()
+            return [f for f in check_site.prelaunch_findings(self.root, out) if f[1].startswith('thin content:')]
+
+    def test_the_preview_lists_short_pages_without_failing(self):
+        found = self.thin('starter')
+        self.assertIn('src/pages/index.html', [f[0] for f in found])
+        self.assertTrue(all(check_site.prelaunch_severity(f) == 'conditional' for f in found))
+
+    def test_production_leaves_it_to_the_validator(self):
+        self.assertEqual(self.thin('production'), [])
+
+
 class TestPrelaunchSiteUrl(FixtureProject):
     """Decision 7: with SITE_URL set (or `--site-url`), the `site_url` of site.json is not an example value."""
 
@@ -224,16 +269,16 @@ class TestPrelaunchSiteUrl(FixtureProject):
         self.assertIn('"site_url"', self.findings())
 
     def test_with_the_variable_the_site_url_of_site_json_is_not_a_finding(self):
-        text = self.findings(site_url_env='https://real.example.org')
+        text = self.findings(site_url_env='https://real-site.dev')
         self.assertNotIn('"site_url"', text)
         self.assertNotIn('YOUR-DOMAIN', text)
 
     def test_with_the_command_line_option_the_site_url_of_site_json_is_not_a_finding(self):
-        self.assertNotIn('"site_url"', self.findings(site_url_env='https://real.example.org', override='https://real.example.org'))
+        self.assertNotIn('"site_url"', self.findings(site_url_env='https://real-site.dev', override='https://real-site.dev'))
 
     def test_the_other_example_values_are_still_findings_with_the_variable(self):
         fixtures.make_project(self.root, site={'site_url': self.SAMPLE, 'city': 'Your City'})
-        with mock.patch.dict(os.environ, {'SITE_URL': 'https://real.example.org'}):
+        with mock.patch.dict(os.environ, {'SITE_URL': 'https://real-site.dev'}):
             out = self.build()
             text = '\n'.join(' | '.join(f) for f in check_site.prelaunch_findings(self.root, out))
         self.assertIn('"city"', text)

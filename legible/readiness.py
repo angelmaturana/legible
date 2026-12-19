@@ -9,6 +9,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timezone
 import io
 import json
+import re
 import os
 import sys
 from pathlib import Path
@@ -30,6 +31,25 @@ def _status(failed=False, needs_review=False):
 
 def _as_items(items):
     return [{'file': str(file), 'message': str(message)} for file, message, *_rest in items]
+
+
+def _pending_legal_outputs(root, inventory):
+    """In `starter`, the built page of each legal page published with `legal_review: pending`, mapped to its
+    source file. AGENTS.md lets the local preview publish those drafts so the owner can read them in place:
+    their `[CONFIRM: ...]` notes and SAMPLE COPY comment are legal review tasks there, not failures."""
+    if not inventory or load_site_config(root).get('project_mode') != 'starter':
+        return {}
+    return {f"{page['slug']}/index.html": page['file'] for page in inventory['pages']
+            if page.get('exists') and page.get('published') and page.get('review') == 'pending'}
+
+
+def _is_pending_legal_finding(finding, pending):
+    """A prelaunch finding about the SAMPLE COPY comment or the visible [CONFIRM of pending legal pages only."""
+    file, message = finding[0], finding[1]
+    if file in pending.values() and 'SAMPLE COPY' in message:
+        return True
+    named = re.findall(r'[\w./-]+/index\.html', message) if '[CONFIRM' in message else []
+    return bool(named) and all(name in pending for name in named)
 
 
 def _prelaunch_groups(findings):
@@ -54,7 +74,7 @@ def _prelaunch_groups(findings):
 
 
 def _legal_actions(inventory):
-    actions = []
+    actions = [inventory['identity_notice']] if inventory.get('identity_notice') else []
     for page in inventory['pages']:
         review = page['review']
         if review in ('pending', 'not recorded', 'missing page') or review.startswith('invalid status:'):
@@ -63,6 +83,15 @@ def _legal_actions(inventory):
                 'message': f"{page['label']}: legal applicability/content review is {review}.",
                 'action': 'Complete and review the page if applicable, or record legal_review: not-applicable and keep it unpublished.',
             })
+    unnamed = [channel['label'] for channel in inventory.get('channels', []) if not channel['named_in_privacy_policy']]
+    if unnamed:
+        actions.append({
+            'file': 'privacy policy',
+            'message': 'The site sends visitors to channels run by third parties that the privacy policy does not '
+                       f'name: {", ".join(unnamed)}.',
+            'action': 'Say in the privacy policy what data a person shares by using each one and that the '
+                      "provider's own terms apply (the drafts have a section for it), or remove the channel.",
+        })
     if inventory['integrations']:
         reviewed = all(any(page['review'] in ('owner-reviewed', 'professional-reviewed')
                            for page in inventory['pages'] if page.get('kind') == kind)
@@ -185,6 +214,20 @@ def create_readiness_report(root, out_dir=None, site_url_override=None, strict=F
         try:
             site_url = resolve_site_url(load_site_config(root), site_url_override)
             validation = check_site.run_checks_detailed(out, site_url)
+            pending_legal = _pending_legal_outputs(root, legal_inventory_data)
+            confirm_notes = sorted({file for file, message in validation['warnings']
+                                    if file in pending_legal and '[CONFIRM' in message})
+            if confirm_notes:
+                for key in ('warnings', 'seo_warnings'):
+                    validation[key] = [item for item in validation[key]
+                                       if not (item[0] in confirm_notes and '[CONFIRM' in item[1])]
+                report['legal']['findings'].extend(
+                    {'file': pending_legal[file],
+                     'message': 'the preview publishes it with [CONFIRM: ...] notes still in the text.',
+                     'action': 'Resolve each note with the owner and delete the SAMPLE COPY comment before '
+                               'production; in the local preview they are review tasks, not failures.'}
+                    for file in confirm_notes)
+                report['legal']['status'] = 'REVIEW'
             errors = validation['errors']
             warnings = validation['warnings']
             report['validation']['errors'] = _as_items(errors)
@@ -207,6 +250,8 @@ def create_readiness_report(root, out_dir=None, site_url_override=None, strict=F
             )
 
             findings = check_site.prelaunch_findings(root, out, site_url_override)
+            # The drafts the preview publishes for the owner to read are legal tasks, not site content tasks.
+            findings = [finding for finding in findings if not _is_pending_legal_finding(finding, pending_legal)]
             prelaunch = check_site.prelaunch_summary(findings)
             report['publication']['status'] = prelaunch['status']
             report['publication']['counts'] = prelaunch['counts']
@@ -400,6 +445,9 @@ def format_readiness_report(report, exit_code=None, allow_not_ready=False):
         append_items('ACCESSIBILITY ERRORS', report['accessibility']['errors'])
         append_items('ACCESSIBILITY VISUAL REVIEW NOTES', [{'file': 'css/site.css', 'message': item}
                                                             for item in report['accessibility']['review_notes']])
+        # What the preview publishes that is not the owner's yet: base residue, provisional or wrong-size brand
+        # files, sample copy. Shown in the preview so it is fixed while the site is built, not at publication.
+        append_items('SITE CONTENT TASKS', report['content']['findings'], include_action=True)
         # Drafts that stay unpublished are not tasks of a local preview; anything the preview publishes is.
         draft_files = {page['file'] for page in legal_pages if not page['published']}
         append_items('LEGAL REVIEW TASKS', [item for item in report['legal'].get('findings', [])

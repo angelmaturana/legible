@@ -12,6 +12,7 @@ The readiness workflow builds the source once and reuses the validator API for i
 Exit code: 0 = OK (or development-only --allow-not-ready), 1 = blocking/technical failure.
 """
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -1300,12 +1301,16 @@ def _prelaunch_identity(config, url_given):
 def _prelaunch_contact(root, config):
     """A configured channel must be real. Blank optional channels are fine; sample values are not."""
     contact_keys = [key for key in ('contact_email', 'phone_e164') if config.get(key) == SAMPLE_VALUES[key]]
-    has_contact = any(str(config.get(key) or '').strip() and config.get(key) != SAMPLE_VALUES[key]
-                      for key in ('contact_email', 'phone_e164'))
+    has_contact = any(str(config.get(key) or '').strip() and config.get(key) != SAMPLE_VALUES.get(key)
+                      for key in ('contact_email', 'phone_e164', 'whatsapp_e164'))
     if contact_keys:
         labels = ' and '.join(f'"{key}"' for key in contact_keys)
         return [('src/data/site.json', f'{labels} still contain example contact values',
                  'replace each published sample contact with a real value, or leave that channel empty')]
+    if str(config.get('phone_e164') or '').strip() and 'whatsapp_e164' not in config:
+        # Before 2.0.0 the phone also published WhatsApp; now each channel has its own key.
+        return [('src/data/site.json', '"phone_e164" no longer publishes a WhatsApp button; the site shows only the phone',
+                 'if the number has WhatsApp, add "whatsapp_e164" with it; if not, add "whatsapp_e164": "" to confirm')]
     if not has_contact and _main_entity_type(root) not in ('SoftwareApplication', 'SoftwareSourceCode'):
         return [('src/data/site.json',
                  "no real email or phone is configured; confirm that the project's primary conversion route is real and available",
@@ -1313,10 +1318,37 @@ def _prelaunch_contact(root, config):
     return []
 
 
-def _prelaunch_site_json(root, url_given):
+# Domains that can never be a real site or mailbox (RFC 2606 and RFC 6761): a value on one of them is test data.
+RESERVED_DOMAINS = ('example.com', 'example.org', 'example.net')
+RESERVED_TLDS = ('example', 'test', 'invalid', 'localhost')
+
+
+def is_reserved_host(host):
+    host = str(host or '').lower().rstrip('.')
+    return bool(host) and (host.rsplit('.', 1)[-1] in RESERVED_TLDS
+                           or any(host == d or host.endswith('.' + d) for d in RESERVED_DOMAINS))
+
+
+def _prelaunch_reserved(config, site_url_override=None):
+    """`site_url` and `contact_email` on a reserved domain: test data that would ship as the real address. The
+    starter's own sample values have their own findings; an empty site_url (the preview origin) is not checked."""
+    found = []
+    url = site_url_override or os.environ.get('SITE_URL') or str(config.get('site_url') or '')
+    if url and url != SAMPLE_VALUES['site_url'] and is_reserved_host(urlsplit(url.strip()).hostname):
+        found.append(('src/data/site.json', f'"site_url" is on a reserved test domain ({url}), which can never be '
+                      'the real address of the site', 'write the real domain in site_url (or SITE_URL)'))
+    email = str(config.get('contact_email') or '').strip()
+    if email and email != SAMPLE_VALUES['contact_email'] and is_reserved_host(email.rpartition('@')[2]):
+        found.append(('src/data/site.json', f'"contact_email" is on a reserved test domain ({email}), so no '
+                      'message can reach it', "write the owner's real email, or leave contact_email empty"))
+    return found
+
+
+def _prelaunch_site_json(root, url_given, site_url_override=None):
     """Return source-level findings, grouping fields that belong to one business decision."""
     config = load_site_config(root)
     found = _prelaunch_mode(config, url_given) + _prelaunch_identity(config, url_given) + _prelaunch_contact(root, config)
+    found += _prelaunch_reserved(config, site_url_override)
     # Location is conditional: only the business owner can determine whether a physical location applies.
     location_keys = [key for key in ('city', 'region', 'country_code') if config.get(key) == SAMPLE_VALUES[key]]
     if location_keys:
@@ -1331,6 +1363,49 @@ def _prelaunch_site_json(root, url_given):
         labels = ', '.join(f'"{key}"' for key in legal_keys)
         found.append(('src/data/site.json', f'legal field(s) {labels} still contain example values',
                       'confirm which legal details apply and complete them; do not invent or publish sample legal data'))
+    return found
+
+
+def _prelaunch_entity_name(out):
+    """The main entity of the published JSON-LD must have a name: a Person or a business without one is not
+    shown by search engines. Read from the built home page, whatever template wrote entity.json."""
+    home = Path(out) / 'index.html' if out is not None else None
+    if home is None or not home.is_file():
+        return []
+    for data, error in parse_page(home).ld_docs:
+        if error is not None:
+            continue
+        for node in walk_nodes(data):
+            # A reference ({"@id": ...} in `publisher`, `about`) is not the node itself.
+            if ('@type' in node and str(node.get('@id', '')).endswith('/#business')
+                    and not str(node.get('name') or '').strip()):
+                return [('src/data/entity.json', 'the main entity (#business) has no "name" in the published JSON-LD',
+                         'write the real name of the business or person in entity.json (or legal_name in site.json)')]
+    return []
+
+
+def _prelaunch_thin(root, config, out):
+    """In `starter` every page carries noindex, so the validator's thin-content warning (indexable pages only)
+    would appear only in production. List here, as a content task, each page that production will index and
+    that has fewer than MIN_WORDS_INDEXABLE words in <main>, so a one-page site learns it during the preview."""
+    if config.get('project_mode') != 'starter' or out is None or not Path(out).is_dir():
+        return []
+    found = []
+    pages_root = Path(root) / 'src' / 'pages'
+    for page in sorted(pages_root.rglob('*.html')):
+        rel = page.relative_to(pages_root)
+        front = legal_review._front_matter(read_text(page))
+        if rel.name == '404.html' or not legal_review._is_published(front) or 'noindex' in front.get('robots', ''):
+            continue
+        built = Path(out) / rel
+        if not built.is_file():
+            continue
+        words = len(norm(' '.join(parse_page(built).main_text)).split())
+        if words < MIN_WORDS_INDEXABLE:
+            found.append((page.relative_to(root).as_posix(),
+                          f'thin content: {words} words in <main> (< {MIN_WORDS_INDEXABLE}); production will index '
+                          'this page and the validator will warn',
+                          'add useful, confirmed content, or set robots: noindex in its front matter'))
     return found
 
 
@@ -1388,12 +1463,111 @@ def _prelaunch_output(out):
     return found
 
 
+FAVICON_SIZES = {16, 32, 48}
+TOUCH_ICON_SIZE = (180, 180)
+
+
+def _ico_sizes(data):
+    """The square sizes in an ICO file's directory, or None if it is not an ICO."""
+    if len(data) < 6 or data[:4] != b'\x00\x00\x01\x00':
+        return None
+    count = int.from_bytes(data[4:6], 'little')
+    sizes = set()
+    for index in range(count):
+        entry = data[6 + 16 * index: 22 + 16 * index]
+        if len(entry) < 16:
+            return None
+        width, height = entry[0] or 256, entry[1] or 256
+        if width == height:
+            sizes.add(width)
+    return sizes
+
+
+def _png_size(data):
+    if len(data) < 24 or data[:8] != b'\x89PNG\r\n\x1a\n' or data[12:16] != b'IHDR':
+        return None
+    return int.from_bytes(data[16:20], 'big'), int.from_bytes(data[20:24], 'big')
+
+
+def _prelaunch_brand(root):
+    """Brand files of the wrong size, and a provisional logo still in place. Conditional: they do not break the
+    site, but each one shows in a browser tab, a phone's home screen or the header."""
+    images = Path(root) / 'src' / 'static'
+    found = []
+    favicon = images / 'favicon.ico'
+    if favicon.is_file():
+        sizes = _ico_sizes(favicon.read_bytes())
+        missing = sorted(FAVICON_SIZES - (sizes or set()))
+        if sizes is None or missing:
+            found.append(('src/static/favicon.ico', 'brand file size: the favicon should hold 16, 32 and 48 px images'
+                          + (f' (missing {", ".join(map(str, missing))})' if sizes is not None else ' (not an ICO file)'),
+                          'make a multi-size ICO from the logo (see "Starter brand asset contract" in DOCUMENTATION.md)'))
+    touch = images / 'images' / 'apple-touch-icon.png'
+    if touch.is_file():
+        size = _png_size(touch.read_bytes())
+        if size != TOUCH_ICON_SIZE:
+            shown = f'{size[0]}x{size[1]}' if size else 'not a PNG'
+            found.append(('src/static/images/apple-touch-icon.png',
+                          f'brand file size: the touch icon is {shown}, not 180x180',
+                          'save a 180x180 PNG of the logo on a solid background'))
+    logo = images / 'images' / 'logo.svg'
+    if logo.is_file() and 'legible:provisional-logo' in read_text(logo):
+        found.append(('src/static/images/logo.svg', 'is a provisional logo made by design.py logo',
+                      "replace it with the owner's own logo, or confirm with the owner that this wordmark is the logo"))
+    return found
+
+
+BASE_FINGERPRINTS = Path(__file__).resolve().parent / 'resources' / 'base' / 'fingerprints.json'
+
+
+def load_base_fingerprints(path=BASE_FINGERPRINTS):
+    """The text and brand files of the shipped Legible website (see resources/base/fingerprints.json)."""
+    data = json.loads(read_text(path))
+    return list(data['phrases']) + list(data.get('legacy_phrases', [])), dict(data['brand_files'])
+
+
+def _prelaunch_base_residue(root, config, out):
+    """What a site adapted from the shipped base still publishes of the Legible website.
+
+    Text is found by whole sentences and titles of the base, never by the word "legible" alone (an ordinary
+    word in Spanish and English copy). Brand files are found by their exact bytes. The Legible website itself
+    (site_name "Legible") is the base, so it has nothing to report."""
+    if str(config.get('site_name', '')).strip() == 'Legible':
+        return []
+    root = Path(root)
+    try:
+        phrases, brand_files = load_base_fingerprints()
+    except (OSError, ValueError, KeyError):
+        return []
+    found = []
+    for rel, digest in sorted(brand_files.items()):
+        path = root / rel
+        if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == digest:
+            found.append((rel, 'is still the file shipped with the Legible website (base residue)',
+                          "replace it with the owner's own brand file of the same name and size"))
+    if out is not None and Path(out).is_dir():
+        for path in sorted(p for p in Path(out).rglob('*') if p.is_file() and p.suffix in ('.html', '.txt', '.xml')):
+            text = read_text(path)
+            hits = [phrase for phrase in phrases if phrase in text]
+            if hits:
+                shown = '; '.join(f'"{hit}"' for hit in hits[:2]) + (f' and {len(hits) - 2} more' if len(hits) > 2 else '')
+                found.append((f'{Path(out).name}/{path.relative_to(out)}',
+                              f'contains text of the Legible website (base residue): {shown}',
+                              "rewrite or remove it in src/ (page, llms.txt or entity.json) and rebuild"))
+    return found
+
+
 def prelaunch_severity(finding):
     """Classify a finding without changing the stable public (file, message, action) tuple shape."""
     file, message, _action = finding
     if 'excluded from the built output' in message:
         return 'optional'
-    if file == 'src/data/site.json' and 'no real email or phone is configured' in message:
+    if message.startswith('thin content:'):
+        return 'conditional'
+    if message.startswith('brand file size:') or 'is a provisional logo made by design.py logo' in message:
+        return 'conditional'
+    if file == 'src/data/site.json' and ('no real email or phone is configured' in message
+                                         or 'no longer publishes a WhatsApp button' in message):
         return 'conditional'
     if file == 'src/data/site.json' and ('location field(s)' in message or 'legal field(s)' in message):
         # A sample value that is rendered in the public output is fictitious public content, not merely a
@@ -1446,11 +1620,14 @@ def prelaunch_findings(root, out, site_url_override=None):
     """
     root, out = Path(root), Path(out)
     url_given = bool(site_url_override or os.environ.get('SITE_URL'))
-    found = _prelaunch_site_json(root, url_given) + _prelaunch_pages(root, out)
+    found = _prelaunch_site_json(root, url_given, site_url_override) + _prelaunch_pages(root, out) + _prelaunch_brand(root)
     incomplete = _incomplete_output_finding(out)
     if incomplete:
         found.append(incomplete)
-        return found
+        return found + _prelaunch_base_residue(root, load_site_config(root), None)
+    found += _prelaunch_base_residue(root, load_site_config(root), out)
+    found += _prelaunch_thin(root, load_site_config(root), out)
+    found += _prelaunch_entity_name(out)
 
     # Generated occurrences are evidence for their source-level task, not additional tasks.
     for output_file, message, action, key in _prelaunch_output(out):

@@ -112,6 +112,23 @@ The starter's identity assets have one canonical set of files and paths. These n
 | `src/static/images/og-image.jpg` | JPEG, 1200×630 | Open Graph, Twitter and Schema.org `image`; Open Graph declares `image/jpeg`. |
 | `src/static/images/apple-touch-icon.png` | PNG, 180×180 | The `rel="apple-touch-icon"` link. |
 
+**Without a logo**, `python3 -B -I legible/design.py logo` writes a provisional typographic one: the `site_name` in the theme's display font (system fonts only) and text colour, over a short rule in the accent colour, fitted to a fixed width so every font draws it the same size. It is marked as provisional and the readiness report lists it until the owner's logo replaces it or the owner confirms it; run it again after changing the theme.
+
+**Making the other three files.** Legible uses only the standard library, which cannot draw an SVG into pixels, so these come from an image tool the person already has. Any of them works; for example, with ImageMagick (`magick`) or Inkscape:
+
+```bash
+inkscape logo.svg --export-type=png --export-width=512 -o logo-512.png         # or any editor's PNG export
+magick logo-512.png -background "#FFFFFF" -gravity center -resize 160x160 -extent 180x180 src/static/images/apple-touch-icon.png
+magick logo-512.png -background none -gravity center -resize 48x48 -extent 48x48 \
+       -define icon:auto-resize=48,32,16 src/static/favicon.ico
+magick -size 1200x630 xc:"#FFFFFF" \( logo-512.png -resize 800x400 \) -gravity center -composite \
+       -quality 85 src/static/images/og-image.jpg
+```
+
+Use the theme's background for the touch icon and the social image. The readiness report checks the result: a favicon without the 16, 32 and 48 px images, or a touch icon that is not 180×180, is a conditional task; the validator checks the social image's size.
+
+The logo can have any proportion: crop its `viewBox` to the drawing, because any empty margin inside it shows as a shift against the text. The build reads its `viewBox` and writes the `width`/`height` of both logo images, so the partials never carry hand-written sizes. On a site that is no longer the Legible website, the readiness report lists any of these four files that is still byte-for-byte the shipped one.
+
 The theme tool changes CSS tokens and theme metadata only; it never creates, swaps, converts or modifies brand images. Do not add a second favicon or restore alternate/obsolete site-logo and social-image paths. The repository-level `readme-logo.svg` is solely README artwork, outside `src/static/` and outside production output.
 
 ## Lossless image optimisation
@@ -158,8 +175,12 @@ The regular `python3 legible/build.py --all` invokes the same implementation aut
 |---|---|
 | `project_mode` | `starter` or `production`. The default project is Legible itself and starts in `starter`; production builds require the owner to switch explicitly to `production`. The `PROJECT_MODE` environment variable overrides it without editing `site.json` (see "Default website and project modes"). |
 | `site_url`, `site_name`, `site_description`, `language`, `theme_color` | Identity. `site_url` is `https://` with no trailing slash. In `starter` mode an empty URL uses the reserved `https://legible.invalid` origin only for local preview; `theme_color` equals `--bg` in `:root`. |
-| `contact_email`, `phone_e164`, `whatsapp_message` | Contact. All optional: an empty one removes everything that uses it |
+| `contact_email`, `phone_e164`, `phone_display`, `whatsapp_e164`, `whatsapp_message` | Contact. All optional: an empty one removes everything that uses it. `phone_e164` is the phone (`tel:`), `phone_display` how it is written for visitors (same digits, with or without the country code), `whatsapp_e164` the WhatsApp number or `https://` link; the phone and WhatsApp are independent, so a number without WhatsApp never gets a WhatsApp button |
 | `city`, `region`, `country_code` | Place. `country_code` is ISO 3166-1 alpha-2 (the base ships `XX` on purpose) |
+| `street_address`, `postal_code` | The address of a place visitors can go to. With `street_address` the footer shows the address, `{{address}}` prints it in a page, `{{postal_address}}` gives the JSON-LD `PostalAddress` and `llms.txt` lists it |
+| `opening_hours` | A list of periods `{"days": ["Mo", "Tu", "We", "Th", "Fr"], "opens": "12:00", "closes": "16:00"}` (days `Mo`…`Su`, 24-hour times; a day may have several periods). `{{opening_hours}}` prints them as a list in the site's language, `{{opening_hours_spec}}` gives the JSON-LD `openingHoursSpecification` and `llms.txt` lists them. A wrong period stops the build and names it |
+| `opening_hours_closed` | `true` to list the days that no period covers as closed, in their place in the week ("Monday, Tuesday 08:00–16:00", "Wednesday Closed", "Thursday–Sunday 08:00–16:00"), in `{{opening_hours}}` and `llms.txt`. Off by default |
+| `booking_url`, `order_url`, `registration_url`, `demo_url` | Optional texts: an existing external route for the primary action. `design.py plan --action` says whether the chosen action has one |
 | `legal_name`, `legal_tax_id`, `legal_address`, `legal_jurisdiction` | Used by the legal pages |
 | `nav`, `legal_nav` | Menus (see below) |
 | `ui` | Rewording of interface texts (see below) |
@@ -172,14 +193,27 @@ The intake does not add `project_type`, `audience`, `goal`, `conversion`, `bluep
 
 A list of JSON-LD nodes added to the graph of every page: the main node (`@id` `{{site_url}}/#business`, any Schema.org `@type`: `Organization`, `Restaurant`, `Dentist`, `SoftwareApplication`, `Person`, or a list of types) and `WebSite`. Empty values are dropped. A page that defines a node with an `@id` already in `entity.json` is an error.
 
+Templates for the main node live in `legible/resources/entity/`: `local-business` (address, hours, phone, email), `organization`, `person` and `software`. Each blueprint names the one that fits and its usual types; `python3 -B -I legible/design.py entity local-business --type BarOrPub` replaces `entity.json` with it. Every value is a marker or empty, so nothing is stated that `site.json` does not say. A local business looks like this once built:
+
+```json
+{"@type": "BarOrPub", "@id": "https://bar-colon.es/#business", "name": "Bar Colón",
+ "telephone": "+34652148546",
+ "address": {"@type": "PostalAddress", "streetAddress": "Calle Real 1", "postalCode": "28340",
+             "addressLocality": "Valdemoro", "addressRegion": "Madrid", "addressCountry": "ES"},
+ "openingHoursSpecification": [{"@type": "OpeningHoursSpecification",
+   "dayOfWeek": ["https://schema.org/Tuesday", "https://schema.org/Wednesday"], "opens": "12:00", "closes": "16:00"}]}
+```
+
 ### Markers
 
 Write `{{name}}` in a page, a partial, `layout.html`, `entity.json`, `src/static/robots.txt` or `src/static/llms.txt` and the build replaces it, once. Other static files are copied as they are.
 
 - **Site texts:** every top-level key of `site.json` whose value is text is a marker. A value that contains `{{` is an error; a key that takes a reserved name or starts with `ui_` is an error.
-- **Derived from the site:** `lang`, `og_locale`, `in_language`, `location` (city and region, only the parts that exist), `whatsapp_link`, `whatsapp_base`, `phone_digits`, `year`, `og_image_width`, `og_image_height`.
+- **Derived from the site:** `lang`, `og_locale`, `in_language`, `location` (city and region, only the parts that exist), `whatsapp_link`, `whatsapp_base`, `phone_digits`, `phone_display` (the text, or `+` and the digits), `year`, `og_image_width`, `og_image_height`, `logo_header_width`, `logo_header_height`, `logo_footer_width`, `logo_footer_height` (the logo's `viewBox` proportion fitted in a 295×72 header box and a 240×57 footer box).
 - **Derived from the page:** `page_title`, `page_description`, `page_url` (`site_url` plus the path), `page_updated` (its `updated`; an error naming the page if used and missing).
-- **Generated HTML:** `nav`, `footer_nav`, `legal_nav`, `legal_footer_nav` (the complete footer legal navigation, omitted when empty), `contact_methods`, `footer_contact`, `whatsapp_float`, `llms_pages`.
+- **Generated HTML:** `nav`, `footer_nav`, `legal_nav`, `legal_footer_nav` (the complete footer legal navigation, omitted when empty), `contact_methods`, `footer_contact` (address and channels), `whatsapp_float`, `opening_hours`, `llms_pages`, `llms_details` (the "Contact and location" section of `llms.txt`, empty without data). `llms.txt` is written in the site's language like the pages: its headings and labels are interface texts (`ui_llms_*`).
+- **Address:** `address` (one line: street, postal code and city, region; empty without `street_address`), `street_address`, `postal_code`. A page that prints `{{address}}` or `{{opening_hours}}` while the data is missing is a build error.
+- **Whole JSON-LD values (only in `entity.json`):** a string that is exactly `{{postal_address}}` or `{{opening_hours_spec}}` becomes an object or a list; without the data the property is left out.
 - **Layout:** `title`, `description`, `robots`, `canonical`, `og_url`, `jsonld`, `header`, `content`, `footer`.
 - **Interface:** `ui_<key>` (below).
 
@@ -215,6 +249,10 @@ python3 legible/check_site.py --legal-review
 The report shows the availability of the existing legal identity fields (`legal_name`, `legal_tax_id`, `legal_address`, `legal_jurisdiction`), the real contact fields, the publication/review state of each legal page, and code indicators for forms, browser storage, analytics, tag managers, maps, video embeds, advertising pixels, marketing email, payment providers, chat widgets and externally loaded resources. It scans published page sources, shared markup and static assets; it excludes unpublished legal-template prose from integration evidence.
 
 The legal information availability label is `full` when all four legal identity fields are configured, `minimal` when a legal name and at least one contact channel are configured, and `pending` otherwise. These labels describe data availability only; they do not determine legal obligations or whether a particular field is required.
+
+The report also lists the contact channels run by third parties that the site sends visitors to (WhatsApp from `whatsapp_e164`, and the hosts of `booking_url`, `order_url`, `registration_url` and `demo_url`) and whether the privacy policy names each one. Text inside a pending `[CONFIRM: …]` does not count. The readiness report turns an unnamed channel into a legal review task. When the publisher's legal data is not `full`, the readiness report also reminds once, without blocking, that many jurisdictions ask a business site for the legal name and a tax or registration number, with a pointer for Spain and the EU; it disappears when the legal notice is reviewed or marked `not-applicable`.
+
+The drafts exist in English (the starter's own) and Spanish. `python3 -B -I legible/design.py legal es` adds the Spanish ones at `/aviso-legal/`, `/privacidad/` and `/cookies/`, unpublished and pending review; it never overwrites a folder, so remove or rename the English drafts first if the site does not need them. The identity lines whose value is empty in `site.json` (`legal_name`, `legal_tax_id`, `legal_address`, `contact_email`) are left out, so the drafts build when published; without an email the contact line shows `{{phone_display}}`. `--informational` writes the base text in `legible/resources/legal/<language>/informational.json` for the most common case (an informational site without forms, user accounts, analytics, cookies or embedded third-party content) in place of the `[CONFIRM: ...]` notes it covers; applicable law and international transfers keep theirs, and every sentence still needs the owner's confirmation. The contact line links every channel `site.json` sets (email, phone, WhatsApp), and the base text names only those channels. When `site_url` is on a hosting platform's domain (`*.workers.dev`, `*.pages.dev`, `*.netlify.app`, `*.vercel.app`, `*.github.io`) the command names that provider, to confirm and add to the privacy policy. In `starter`, a legal page published with `legal_review: pending` keeps its `[CONFIRM: ...]` notes as legal review tasks in readiness instead of validation warnings; in `production` they are warnings, and failures with `--strict`.
 
 Each legal page declares what it is with `legal_page`, so it can live at any route: a Spanish site can keep its legal notice at `/aviso-legal/`, its privacy policy at `/privacidad/` and its cookie policy at `/cookies/`. The inventory and the readiness report find the pages by this key, not by their folder.
 
@@ -367,6 +405,10 @@ The audit classifies unique source-level tasks as **blocking**, **conditional** 
 | Create a page or article from a JSON file | `python3 -B -I legible/new_page.py page.json [--section blog] [--dry-run] [--date YYYY-MM-DD] [--root DIR]` (an example JSON: `python3 -B -I legible/new_page.py --template`) |
 | Unified readiness report (builds `dist/`) | `python3 legible/check_site.py --readiness [--format json] [--strict] [--minify\|--no-minify]` |
 | Validate an existing build | `python3 legible/check_site.py --dir dist --strict --site-url https://your-domain.com` |
+| Plan a page from a blueprint | `python3 -B -I legible/design.py plan <blueprint> [--theme T] [--action KIND] [--type SchemaType] [--omit ID="reason"]… [--format json]` |
+| Replace the main entity with a template | `python3 -B -I legible/design.py entity <template> [--type SchemaType]` |
+| Add the legal drafts in a language | `python3 -B -I legible/design.py legal <language> [--informational]` (`en`, `es`) |
+| Write a provisional logo | `python3 -B -I legible/design.py logo` |
 
 `run_all.py` runs the tests, then `check_site.py --readiness --show-build-report`, then `dev.py`, in that order. Unittest progress dots and its final summary remain visible in real time. Successful test stdout is suppressed because it can contain reports for temporary fixture projects; the actual source build report is shown once in the readiness phase. When tests fail, captured test stdout is replayed for diagnosis. The readiness source build report reflects the same minification settings as the build.
 
@@ -374,7 +416,7 @@ The command accepts `--skip-tests` or `--no-dev` to omit a step. In normal devel
 
 ## Schema.org type by kind of site
 
-The main node's `@type` in `entity.json` is the real type of the site, as text or as a list (`["Restaurant", "LocalBusiness"]`); everything else about the node (`@id`, fields) stays as the base has it. Use the most specific type that fits; fall back to `LocalBusiness` for a business with no better match, or `Organization` for anything else. Check the type exists on schema.org before writing it.
+The main node's `@type` in `entity.json` is the real type of the site, as text or as a list (`["Restaurant", "LocalBusiness"]`); start from the blueprint's entity template (`design.py entity`), whose fields are all markers. Use the most specific type that fits; fall back to `LocalBusiness` for a business with no better match, or `Organization` for anything else. Check the type exists on schema.org before writing it.
 
 | Kind | Typical `@type` |
 |---|---|
@@ -388,6 +430,10 @@ The main node's `@type` in `entity.json` is the real type of the site, as text o
 | Software project | `SoftwareApplication` or `SoftwareSourceCode` |
 | Portfolio or person | `Person` |
 | Directory or catalogue | `Organization`, plus an `ItemList` added by the site on the pages that list entries |
+
+### Primary action and omitted sections
+
+Each blueprint offers several real actions (`action_options`): hospitality, for example, `booking`, `visit`, `call` and `order`. The blueprint's `primary_action` is only the default. Ask the owner which one is real and pass it with `--action`; the plan then names the `site.json` keys that can carry its route (`visit` needs `street_address`, `call` needs `phone_e164`, `register` needs `registration_url`…) and warns when none is set. Pass `--omit ID="reason"` for each conditional section left out, so the proposal lists them; each line of the plan starts with that id, followed by its composition (`07. guest-feedback (testimonials)`). Pass `--type` with the Schema.org type that matches the activity: without it the entity command leaves the type for you to choose, because the first type of the list is not a default. The `local-business` template also offers empty `priceRange`, `servesCuisine` and `paymentAccepted`: fill them only with confirmed facts.
 
 ## Deployment
 
@@ -408,7 +454,7 @@ The readiness command exits non-zero for `NOT READY`, so the host will not publi
 
 ## Themes, blueprints and compositions
 
-`legible/resources/design/` contains the 12 shared themes, 10 validated page blueprints and 20 section compositions. These files are owned by the engine, shared by every site and kept separate from executable Python code. A **blueprint** is a read-only page plan (audience, goal, ordered sections, primary action and inclusion conditions); a **theme** controls the visual identity; a **composition** provides reusable section HTML and CSS. Together they separate what the site must achieve, how it should look and how each section should present its content. `legible/design.py` reads and validates this catalogue and applies themes/compositions to one project's `src/`; its `theme`, `add` and `remove` commands do not edit the engine catalogue. The script is standard-library-only and does not change the build, validator or tests. The catalogue guide is [`docs/design/README.md`](docs/design/README.md). The source theme previews are in `docs/design/previews/` and can be opened locally with `python3 -m http.server 8000`. They are documentation assets, not production build inputs. The public Design System page lists all twelve themes and presents their actual background, surface, accent and text tokens.
+`legible/resources/design/` contains the 12 shared themes, 10 validated page blueprints and 20 section compositions. These files are owned by the engine, shared by every site and kept separate from executable Python code. A **blueprint** is a read-only page plan (audience, goal, ordered sections, the primary action and its alternatives, the main-entity template and inclusion conditions); a **theme** controls the visual identity; a **composition** provides reusable section HTML and CSS. Together they separate what the site must achieve, how it should look and how each section should present its content. `legible/design.py` reads and validates this catalogue and applies themes/compositions to one project's `src/`; its `theme`, `add` and `remove` commands do not edit the engine catalogue. The script is standard-library-only and does not change the build, validator or tests. The catalogue guide is [`docs/design/README.md`](docs/design/README.md). The source theme previews are in `docs/design/previews/` and can be opened locally with `python3 -m http.server 8000`. They are documentation assets, not production build inputs. The public Design System page lists all twelve themes and presents their actual background, surface, accent and text tokens.
 
 ### Project-specific design and the reserved overrides path
 

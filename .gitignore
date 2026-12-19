@@ -1,3 +1,6 @@
+# Interview record of `legible start` (may hold personal data; see docs/PROJECT_INTAKE.md)
+intake/
+
 # Build output
 dist/
 .dev-dist/
