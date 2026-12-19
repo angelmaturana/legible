@@ -555,13 +555,42 @@ class LegalDraftsPerLanguage(unittest.TestCase):
                     self.assertEqual(len(confirm_warnings), 3)
                     self.assertEqual(legal_notes, [])
 
+    def test_no_domain_no_web_line_and_the_site_names_the_controller(self):
+        ok, output, left_out, pages = self._publish_drafts('es', {'phone_e164': '+34652148546'}, True)
+        self.assertTrue(ok, output)
+        self.assertIn('site_url', left_out)
+        for text in pages.values():
+            self.assertNotIn('{{site_url}}</li>', text)
+        self.assertIn('<li><strong>Identidad:</strong> {{site_name}}</li>', pages['privacidad'])
+        self.assertNotIn('{{legal_name}}', pages['aviso-legal'])
+
+    def test_the_privacy_base_names_only_real_third_party_channels(self):
+        ok, output, _left_out, pages = self._publish_drafts('es', {'phone_e164': '+34652148546'}, True)
+        self.assertTrue(ok, output)
+        self.assertNotIn('WhatsApp', pages['privacidad'] + pages['aviso-legal'])
+        self.assertIn('no ofrece canales de contacto ni de reserva gestionados por terceros', pages['privacidad'])
+        config = {'contact_email': 'hi@turnero.example', 'registration_url': 'https://app.turnero.example/signup'}
+        ok, output, _left_out, pages = self._publish_drafts('en', config, True)
+        self.assertTrue(ok, output)
+        self.assertIn('If you use app.turnero.example, that provider', pages['privacy-policy'])
+        self.assertNotIn('WhatsApp', pages['privacy-policy'])
+
+    def test_a_person_is_named_after_the_person(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = fixtures.copy_starter(Path(tmp) / 'site')
+            site = root / 'src' / 'data' / 'site.json'
+            write_json(site, {**json.loads(site.read_text(encoding='utf-8')), 'legal_name': 'Marta Vidal'})
+            design.write_entity(root, 'person')
+            self.assertEqual(json.loads((root / 'src/data/entity.json').read_text(encoding='utf-8'))[0]['name'],
+                             '{{legal_name}}')
+
     def test_a_platform_domain_names_its_host(self):
         self.assertEqual(design.hosting_hint({'site_url': 'https://bar-colon.angel.workers.dev'}), 'Cloudflare')
         self.assertEqual(design.hosting_hint({'site_url': 'https://barcolon.es'}), '')
 
     def test_filled_fields_keep_their_lines(self):
         config = dict(legal_name='Bar Colon S.L.', legal_tax_id='B00000000', legal_address='Calle Mayor 1',
-                      contact_email='hola@example.com')
+                      contact_email='hola@example.com', site_url='https://bar-colon.example')
         ok, output, left_out, pages = self._publish_drafts('es', config, False)
         self.assertTrue(ok, output)
         self.assertEqual(left_out, [])
@@ -587,12 +616,11 @@ class LegalDraftsPerLanguage(unittest.TestCase):
 
     def test_the_informational_base_names_whatsapp_in_the_privacy_policy(self):
         """The third-party channel check looks for the channel's name in the published privacy policy."""
-        for language, draft in (('en', 'privacy-policy'), ('es', 'privacidad')):
-            self.assertIn('WhatsApp', json.dumps(design.read_legal_base(language)[draft]))
-
-
-class TheReportSurvivesABrokenBuild(unittest.TestCase):
-    """Build errors are plain strings: the text report prints them instead of crashing, in both modes."""
+        for language in ('en', 'es'):
+            ok, output, _left_out, pages = self._publish_drafts(language, {'whatsapp_e164': '+34652148546'}, True)
+            self.assertTrue(ok, output)
+            privacy = pages['privacy-policy' if language == 'en' else 'privacidad']
+            self.assertRegex(privacy, r'(?:If you use|Si usas) WhatsApp,')
 
     def test_a_build_error_is_printed_in_starter_and_production_mode(self):
         for mode, url in (('starter', ''), ('production', 'https://broken.example')):

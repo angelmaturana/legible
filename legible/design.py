@@ -35,6 +35,7 @@ import sys
 import tempfile
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import urlsplit
 
 # The script is intentionally runnable with Python's isolated mode (-I), which removes the
 # working directory from sys.path. Add only its own trusted module directory for this sibling import.
@@ -960,6 +961,15 @@ def write_entity(root, template, schema_type=None):
         nodes[0]['@type'] = schema_type
     root = Path(root).resolve()
     target = root / 'src' / 'data' / 'entity.json'
+    # A Person is named as the person, not as the brand: "Marta Vidal", not "Marta Vidal Photography".
+    if nodes[0].get('@type') == 'Person':
+        site_path = root / 'src' / 'data' / 'site.json'
+        try:
+            config = json.loads(site_path.read_text(encoding='utf-8')) if site_path.is_file() else {}
+        except ValueError:
+            config = {}
+        if _has(config, 'legal_name'):
+            nodes[0]['name'] = '{{legal_name}}'
     _assert_safe_project_paths(root, [target])
     _write_transaction([(target, json.dumps(nodes, ensure_ascii=False, indent=2) + '\n')])
     return target
@@ -1021,8 +1031,11 @@ def legal_languages():
 
 
 # Identity lines of the legal drafts that print a site.json value. A draft published with one of them empty
-# would fail the build (`{{contact_email}}`) or print an empty line, so `legal` leaves those lines out.
-LEGAL_DRAFT_FIELDS = ('legal_name', 'legal_tax_id', 'legal_address', 'contact_email')
+# would fail the build (`{{contact_email}}`) or print an empty line, so `legal` leaves those lines out. Without a
+# `site_url` the preview builds on the reserved https://legible.invalid origin, which must not be printed either.
+LEGAL_DRAFT_FIELDS = ('legal_name', 'legal_tax_id', 'legal_address', 'contact_email', 'site_url')
+# Third-party channels the privacy base text names: WhatsApp and the hosts of the external action links.
+THIRD_PARTY_KEYS = ('whatsapp_e164', 'booking_url', 'order_url', 'registration_url', 'demo_url')
 LEGAL_FIELD_LINE = re.compile(r'^[ \t]*<li>.*\{\{(' + '|'.join(LEGAL_DRAFT_FIELDS) + r')\}\}.*</li>\n', re.M)
 CONFIRM_LINE = re.compile(r'^([ \t]*)<p>\[CONFIRM:[^\]]*\]</p>\n', re.M)
 
@@ -1041,8 +1054,11 @@ def _has(config, key):
 
 def fit_legal_draft(text, config):
     """Leave out the identity lines whose site.json value is empty. The contact line links every channel that
-    exists (email, phone, WhatsApp), and goes only when there is none. Returns the text and the fields left out."""
+    exists (email, phone, WhatsApp), and goes only when there is none. Without `legal_name`, a list that would
+    name nobody (the controller of the privacy policy) names the site instead. Returns the text and the fields
+    left out or replaced."""
     left_out = []
+    names_the_site = re.search(r'<li>.*\{\{site_name\}\}.*</li>', text)
 
     def fit(match):
         key = match.group(1)
@@ -1052,6 +1068,9 @@ def fit_legal_draft(text, config):
                 return match.group(0).replace('{{contact_email}}', ' · '.join(links))
         elif _has(config, key):
             return match.group(0)
+        elif key == 'legal_name' and not names_the_site:
+            left_out.append(key)
+            return match.group(0).replace('{{legal_name}}', '{{site_name}}')
         left_out.append(key)
         return ''
     return LEGAL_FIELD_LINE.sub(fit, text), left_out
@@ -1063,6 +1082,19 @@ def legal_channels(config, words):
     if not names:
         return words['none']
     return names[0] if len(names) == 1 else ', '.join(names[:-1]) + words['or'] + names[-1]
+
+
+def third_party_channels(config, words):
+    """`{third_party}` of the base text: WhatsApp and the hosts of the external action links site.json sets."""
+    names = []
+    for key in THIRD_PARTY_KEYS:
+        value = str(config.get(key) or '').strip()
+        if not value:
+            continue
+        name = 'WhatsApp' if key == 'whatsapp_e164' else urlsplit(value).hostname or value
+        if name not in names:
+            names.append(name)
+    return names[0] if len(names) == 1 else ', '.join(names[:-1]) + words['or'] + names[-1] if names else ''
 
 
 def hosting_hint(config):
@@ -1087,6 +1119,14 @@ def read_legal_base(language):
     return json.loads(path.read_text(encoding='utf-8'))
 
 
+def _condition(config, paragraph):
+    """Whether a conditional paragraph `{"if": key or [keys]}` / `{"unless": ...}` is written."""
+    keys = paragraph.get('if', paragraph.get('unless'))
+    keys = [keys] if isinstance(keys, str) else keys
+    found = any(_has(config, key) for key in keys)
+    return found if 'if' in paragraph else not found
+
+
 def apply_legal_base(text, base, config=None, words=None):
     """Write the base text of one draft: its description, lead and SAMPLE COPY comment, and, in each section
     the base names, its paragraphs in place of the [CONFIRM: ...] notes. Other sections keep their notes.
@@ -1105,9 +1145,10 @@ def apply_legal_base(text, base, config=None, words=None):
         if section in ('description', 'lead', 'comment'):
             continue
         paragraphs = [p['text'] if isinstance(p, dict) else p for p in paragraphs
-                      if not isinstance(p, dict) or _has(config, p['if'])]
+                      if not isinstance(p, dict) or _condition(config, p)]
         if words:
-            paragraphs = [p.replace('{channels}', legal_channels(config, words)) for p in paragraphs]
+            paragraphs = [p.replace('{channels}', legal_channels(config, words))
+                          .replace('{third_party}', third_party_channels(config, words)) for p in paragraphs]
         found = re.search(r'aria-labelledby="' + re.escape(section) + r'">.*?</section>', text, re.S)
         if not found:
             raise Problem(f'the base text names section "{section}", which the draft does not have')
@@ -1269,8 +1310,9 @@ def run(args):
         for path in paths:
             print(f'  wrote {path.relative_to(root.resolve()).as_posix()}')
         if left_out:
-            print(f'  left out the lines of {", ".join(left_out)}: empty in src/data/site.json. Write them there '
-                  'and add the lines back if the owner confirms them.')
+            print(f'  left out the lines of {", ".join(left_out)}: empty in src/data/site.json (without legal_name '
+                  'the privacy controller is the site name). Write them there and add the lines back if the owner '
+                  'confirms them.')
         host = hosting_hint(json.loads((root / 'src' / 'data' / 'site.json').read_text(encoding='utf-8')))
         if host:
             print(f'  site_url is hosted by {host}: name it in the privacy policy (recipients and international '
@@ -1285,6 +1327,9 @@ def run(args):
         path = write_entity(root, args.template, args.schema_type)
         print(f'  wrote {path.relative_to(root.resolve()).as_posix()}')
         print('✓ Main entity replaced. Every empty value is left out of the JSON-LD; fill only confirmed facts.')
+        if '"Person"' in path.read_text(encoding='utf-8') and '{{site_name}}' in path.read_text(encoding='utf-8'):
+            print('  A Person is named after the person: set legal_name in site.json and re-run, or write the '
+                  'name in entity.json, if the site name is a brand ("Marta Vidal Photography").')
         return 0
     if args.command == 'theme':
         changed = apply_theme(root, args.name)

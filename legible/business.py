@@ -22,6 +22,8 @@ DAY_NAMES = {
     'en': dict(zip(DAYS, ('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'))),
     'es': dict(zip(DAYS, ('lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'))),
 }
+# Joins the periods of the same days: "Monday–Thursday 09:00–14:00 and 16:00–20:00".
+AND = {'en': ' and ', 'es': ' y '}
 _TIME = re.compile(r'^([01][0-9]|2[0-3]):[0-5][0-9]$')
 WHERE = 'src/data/site.json'
 
@@ -137,8 +139,8 @@ def opening_hours_spec(periods):
              'opens': opens, 'closes': closes} for days, opens, closes in periods]
 
 
-def _hour_rows(periods, show_closed, closed):
-    """`(first day, days, hours)` rows in week order. With `show_closed` each period is split into runs of
+def _hour_rows(periods, show_closed, closed, language='en'):
+    """`(days, hours)` rows in week order; periods of exactly the same days share one row (a split shift). With `show_closed` each period is split into runs of
     consecutive days and the closed days get rows of their own, so a closed day sits in its place in the week
     ("Monday, Tuesday 08:00–16:00", "Wednesday Closed", "Thursday–Sunday 08:00–16:00")."""
     groups = [(days, f'{opens}–{closes}') for days, opens, closes in periods]
@@ -147,7 +149,14 @@ def _hour_rows(periods, show_closed, closed):
         shut = closed_days(periods)
         groups += [(run, closed) for run in (_runs(shut) if shut else [])]
     groups.sort(key=lambda group: DAYS.index(group[0][0]))  # stable: periods of one day keep their order
-    return [(days, hours) for days, hours in groups]
+    rows = []
+    for days, hours in groups:
+        same = next((row for row in rows if row[0] == days and row[1] != closed), None)
+        if same is not None and hours != closed:
+            same[1] += AND.get(language, AND['en']) + hours
+        else:
+            rows.append([days, hours])
+    return [(days, hours) for days, hours in rows]
 
 
 def opening_hours_html(periods, language, show_closed=False, closed='Closed'):
@@ -156,7 +165,7 @@ def opening_hours_html(periods, language, show_closed=False, closed='Closed'):
     if not periods:
         return ''
     names = DAY_NAMES.get(language, DAY_NAMES['en'])
-    rows = ((_day_label(days, names), hours) for days, hours in _hour_rows(periods, show_closed, closed))
+    rows = ((_day_label(days, names), hours) for days, hours in _hour_rows(periods, show_closed, closed, language))
     items = ''.join(f'<li><span class="opening-hours-days">{html.escape(days)}</span> '
                     f'<span class="opening-hours-time">{html.escape(hours)}</span></li>'
                     for days, hours in rows)
@@ -167,12 +176,15 @@ def llms_details(config, periods, phone, whatsapp_link, email, ui, language='en'
     """The "Contact and location" section of llms.txt, with the labels in the site's language (`ui`), like
     the pages; empty without data."""
     lines = []
-    address = address_line(config) or ', '.join(p for p in (_text(config, 'city'), _text(config, 'region')) if p)
+    address = address_line(config)
+    area = ', '.join(p for p in (_text(config, 'city'), _text(config, 'region')) if p)
     if address:
         lines.append(f'- **{ui["llms_address"]}:** {address}')
+    elif area:  # a town or region without a street address is where the business works, not where it is
+        lines.append(f'- **{ui["llms_area"]}:** {area}')
     if periods:
         names = DAY_NAMES.get(language, DAY_NAMES['en'])
-        rows = _hour_rows(periods, show_closed, ui['closed'].lower())
+        rows = _hour_rows(periods, show_closed, ui['closed'].lower(), language)
         # After a semicolon a day name keeps its own case: "miércoles" in Spanish, "Wednesday" in English.
         lines.append(f'- **{ui["llms_hours"]}:** ' + '; '.join(
             f'{_day_label(days, names, capitalize=number == 0)} {hours}' for number, (days, hours) in enumerate(rows)))

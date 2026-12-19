@@ -8,7 +8,8 @@
     "logo": "{{site_url}}/images/logo.svg",
     "image": "{{site_url}}/images/og-image.jpg",
     "applicationCategory": "",
-    "operatingSystem": ""
+    "operatingSystem": "",
+    "offers": ""
   },
   {
     "@type": "WebSite",

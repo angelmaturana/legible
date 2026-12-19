@@ -98,6 +98,10 @@ class EntityTemplates(unittest.TestCase):
         for key in ('servesCuisine', 'paymentAccepted', 'priceRange'):
             self.assertEqual(nodes[0][key], '')
 
+    def test_the_software_template_offers_an_empty_offers_key(self):
+        nodes = json.loads((design.ENTITY_TEMPLATES / 'software.json').read_text(encoding='utf-8'))
+        self.assertEqual(nodes[0]['offers'], '')
+
     def test_templates_state_no_fact_only_markers(self):
         for name in design.entity_template_names():
             with self.subTest(template=name):

@@ -1,5 +1,5 @@
 {
-    "_about": "Base text for the most common case: an informational website without forms, user accounts, analytics, cookies or embedded third-party content, contacted by email, phone or WhatsApp. `design.py legal en --informational` writes it in place of the [CONFIRM: ...] notes; the sections left out keep them. It is a starting point to check with the owner, not legal advice. A paragraph may be {\"if\": \"<site.json key>\", \"text\": \"...\"}: it is written only when that key has a value. {channels} lists the contact channels site.json sets, with the words of \"_channels\".",
+    "_about": "Base text for the most common case: an informational website without forms, user accounts, analytics, cookies or embedded third-party content, contacted by email, phone or WhatsApp. `design.py legal en --informational` writes it in place of the [CONFIRM: ...] notes; the sections left out keep them. It is a starting point to check with the owner, not legal advice. A paragraph may be {\"if\": key or [keys], \"text\": \"...\"}: it is written only when one of those site.json keys has a value ({\"unless\": ...} only when none has). {third_party} names WhatsApp and the hosts of the external booking, order, registration or demo links. {channels} lists the contact channels site.json sets, with the words of \"_channels\".",
     "_channels": {
         "contact_email": "email",
         "phone_e164": "phone",
@@ -27,7 +27,7 @@
             "The owner tries to keep the information correct and up to date, but it may contain mistakes or become outdated. The website may be unavailable for a while because of maintenance or technical causes outside the owner's control."
         ],
         "external-title": [
-            "This website is hosted by an outside provider, which processes technical connection data, such as the IP address, to serve the pages. It loads no third-party content inside its pages. Links to third-party services, such as WhatsApp, maps or social networks, open outside the website and are governed by those services' own terms."
+            "This website is hosted by an outside provider, which processes technical connection data, such as the IP address, to serve the pages. It loads no third-party content inside its pages. Links to third-party services open outside the website and are governed by those services' own terms."
         ],
         "changes-title": [
             "The owner may update this notice when the website or the law changes. The date of the last review is at the end of this page. For any question, use the contact in section 1."
@@ -57,7 +57,26 @@
             }
         ],
         "channels-title": [
-            "If you get in touch through WhatsApp or another third-party service, that provider processes your data under its own privacy terms. The controller uses those conversations only to answer your enquiry and keeps them no longer than needed."
+            {
+                "if": [
+                    "whatsapp_e164",
+                    "booking_url",
+                    "order_url",
+                    "registration_url",
+                    "demo_url"
+                ],
+                "text": "If you use {third_party}, that provider processes your data under its own privacy terms. The controller uses that data only to answer your enquiry or request and keeps it no longer than needed."
+            },
+            {
+                "unless": [
+                    "whatsapp_e164",
+                    "booking_url",
+                    "order_url",
+                    "registration_url",
+                    "demo_url"
+                ],
+                "text": "This website offers no contact or booking channels run by third parties."
+            }
         ],
         "retention-title": [
             "The data of an enquiry is kept while it is being answered and, afterwards, only as long as needed to deal with possible claims or meet legal obligations. The hosting provider keeps its technical logs for the period it sets."

@@ -737,7 +737,9 @@ class TestInterfaceTexts(Project):
         that every interface text, `contact_empty` included, has a place where it is published)."""
         with_contact = self.built(contact_email='hello@fixture.test', phone_e164='+34600111222',
                                   whatsapp_e164='+34600111222', **self.HOURS, **site)
-        without_contact = self.built(contact_email='', phone_e164='', **self.HOURS, **site)
+        # Without a street address llms.txt names the area (city, region) instead.
+        hours = {key: value for key, value in self.HOURS.items() if key != 'street_address'}
+        without_contact = self.built(contact_email='', phone_e164='', **hours, **site)
         return '\n'.join(list(with_contact.values()) + list(without_contact.values()))
 
     def test_every_language_has_the_same_interface_keys(self):

@@ -1,5 +1,5 @@
 {
-    "_about": "Base text for the most common case: an informational website without forms, user accounts, analytics, cookies or embedded third-party content, contacted by email, phone or WhatsApp. `design.py legal es --informational` writes it in place of the [CONFIRM: ...] notes; the sections left out keep them. It is a starting point to check with the owner, not legal advice. A paragraph may be {\"if\": \"<site.json key>\", \"text\": \"...\"}: it is written only when that key has a value. {channels} lists the contact channels site.json sets, with the words of \"_channels\".",
+    "_about": "Base text for the most common case: an informational website without forms, user accounts, analytics, cookies or embedded third-party content, contacted by email, phone or WhatsApp. `design.py legal es --informational` writes it in place of the [CONFIRM: ...] notes; the sections left out keep them. It is a starting point to check with the owner, not legal advice. A paragraph may be {\"if\": key or [keys], \"text\": \"...\"}: it is written only when one of those site.json keys has a value ({\"unless\": ...} only when none has). {third_party} names WhatsApp and the hosts of the external booking, order, registration or demo links. {channels} lists the contact channels site.json sets, with the words of \"_channels\".",
     "_channels": {
         "contact_email": "correo",
         "phone_e164": "teléfono",
@@ -27,7 +27,7 @@
             "El titular procura que la información sea correcta y esté al día, pero puede contener errores o quedarse desactualizada. La web puede dejar de estar disponible un tiempo por mantenimiento o por causas técnicas ajenas al titular."
         ],
         "external-title": [
-            "Esta web se aloja en un proveedor externo, que trata datos técnicos de la conexión, como la dirección IP, para servir las páginas. No carga contenido de terceros dentro de sus páginas. Los enlaces a servicios de terceros, como WhatsApp, mapas o redes sociales, se abren fuera de la web y se rigen por sus propias condiciones."
+            "Esta web se aloja en un proveedor externo, que trata datos técnicos de la conexión, como la dirección IP, para servir las páginas. No carga contenido de terceros dentro de sus páginas. Los enlaces a servicios de terceros se abren fuera de la web y se rigen por sus propias condiciones."
         ],
         "changes-title": [
             "El titular puede actualizar este aviso cuando cambien la web o la ley. La fecha de la última revisión aparece al final de esta página. Para cualquier consulta, usa la vía de contacto del apartado 1."
@@ -57,7 +57,26 @@
             }
         ],
         "channels-title": [
-            "Si contactas por WhatsApp o por otro servicio de un tercero, ese proveedor trata tus datos según sus propias condiciones de privacidad. El responsable usa esas conversaciones solo para atender tu consulta y no las conserva más tiempo del necesario."
+            {
+                "if": [
+                    "whatsapp_e164",
+                    "booking_url",
+                    "order_url",
+                    "registration_url",
+                    "demo_url"
+                ],
+                "text": "Si usas {third_party}, ese proveedor trata tus datos según sus propias condiciones de privacidad. El responsable usa esos datos solo para atender tu consulta o tu solicitud y no los conserva más tiempo del necesario."
+            },
+            {
+                "unless": [
+                    "whatsapp_e164",
+                    "booking_url",
+                    "order_url",
+                    "registration_url",
+                    "demo_url"
+                ],
+                "text": "Esta web no ofrece canales de contacto ni de reserva gestionados por terceros."
+            }
         ],
         "retention-title": [
             "Los datos de una consulta se conservan mientras se atiende y, después, solo el tiempo necesario para resolver posibles reclamaciones o cumplir obligaciones legales. Los registros técnicos del alojamiento se conservan el tiempo que fija su proveedor."

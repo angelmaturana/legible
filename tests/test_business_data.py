@@ -74,6 +74,21 @@ class BusinessData(Project):
         self.assertEqual(build.render_llms_pages({}, [], '', build.UI['es']['llms_no_pages']),
                          '_Todavía no hay páginas indexables: todas llevan `noindex`._')
 
+    def test_a_split_shift_shares_one_row(self):
+        hours = {'opening_hours': [{'days': ['Mo', 'Tu', 'We', 'Th'], 'opens': '09:00', 'closes': '14:00'},
+                                   {'days': ['Mo', 'Tu', 'We', 'Th'], 'opens': '16:00', 'closes': '20:00'},
+                                   {'days': ['Fr'], 'opens': '09:00', 'closes': '15:00'}]}
+        home, _node, llms = self.build_site({**PLACE, **hours, 'language': 'es'})
+        self.assertIn('<span class="opening-hours-time">09:00–14:00 y 16:00–20:00</span>', home)
+        self.assertEqual(home.count('Lunes–jueves'), 1)
+        self.assertIn('Lunes–jueves 09:00–14:00 y 16:00–20:00; viernes 09:00–15:00', llms)
+
+    def test_without_a_street_address_llms_names_the_area(self):
+        place = {key: value for key, value in PLACE.items() if key not in ('street_address', 'postal_code')}
+        _home, _node, llms = self.build_site({**place, 'opening_hours': [], 'language': 'es'}, body='<p>x</p>')
+        self.assertIn('- **Zona:** Valdemoro, Madrid', llms)
+        self.assertNotIn('Dirección', llms)
+
     def test_closed_days_are_listed_only_when_asked(self):
         hours = {'opening_hours': [{'days': ['Mo', 'Tu', 'Th', 'Fr', 'Sa', 'Su'], 'opens': '08:00', 'closes': '16:00'}]}
         home, _node, llms = self.build_site({**PLACE, **hours, 'language': 'es'})
