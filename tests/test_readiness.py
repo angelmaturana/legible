@@ -178,8 +178,8 @@ class TestReadinessValidatorCompatibility(ReadinessFixture):
     def test_legacy_run_checks_tuple_api_is_preserved(self):
         from build import build
         self.assertTrue(build(self.root, no_validate=True))
-        errors, warnings = check_site.run_checks(self.root / 'dist', 'https://fixture.test')
-        detail = check_site.run_checks_detailed(self.root / 'dist', 'https://fixture.test')
+        errors, warnings = check_site.run_checks(self.root / 'dist', 'https://fixture-site.dev')
+        detail = check_site.run_checks_detailed(self.root / 'dist', 'https://fixture-site.dev')
         self.assertEqual((errors, warnings), (detail['errors'], detail['warnings']))
         self.assertEqual(detail['accessibility_errors'], [])
 
@@ -290,7 +290,7 @@ class TestReadinessValidatorCompatibility(ReadinessFixture):
         self.assertTrue(build(self.root, no_validate=True))
         css = out / 'css/site.css'
         css.write_text('body { color: #777; background: #777; }\n', encoding='utf-8')
-        detail = check_site.run_checks_detailed(out, 'https://fixture.test')
+        detail = check_site.run_checks_detailed(out, 'https://fixture-site.dev')
         self.assertTrue(detail['accessibility_errors'])
         self.assertFalse(any(item[0] == 'css/site.css' for item in detail['seo_errors']))
 

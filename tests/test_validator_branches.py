@@ -58,7 +58,7 @@ class TestHelperBranches(unittest.TestCase):
         self.assertEqual(check_site.resolve_internal(URL + '#top', Path('/nonexistent'), URL), (None, 'top', None))
 
     def test_unparseable_url_is_not_a_sample_url(self):
-        self.assertFalse(check_site._is_sample_url('http://[::1', 'fixture.test'))
+        self.assertFalse(check_site._is_sample_url('http://[::1', 'fixture-site.dev'))
 
     def test_graph_that_is_an_object_is_one_node(self):
         node = {'@type': 'Thing'}

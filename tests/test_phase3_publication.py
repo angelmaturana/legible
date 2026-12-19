@@ -102,7 +102,7 @@ class Project(unittest.TestCase):
         self.add_draft()
         path = self.root / 'src/pages/index.html'
         path.write_text(path.read_text(encoding='utf-8').replace(
-            '</main>', '<a href="//fixture.test/draft/">Draft</a></main>'), encoding='utf-8')
+            '</main>', '<a href="//fixture-site.dev/draft/">Draft</a></main>'), encoding='utf-8')
         ok, report = self.run_build()
         self.assertFalse(ok)
         self.assertIn('references excluded page /draft/', report)

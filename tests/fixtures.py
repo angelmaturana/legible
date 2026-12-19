@@ -70,10 +70,10 @@ body { margin: 0; color: var(--text); background: var(--bg); }
 """
 
 SITE = {
-    'site_url': 'https://fixture.test',
+    'site_url': 'https://fixture-site.dev',
     'site_name': 'Fixture Site',
     'language': 'en',
-    'contact_email': 'hello@fixture.test',
+    'contact_email': 'hello@fixture-site.dev',
     'city': 'Fixture City',
     'region': 'Fixture Region',
     'nav': [
@@ -201,7 +201,7 @@ def make_project(root, site=None, entity=None):
 # A complete project for which `run_checks` reports NOTHING: the base of the rule table in
 # `test_validator_rules.py`. Independent of `src/` (a site adapted by a client does not change it).
 
-CLEAN_SITE_URL = 'https://fixture.test'
+CLEAN_SITE_URL = 'https://fixture-site.dev'
 
 CLEAN_LAYOUT = (
     '<!doctype html>\n<html lang="{{lang}}" dir="ltr">\n<head>\n<meta charset="utf-8">\n'

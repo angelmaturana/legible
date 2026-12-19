@@ -151,7 +151,7 @@
   "errors": [
    [
     "index.html",
-    "WebPage.url (5) differs from the page URL (https://fixture.test/)"
+    "WebPage.url (5) differs from the page URL (https://fixture-site.dev/)"
    ]
   ],
   "warnings": []
@@ -187,7 +187,7 @@
   "errors": [
    [
     "index.html",
-    "canonical https://fixture.test/about/ does not match the expected URL https://fixture.test/"
+    "canonical https://fixture-site.dev/about/ does not match the expected URL https://fixture-site.dev/"
    ],
    [
     "index.html",
@@ -200,11 +200,11 @@
   "errors": [
    [
     "index.html",
-    "canonical http://fixture.test/ does not match the expected URL https://fixture.test/"
+    "canonical http://fixture-site.dev/ does not match the expected URL https://fixture-site.dev/"
    ],
    [
     "index.html",
-    "canonical without HTTPS: http://fixture.test/"
+    "canonical without HTTPS: http://fixture-site.dev/"
    ],
    [
     "index.html",
@@ -271,7 +271,7 @@
   "errors": [
    [
     "index.html",
-    "og:image without HTTPS: http://fixture.test/images/og-image.jpg"
+    "og:image without HTTPS: http://fixture-site.dev/images/og-image.jpg"
    ]
   ],
   "warnings": []
@@ -311,7 +311,7 @@
    ],
    [
     "index.html",
-    "og:url without HTTPS: http://fixture.test/"
+    "og:url without HTTPS: http://fixture-site.dev/"
    ]
   ],
   "warnings": []
@@ -320,7 +320,7 @@
   "errors": [
    [
     "index.html",
-    "og:image does not exist in the output: https://fixture.test/images/missing.png"
+    "og:image does not exist in the output: https://fixture-site.dev/images/missing.png"
    ]
   ],
   "warnings": []
@@ -468,7 +468,7 @@
    ],
    [
     "index.html",
-    "missing main node (@id https://fixture.test/#business) in the JSON-LD"
+    "missing main node (@id https://fixture-site.dev/#business) in the JSON-LD"
    ],
    [
     "index.html",
@@ -490,7 +490,7 @@
   "errors": [
    [
     "index.html",
-    "duplicate @id on the page: https://fixture.test/#website"
+    "duplicate @id on the page: https://fixture-site.dev/#website"
    ]
   ],
   "warnings": []
@@ -499,7 +499,7 @@
   "errors": [
    [
     "index.html",
-    "undefined @id reference on the page: https://fixture.test/#nope"
+    "undefined @id reference on the page: https://fixture-site.dev/#nope"
    ]
   ],
   "warnings": []
@@ -508,15 +508,15 @@
   "errors": [
    [
     "index.html",
-    "undefined @id reference on the page: https://fixture.test/#business"
+    "undefined @id reference on the page: https://fixture-site.dev/#business"
    ],
    [
     "index.html",
-    "undefined @id reference on the page: https://fixture.test/#business"
+    "undefined @id reference on the page: https://fixture-site.dev/#business"
    ],
    [
     "index.html",
-    "missing main node (@id https://fixture.test/#business) in the JSON-LD"
+    "missing main node (@id https://fixture-site.dev/#business) in the JSON-LD"
    ]
   ],
   "warnings": []
@@ -534,7 +534,7 @@
   "errors": [
    [
     "index.html",
-    "WebPage.url (https://fixture.test/other/) differs from the page URL (https://fixture.test/)"
+    "WebPage.url (https://fixture-site.dev/other/) differs from the page URL (https://fixture-site.dev/)"
    ]
   ],
   "warnings": []
@@ -557,7 +557,7 @@
    ],
    [
     "sitemap.xml",
-    "lastmod 2026-01-01 ≠ dateModified 01/01/2026 in https://fixture.test/"
+    "lastmod 2026-01-01 ≠ dateModified 01/01/2026 in https://fixture-site.dev/"
    ]
   ]
  },
@@ -637,7 +637,7 @@
   "errors": [
    [
     "index.html",
-    "internal link with http instead of https: http://fixture.test/about/"
+    "internal link with http instead of https: http://fixture-site.dev/about/"
    ]
   ],
   "warnings": []
@@ -754,7 +754,7 @@
   "errors": [
    [
     "sitemap.xml",
-    "duplicate URL: https://fixture.test/"
+    "duplicate URL: https://fixture-site.dev/"
    ]
   ],
   "warnings": []
@@ -772,11 +772,11 @@
   "errors": [
    [
     "sitemap.xml",
-    "sitemap URL without a generated page: https://fixture.test/ghost/"
+    "sitemap URL without a generated page: https://fixture-site.dev/ghost/"
    ],
    [
     "sitemap.xml",
-    "the sitemap includes a noindex or non-existent page: https://fixture.test/ghost/"
+    "the sitemap includes a noindex or non-existent page: https://fixture-site.dev/ghost/"
    ]
   ],
   "warnings": []
@@ -786,11 +786,11 @@
   "warnings": [
    [
     "sitemap.xml",
-    "lastmod in non-ISO format: https://fixture.test/legal/ → 01/01/2026"
+    "lastmod in non-ISO format: https://fixture-site.dev/legal/ → 01/01/2026"
    ],
    [
     "sitemap.xml",
-    "lastmod 01/01/2026 ≠ dateModified 2026-01-01 in https://fixture.test/legal/"
+    "lastmod 01/01/2026 ≠ dateModified 2026-01-01 in https://fixture-site.dev/legal/"
    ]
   ]
  },
@@ -798,7 +798,7 @@
   "errors": [
    [
     "sitemap.xml",
-    "indexable page missing from the sitemap: https://fixture.test/legal/"
+    "indexable page missing from the sitemap: https://fixture-site.dev/legal/"
    ]
   ],
   "warnings": []
@@ -807,7 +807,7 @@
   "errors": [
    [
     "sitemap.xml",
-    "the sitemap includes a noindex or non-existent page: https://fixture.test/404.html"
+    "the sitemap includes a noindex or non-existent page: https://fixture-site.dev/404.html"
    ]
   ],
   "warnings": []
@@ -817,7 +817,7 @@
   "warnings": [
    [
     "sitemap.xml",
-    "lastmod 2026-02-02 ≠ dateModified 2026-01-01 in https://fixture.test/legal/"
+    "lastmod 2026-02-02 ≠ dateModified 2026-01-01 in https://fixture-site.dev/legal/"
    ]
   ]
  },
@@ -826,7 +826,7 @@
   "warnings": [
    [
     "robots.txt",
-    "does not declare \"Sitemap: https://fixture.test/sitemap.xml\""
+    "does not declare \"Sitemap: https://fixture-site.dev/sitemap.xml\""
    ]
   ]
  },
@@ -865,7 +865,7 @@
    ],
    [
     "sitemap.xml",
-    "the sitemap includes a noindex or non-existent page: https://fixture.test/about/"
+    "the sitemap includes a noindex or non-existent page: https://fixture-site.dev/about/"
    ]
   ],
   "warnings": []
@@ -908,7 +908,7 @@
    ],
    [
     "index.html",
-    "missing main node (@id https://fixture.test/#business) in the JSON-LD"
+    "missing main node (@id https://fixture-site.dev/#business) in the JSON-LD"
    ],
    [
     "index.html",
@@ -925,7 +925,7 @@
    ],
    [
     "index.html",
-    "missing main node (@id https://fixture.test/#business) in the JSON-LD"
+    "missing main node (@id https://fixture-site.dev/#business) in the JSON-LD"
    ],
    [
     "index.html",

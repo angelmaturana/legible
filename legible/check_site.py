@@ -1318,10 +1318,37 @@ def _prelaunch_contact(root, config):
     return []
 
 
-def _prelaunch_site_json(root, url_given):
+# Domains that can never be a real site or mailbox (RFC 2606 and RFC 6761): a value on one of them is test data.
+RESERVED_DOMAINS = ('example.com', 'example.org', 'example.net')
+RESERVED_TLDS = ('example', 'test', 'invalid', 'localhost')
+
+
+def is_reserved_host(host):
+    host = str(host or '').lower().rstrip('.')
+    return bool(host) and (host.rsplit('.', 1)[-1] in RESERVED_TLDS
+                           or any(host == d or host.endswith('.' + d) for d in RESERVED_DOMAINS))
+
+
+def _prelaunch_reserved(config, site_url_override=None):
+    """`site_url` and `contact_email` on a reserved domain: test data that would ship as the real address. The
+    starter's own sample values have their own findings; an empty site_url (the preview origin) is not checked."""
+    found = []
+    url = site_url_override or os.environ.get('SITE_URL') or str(config.get('site_url') or '')
+    if url and url != SAMPLE_VALUES['site_url'] and is_reserved_host(urlsplit(url.strip()).hostname):
+        found.append(('src/data/site.json', f'"site_url" is on a reserved test domain ({url}), which can never be '
+                      'the real address of the site', 'write the real domain in site_url (or SITE_URL)'))
+    email = str(config.get('contact_email') or '').strip()
+    if email and email != SAMPLE_VALUES['contact_email'] and is_reserved_host(email.rpartition('@')[2]):
+        found.append(('src/data/site.json', f'"contact_email" is on a reserved test domain ({email}), so no '
+                      'message can reach it', "write the owner's real email, or leave contact_email empty"))
+    return found
+
+
+def _prelaunch_site_json(root, url_given, site_url_override=None):
     """Return source-level findings, grouping fields that belong to one business decision."""
     config = load_site_config(root)
     found = _prelaunch_mode(config, url_given) + _prelaunch_identity(config, url_given) + _prelaunch_contact(root, config)
+    found += _prelaunch_reserved(config, site_url_override)
     # Location is conditional: only the business owner can determine whether a physical location applies.
     location_keys = [key for key in ('city', 'region', 'country_code') if config.get(key) == SAMPLE_VALUES[key]]
     if location_keys:
@@ -1548,7 +1575,7 @@ def prelaunch_findings(root, out, site_url_override=None):
     """
     root, out = Path(root), Path(out)
     url_given = bool(site_url_override or os.environ.get('SITE_URL'))
-    found = _prelaunch_site_json(root, url_given) + _prelaunch_pages(root, out) + _prelaunch_brand(root)
+    found = _prelaunch_site_json(root, url_given, site_url_override) + _prelaunch_pages(root, out) + _prelaunch_brand(root)
     incomplete = _incomplete_output_finding(out)
     if incomplete:
         found.append(incomplete)

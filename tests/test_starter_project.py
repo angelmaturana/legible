@@ -148,7 +148,7 @@ class StarterProjectTests(unittest.TestCase):
         self.assertIn('<meta name="robots" content="noindex, follow">', home)
         cfg = self.config()
         cfg['project_mode'] = 'production'
-        cfg['site_url'] = 'https://legible.example.test'
+        cfg['site_url'] = 'https://legible-site.dev'
         self.save_config(cfg)
         ok = build.build(self.root, out_dir=self.root / 'dist-production', minify=True, no_validate=True)
         self.assertTrue(ok)
@@ -204,13 +204,13 @@ class StarterProjectTests(unittest.TestCase):
 
     def test_starter_readiness_reports_configured_domain_but_keeps_noindex_gate(self):
         cfg = self.config()
-        cfg['site_url'] = 'https://legible.example.test'
+        cfg['site_url'] = 'https://legible-site.dev'
         self.save_config(cfg)
         report = readiness.create_readiness_report(self.root, out_dir=self.root / 'dist', minify=True)
         rendered = readiness.format_readiness_report(report, exit_code=0, allow_not_ready=True)
         self.assertIn('Public domain', rendered)
         self.assertIn('CONFIGURED — pages remain noindex in starter mode', rendered)
-        self.assertIn('https://legible.example.test', rendered)
+        self.assertIn('https://legible-site.dev', rendered)
         self.assertIn('LOCKED — domain and production mode required', rendered)
 
     def test_starter_prelaunch_keeps_missing_domain_as_a_publication_blocker(self):
@@ -225,7 +225,7 @@ class StarterProjectTests(unittest.TestCase):
     def test_switching_to_production_requires_configured_domain_and_drops_starter_noindex(self):
         cfg = self.config()
         cfg['project_mode'] = 'production'
-        cfg['site_url'] = 'https://legible.example.test'
+        cfg['site_url'] = 'https://legible-site.dev'
         self.save_config(cfg)
         ok = build.build(self.root, out_dir=self.root / 'dist', minify=True, no_validate=False)
         self.assertTrue(ok)
@@ -272,12 +272,12 @@ class EnvironmentOverrideTests(unittest.TestCase):
             build.build(self.root, out_dir=self.root / 'dist', minify=True, no_validate=True)
         self.assertIn('https://', str(ctx.exception))
         self.assertFalse((self.root / 'dist').exists(), 'a refused configuration must not write output')
-        with self.environ(PROJECT_MODE='production', SITE_URL='http://legible.example.test'), \
+        with self.environ(PROJECT_MODE='production', SITE_URL='http://legible-site.dev'), \
                 self.assertRaises(common.BuildError):
             common.resolve_site_url(common.load_site_config(self.root))
 
     def test_site_url_and_project_mode_from_the_environment_publish_the_starter_unchanged(self):
-        with self.environ(PROJECT_MODE='production', SITE_URL='https://legible.example.test'), \
+        with self.environ(PROJECT_MODE='production', SITE_URL='https://legible-site.dev'), \
                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             ok = build.build(self.root, out_dir=self.root / 'dist', minify=True, no_validate=False)
             findings = check_site.prelaunch_findings(self.root, self.root / 'dist')
@@ -285,7 +285,7 @@ class EnvironmentOverrideTests(unittest.TestCase):
         self.assertTrue(ok)
         home = (self.root / 'dist/index.html').read_text(encoding='utf-8')
         self.assertIn('index, follow, max-snippet', home)
-        self.assertIn('https://legible.example.test/', home)
+        self.assertIn('https://legible-site.dev/', home)
         self.assertNotIn('legible.invalid', home)
         self.assertFalse(any('public domain is not configured' in item[1] or 'project_mode is still' in item[1]
                              for item in findings))
