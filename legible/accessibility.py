@@ -10,7 +10,8 @@ from dataclasses import dataclass, field
 import re
 
 ROOT_RE = re.compile(r':root\s*\{([^{}]*)\}', re.I | re.S)
-TOKEN_RE = re.compile(r'(--[\w-]+)\s*:\s*([^;]+);')
+# The last declaration of a block may have no `;` (minified CSS ends `--lime:#CAE649}`): the end closes it too.
+TOKEN_RE = re.compile(r'(--[\w-]+)\s*:\s*([^;}]+?)\s*(?:;|$)')
 COMMENT_RE = re.compile(r'/\*.*?\*/', re.S)
 VAR_RE = re.compile(r'^var\(\s*(--[\w-]+)\s*(?:,\s*(.+))?\)$', re.S)
 HEX_RE = re.compile(r'^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$', re.I)

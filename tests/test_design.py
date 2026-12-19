@@ -46,12 +46,7 @@ class Designed(test_site.TemplateCopy):
 
     def setUp(self):
         super().setUp()
-        # The catalogue contains generic conversion compositions that link to /contact/.
-        # The real Legible project keeps that reusable page unpublished; enable it only in
-        # this isolated all-themes fixture so the examples have a valid destination.
-        contact = self.root / 'src' / 'pages' / 'contact' / 'index.html'
-        source = contact.read_text(encoding='utf-8').replace('publish: false', 'publish: true', 1)
-        contact.write_text(source, encoding='utf-8')
+        # The example links of the compositions point to `/`, which always exists: the first add builds.
         design.apply_theme(self.root, self.THEME)
         for slug in COMPOSITIONS:
             design.add_composition(self.root, slug, HOME)
@@ -579,12 +574,6 @@ class TestCompositionTool(test_site.TemplateCopy):
             with self.subTest(composition=slug):
                 shutil.rmtree(self.root / 'src')
                 shutil.copytree(test_site.STARTER, self.root / 'src')
-                # CTA and link-list compositions use /contact/ as a generic conversion route.
-                # Opt into the reusable page in this isolated catalogue fixture; the actual Legible
-                # website keeps its contact draft unpublished and invents no contact details.
-                contact = self.root / 'src' / 'pages' / 'contact' / 'index.html'
-                contact_source = contact.read_text(encoding='utf-8').replace('publish: false', 'publish: true', 1)
-                contact.write_text(contact_source, encoding='utf-8')
                 design.add_composition(self.root, slug, HOME)
                 ok, out = self.build()
                 self.assertTrue(ok, out)
@@ -637,3 +626,28 @@ class TestCommandLine(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class EveryThemePassesTheRecommendedCheck(unittest.TestCase):
+    """AGENTS.md recommends `--readiness --minify --strict`. The minifier drops the last `;` of the :root block,
+    and the colour audit must still read that last token (sticker's `--lime` was lost: a false REVIEW)."""
+
+    def test_every_theme_passes_accessibility_with_minified_css(self):
+        import contextlib
+        import io
+        import fixtures
+        import readiness
+        for slug in THEMES:
+            with self.subTest(theme=slug), tempfile.TemporaryDirectory() as tmp:
+                root = fixtures.copy_starter(Path(tmp) / 'site')
+                design.apply_theme(root, slug)
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    report = readiness.create_readiness_report(root, out_dir=Path(tmp) / 'out', strict=True,
+                                                               minify=True)
+                self.assertEqual(report['accessibility']['status'], 'PASS',
+                                 report['accessibility']['errors'] + report['accessibility']['review_notes'])
+
+    def test_the_last_token_of_a_minified_root_is_read(self):
+        import accessibility
+        tokens = accessibility._root_tokens(':root{--die-cut:#111;--lime:#CAE649}')
+        self.assertEqual(tokens['--lime'], '#CAE649')
