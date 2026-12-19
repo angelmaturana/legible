@@ -584,6 +584,25 @@ class LegalDraftsPerLanguage(unittest.TestCase):
             self.assertEqual(json.loads((root / 'src/data/entity.json').read_text(encoding='utf-8'))[0]['name'],
                              '{{legal_name}}')
 
+    def test_a_person_without_a_name_falls_back_to_the_site_and_readiness_says_so(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = fixtures.copy_starter(Path(tmp) / 'site')
+            design.write_entity(root, 'person')
+            entity = root / 'src' / 'data' / 'entity.json'
+            nodes = json.loads(entity.read_text(encoding='utf-8'))
+            nodes[0]['name'] = '{{legal_name}}'
+            write_json(entity, nodes)
+            site = root / 'src' / 'data' / 'site.json'
+            write_json(site, {**json.loads(site.read_text(encoding='utf-8')), 'legal_name': ''})
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertTrue(build.build(root, no_validate=True))
+            self.assertIn('the main node has no "name"', out.getvalue())
+            home = (root / 'dist' / 'index.html').read_text(encoding='utf-8')
+            self.assertRegex(home, r'"@type": "Person",\s*"@id": "[^"]+/#business",\s*"name": "Legible"')
+            self.assertEqual(check_site._prelaunch_entity_name(root / 'dist'), [])
+            (root / 'dist' / 'index.html').write_text(home.replace('"name": "Legible"', '"name": ""', 1), encoding='utf-8')
+            self.assertEqual(len(check_site._prelaunch_entity_name(root / 'dist')), 1)
+
     def test_a_platform_domain_names_its_host(self):
         self.assertEqual(design.hosting_hint({'site_url': 'https://bar-colon.angel.workers.dev'}), 'Cloudflare')
         self.assertEqual(design.hosting_hint({'site_url': 'https://barcolon.es'}), '')

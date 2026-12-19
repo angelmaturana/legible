@@ -1366,6 +1366,24 @@ def _prelaunch_site_json(root, url_given, site_url_override=None):
     return found
 
 
+def _prelaunch_entity_name(out):
+    """The main entity of the published JSON-LD must have a name: a Person or a business without one is not
+    shown by search engines. Read from the built home page, whatever template wrote entity.json."""
+    home = Path(out) / 'index.html' if out is not None else None
+    if home is None or not home.is_file():
+        return []
+    for data, error in parse_page(home).ld_docs:
+        if error is not None:
+            continue
+        for node in walk_nodes(data):
+            # A reference ({"@id": ...} in `publisher`, `about`) is not the node itself.
+            if ('@type' in node and str(node.get('@id', '')).endswith('/#business')
+                    and not str(node.get('name') or '').strip()):
+                return [('src/data/entity.json', 'the main entity (#business) has no "name" in the published JSON-LD',
+                         'write the real name of the business or person in entity.json (or legal_name in site.json)')]
+    return []
+
+
 def _prelaunch_thin(root, config, out):
     """In `starter` every page carries noindex, so the validator's thin-content warning (indexable pages only)
     would appear only in production. List here, as a content task, each page that production will index and
@@ -1609,6 +1627,7 @@ def prelaunch_findings(root, out, site_url_override=None):
         return found + _prelaunch_base_residue(root, load_site_config(root), None)
     found += _prelaunch_base_residue(root, load_site_config(root), out)
     found += _prelaunch_thin(root, load_site_config(root), out)
+    found += _prelaunch_entity_name(out)
 
     # Generated occurrences are evidence for their source-level task, not additional tasks.
     for output_file, message, action, key in _prelaunch_output(out):

@@ -1488,6 +1488,13 @@ def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site
     replacements, html_replacements = _marker_tables(site, values.derived, values.generated_html)
     layout, header, footer, entity_nodes = _shared_parts(
         layout, header, footer, site.entity, replacements, html_replacements, values.structured)
+    # A main entity without a name (a Person written with {{legal_name}}, later emptied) is named after the site.
+    for node in entity_nodes:
+        if (isinstance(node, dict) and str(node.get('@id', '')).endswith('/#business')
+                and not str(node.get('name') or '').strip() and replacements.get('{{site_name}}')):
+            node['name'] = replacements['{{site_name}}']
+            warnings.append(('src/data/entity.json', 'the main node has no "name" (an empty {{legal_name}}?): '
+                             'the JSON-LD uses site_name. Set legal_name in site.json or write the name in entity.json'))
 
     default_robots = ('noindex, follow' if site.project_mode == 'starter' else
                       'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1')
