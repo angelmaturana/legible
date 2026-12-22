@@ -133,6 +133,44 @@ class TestPreviews(test_site.TemplateCopy):
         self.assertEqual(before, {p: p.read_bytes() for p in (self.root / 'src').rglob('*') if p.is_file()})
         self.assertFalse((self.root / 'dist').exists())
 
+    def test_previews_use_a_short_action_and_the_site_language(self):
+        self.site(language='es')
+        result = proposal.build_options('hospitality', material=('photo',), action='visit')
+        index = proposal.write_previews(self.root, result, 'Bar Colón')
+        page = (self.root / 'intake' / 'previews' / 'a' / 'index.html').read_text(encoding='utf-8')
+        self.assertIn('<html lang="es">', page)
+        self.assertIn('Vista previa de la opción A', page)
+        self.assertIn('>Ven a vernos</a>', page)
+        self.assertNotIn('ask separately', page, 'the blueprint label is a note for the author, not button text')
+        self.assertIn('>Carta y precios</a>', page)
+        self.assertRegex(page, r'<section lang="en" class="section page-width statement"')
+        listing = index.read_text(encoding='utf-8')
+        self.assertIn('<html lang="es">', listing)
+        self.assertIn('Opción A: la más segura', listing)
+
+    def test_option_commands_keep_the_plan_order_above_the_conversion(self):
+        option = proposal.build_options('hospitality', material=('photo',))['options'][1]
+        adds = [c for c in option['commands'] if ' add ' in c]
+        self.assertIn('--after hero', adds[0])
+        for previous, command in zip(adds, adds[1:]):
+            slug = previous.split(' add ')[1].split()[0]
+            self.assertIn(f'--after {design.composition_section_id(slug)}', command)
+        page = self.root / 'src' / 'pages' / 'index.html'
+        text = page.read_text(encoding='utf-8')
+        start = text.index('<section class="section page-width" id="what"')
+        end = text.rindex('</main>')
+        conversion = '<section class="section page-width" id="conversion"><h2>Visit</h2></section>\n'
+        page.write_text(text[:start] + conversion + text[end:], encoding='utf-8')
+        for command in adds:
+            argv = command.split()[4:]
+            run = subprocess.run([sys.executable, '-B', '-I', str(REPO / 'legible' / 'design.py'),
+                                  '--root', str(self.root), *argv], capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+        text = page.read_text(encoding='utf-8')
+        positions = [text.index(f'id="{design.composition_section_id(c.split(" add ")[1].split()[0])}"') for c in adds]
+        self.assertEqual(positions, sorted(positions))
+        self.assertLess(positions[-1], text.index('id="conversion"'))
+
     def test_previews_refuse_a_folder_outside_intake(self):
         result = proposal.build_options('saas', count=1)
         with self.assertRaises(design.Problem):
@@ -167,18 +205,21 @@ class TestSeed(unittest.TestCase):
         self.assertEqual(first['options'], again['options'])
         self.assertEqual(first['seed'], 'Bar Colón')
 
-    def test_twenty_bars_get_at_least_five_different_safest_options_all_inside_the_blueprint(self):
+    def test_a_is_always_the_plan_and_twenty_bars_get_at_least_five_different_sets(self):
         data = design.read_blueprint('hospitality')
-        safest = set()
+        plan = design.build_design_plan('hospitality', material=('photo', 'facts'))
+        others = set()
         for name in self.BARS:
             options = proposal.build_options('hospitality', material=('photo', 'facts'), seed=name)['options']
             a = options[0]
-            safest.add((a['theme']['name'], a['header']['name'], a['hero']['name']))
-            self.assertIn(a['theme']['name'], data['theme_suggestions'][:3], 'A stays among the first choices')
+            self.assertEqual((a['theme']['name'], a['header']['name'], a['hero']['name']),
+                             (plan['theme']['name'], plan['header']['name'], plan['hero']['name']), name)
+            others.add(tuple((o['theme']['name'], o['header']['name'], o['hero']['name'],
+                              json.dumps(o['forms'], sort_keys=True)) for o in options[1:]))
             for option in options:
                 self.assertIn(option['header']['name'], data['header_options'])
                 self.assertIn(option['hero']['name'], data['hero_options'])
-        self.assertGreaterEqual(len(safest), 5)
+        self.assertGreaterEqual(len(others), 5)
 
     def test_the_seed_never_overrides_the_owner_or_the_material(self):
         for name in self.BARS[:5]:

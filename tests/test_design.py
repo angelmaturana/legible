@@ -714,6 +714,18 @@ class TestHeroLayouts(test_site.TemplateCopy):
     def home(self):
         return (self.root / HOME).read_text(encoding='utf-8')
 
+    def test_applying_the_same_hero_again_changes_nothing_and_succeeds(self):
+        design.apply_hero(self.root, 'editorial', HOME)
+        page = self.home().replace('A short confirmed value, such as the opening hours.', 'Open every day, 8:00 to 23:00.')
+        (self.root / HOME).write_text(page, encoding='utf-8')
+        before = (self.home(), self.css())
+        self.assertEqual(design.apply_hero(self.root, 'editorial', HOME), ([], ''))
+        self.assertEqual(before, (self.home(), self.css()))
+        run = subprocess.run([sys.executable, '-B', '-I', str(REPO / 'legible' / 'design.py'), '--root', str(self.root),
+                              'hero', 'editorial'], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn('already has the editorial layout', run.stdout)
+
     def test_the_catalogue_has_four_hero_layouts_with_their_header(self):
         self.assertEqual(HEROES, ['band', 'editorial', 'split', 'stack'])
         shared = {'section', 'button', 'primary', 'secondary', 'lead', 'eyebrow'}
@@ -958,7 +970,7 @@ class TestPageRhythm(unittest.TestCase):
         features = next(s for s in plan['sections'] if s.get('composition') == 'features')
         self.assertEqual((features['variant'], features['shape']), ('columns', 'columns'))
         self.assertEqual(features['variant_reason'], 'the previous section is also cards')
-        self.assertTrue(features['command'].endswith('add features --page src/pages/index.html --variant columns'))
+        self.assertRegex(features['command'], r'add features --page src/pages/index.html --after [a-z-]+ --variant columns$')
         team = next(s for s in plan['sections'] if s.get('composition') == 'team')
         self.assertIsNone(team['variant'])
         self.assertIn('Form: the columns variant', design.format_design_plan(plan))

@@ -625,7 +625,12 @@ def apply_hero(root, slug, page, catalogue=CATALOGUE, drop=False):
         raise Problem('the hero section must start on a line of its own')
     first_child = re.search(r'\n([ \t]+)\S', text[start:end])
     step = first_child.group(1)[len(indent):] if first_child and len(first_child.group(1)) > len(indent) else '  '
-    section, left_out = hero_html(text[start:end], slug, template, indent, step)
+    opening = re.match(r'<section\b[^>]*>', text[start:end]).group(0)
+    current = re.search(r'\bhero--([a-z0-9-]+)', opening)
+    if (current.group(1) if current else layouts.DEFAULT_HERO) == slug:
+        section, left_out = text[start:end], ''     # already this layout: keep the page, only make sure of the CSS
+    else:
+        section, left_out = hero_html(text[start:end], slug, template, indent, step)
     if left_out and not drop and not _is_hero_sample(left_out, catalogue):
         raise Problem('the hero has content beside its text that the new layout has no place for (a photograph '
                       'or facts already written for the business). Keep the layout, move that content elsewhere, '
@@ -638,6 +643,14 @@ def apply_hero(root, slug, page, catalogue=CATALOGUE, drop=False):
     writes = [(path, new) for path, new, old in ((page_path, updated, text), (css_path, new_css, css)) if new != old]
     _write_transaction(writes)
     return [path for path, _ in writes], left_out
+
+
+def composition_section_id(slug, catalogue=CATALOGUE):
+    """The HTML id of a composition's section (the id `--after` can name once it is on the page)."""
+    match = re.search(r'<section\b[^>]*\bid=["\']([^"\']+)["\']', read_composition(slug, catalogue)[0])
+    if not match:
+        raise Problem(f'compositions/{slug}.html must have an id on its <section>')
+    return match.group(1)
 
 
 def read_composition(slug, catalogue=CATALOGUE):
@@ -1237,6 +1250,7 @@ def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE, acti
 
     kept = [section for section in planned_sections if section['status'] != 'omitted' and section['kind'] != 'hero']
     hero_shape = read_hero(hero['name'], catalogue)[2].get('shape', 'text')
+    after = 'hero'      # each composition goes after the previous one, so they stay in order above the conversion
     for section, form in zip(kept, layouts.choose_forms(kept, hero_shape, layouts.composition_shapes(catalogue))):
         section['shape'] = form['shape']
         if section['kind'] == 'composition':
@@ -1244,7 +1258,8 @@ def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE, acti
             if form['variant']:
                 section['variant_reason'] = form['reason']
             section['command'] = (f'python3 -B -I legible/design.py add {section["composition"]} --page src/pages/index.html'
-                                  + (f' --variant {form["variant"]}' if form['variant'] else ''))
+                                  f' --after {after}' + (f' --variant {form["variant"]}' if form['variant'] else ''))
+            after = composition_section_id(section['composition'], catalogue)
     signature = f'{selected_header} | {hero["name"]} | ' + (' '.join(s['shape'] for s in kept) or '-')
 
     if action is None:
@@ -1909,6 +1924,9 @@ def run(args):
             print(f'  wrote {path.relative_to(root.resolve()).as_posix()}')
         if left_out and args.drop:
             print(f'  left out of the hero:\n{left_out}')
+        if not changed:
+            print(f'✓ The hero already has the {args.name} layout; nothing changed.')
+            return 0
         requires = read_hero(args.name)[2].get('requires')
         print(f'✓ Hero layout {args.name} applied; the hero text is unchanged.'
               + (f' It needs {HERO_REQUIREMENTS.get(requires, requires)}: replace its SAMPLE COPY part with '

@@ -7,3 +7,5 @@
 .hero-fact { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .hero-fact dt { color: var(--text-muted); font-size: .8125rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 .hero-fact dd { margin: 4px 0 0; color: var(--text); }
+/* The heading is very large: a rule and more air keep the next section, above all a large statement, apart from it. */
+.hero--editorial + .section { margin-top: clamp(16px, 3vw, 32px); padding-top: clamp(48px, 7vw, 96px); border-top: 1px solid var(--line); }

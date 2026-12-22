@@ -7,7 +7,7 @@ previews, under the git-ignored `intake/previews/` (never `src/` or `dist/`).
 An option is one combination of the pieces that decide how a site looks: a theme, a header layout, a hero layout
 and the forms of the sections (the plan's composition variants). The three options have fixed roles:
 
-  A  the safest: the blueprint's first choices (without a seed, the plan itself);
+  A  the safest: the plan itself, the same with or without a seed;
   B  the most different from A that still fits the blueprint;
   C  between the two: as far from both as the catalogue allows, keeping the closest choices to the blueprint.
 
@@ -15,8 +15,8 @@ Every option only uses pieces the blueprint offers and the owner's material allo
 is left out without `--has photo`), and an owner's theme (`--theme`) is kept in all three: then only the form varies.
 Two options differ in at least two of the four pieces whenever the blueprint has room for it.
 
-The seed (the site's name, from `design.py options`) reorders choices of near rank, still favouring the blueprint's
-first ones: the same business always gets the same three options, and two bars get different ones. The seed is used
+The seed (the site's name, from `design.py options`) reorders choices of near rank for B and C, still favouring the
+blueprint's first ones: the same business always gets the same three options, and two bars get different B and C. The seed is used
 only here, to propose; nothing in the build depends on it.
 """
 import hashlib
@@ -32,7 +32,7 @@ import accessibility  # noqa: E402
 import design  # noqa: E402
 import layouts  # noqa: E402
 
-ROLES = (('A', 'safest', "the blueprint's first choices"),
+ROLES = (('A', 'safest', 'the plan: the blueprint\'s first choices for this material'),
          ('B', 'most different', 'the most different from A that still fits the blueprint'),
          ('C', 'in between', 'as far from A and B as the catalogue allows, close to the blueprint'))
 PIECES = ('theme', 'header', 'hero', 'forms')
@@ -123,21 +123,15 @@ def build_options(blueprint, theme=None, material=(), omit=None, action=None, co
         return {item: position for position, item in enumerate(sorted(items, key=keys.get))}
 
     theme_rank, header_rank, hero_rank = rank(themes), rank(headers), rank(heroes)
-    first = {'theme': min(themes, key=theme_rank.get), 'header': min(headers, key=header_rank.get),
-             'hero': min(heroes, key=hero_rank.get)}
-    if rng is None:
-        first = {'theme': plan['theme']['name'], 'header': plan['header']['name'], 'hero': plan['hero']['name']}
+    # A is always the plan: what `design.py plan` proposes with the same arguments. The seed moves only B and C.
+    first = {'theme': plan['theme']['name'], 'header': plan['header']['name'], 'hero': plan['hero']['name']}
 
     def generic(option):
         return (option['header'], option['hero']) == layouts.GENERIC_LOOK
 
-    # No option repeats the generic opening (bar | stack) when the blueprint offers another header or hero.
+    # B and C never repeat the generic opening (bar | stack) when the blueprint offers another header or hero;
+    # the plan already avoids it for A in the same case.
     avoid_generic = len(headers) > 1 or len(heroes) > 1
-    if avoid_generic and generic(first):
-        if len(heroes) > 1:
-            first['hero'] = min((h for h in heroes if h != layouts.DEFAULT_HERO), key=hero_rank.get)
-        else:
-            first['header'] = min((h for h in headers if h != layouts.DEFAULT_HEADER), key=header_rank.get)
 
     candidates = []
     for theme_name in themes:
@@ -155,8 +149,6 @@ def build_options(blueprint, theme=None, material=(), omit=None, action=None, co
     unique, seen = [], set()
     for option in candidates:
         key = (option['theme'], option['header'], option['hero'], json.dumps(option['forms'], sort_keys=True))
-        if avoid_generic and generic(option):
-            continue
         if key not in seen:
             seen.add(key)
             unique.append(option)
@@ -164,6 +156,7 @@ def build_options(blueprint, theme=None, material=(), omit=None, action=None, co
     a = next(o for o in unique if o['theme'] == first['theme'] and o['header'] == first['header']
              and o['hero'] == first['hero'] and not o['changed_forms'])
     chosen = [a]
+    unique = [o for o in unique if o is a or not (avoid_generic and generic(o))]
     if count >= 2:
         b = max((o for o in unique if o is not a),
                 key=lambda o: (len(distance(o, a)), theme_distance(o['theme'], a['theme'], catalogue),
@@ -187,11 +180,13 @@ def build_options(blueprint, theme=None, material=(), omit=None, action=None, co
         commands = [f'python3 -B -I legible/design.py theme {option["theme"]}',
                     f'python3 -B -I legible/design.py header {option["header"]}',
                     f'python3 -B -I legible/design.py hero {option["hero"]} --page src/pages/index.html']
+        after = 'hero'      # in plan order, above the conversion section the author wrote with the hero
         for section in plan['sections']:
             if section['kind'] == 'composition' and section['status'] != 'omitted':
                 variant = option['forms'].get(section['composition'])
                 commands.append(f'python3 -B -I legible/design.py add {section["composition"]} '
-                                f'--page src/pages/index.html' + (f' --variant {variant}' if variant else ''))
+                                f'--page src/pages/index.html --after {after}' + (f' --variant {variant}' if variant else ''))
+                after = design.composition_section_id(section['composition'], catalogue)
         options.append({
             'label': label, 'role': role, 'meaning': meaning,
             'theme': {'name': option['theme'], 'summary': theme_fields.get('summary', '')},
@@ -253,19 +248,79 @@ def _esc(value):
     return html.escape(str(value), quote=True)
 
 
+# The words the preview itself writes, in the site's language when it is one of these (else English). The sections'
+# sample copy comes from the catalogue in English and is marked lang="en"; the owner chooses the form, not the words.
+PREVIEW_WORDS = {
+    'en': {
+        'note': 'Preview of option {label}: the form counts, not the words. The text is sample or pending.',
+        'eyebrow': 'Pending: the activity and the place',
+        'lead': 'Pending: one sentence, in the owner\'s words, on what {name} offers and to whom.',
+        'pending': 'Pending',
+        'menu': 'Menu',
+        'roles': {'A': 'safest', 'B': 'most different', 'C': 'in between'},
+        'option': 'Option {label}: {role}',
+        'pieces': '{theme} theme · {header} header · {hero} hero',
+        'open': 'Open option {label} on its own',
+        'frame': 'Option {label} at desktop width',
+        'title': '{name}: visual options',
+        'heading': '{name}: three ways the site could look',
+        'intro': 'Blueprint {blueprint}. Sample and pending text only: choose the form, not the words.',
+        'actions': {'contact': 'Get in touch', 'quote': 'Request a quote', 'booking': 'Book now', 'visit': 'Visit us',
+                    'call': 'Call us', 'order': 'Order now', 'purchase-inquiry': 'Ask about it',
+                    'register': 'Register', 'demo': 'Book a demo', 'view-work': 'See the work'},
+        'sections': {'before-after': 'Before and after', 'comparison': 'Comparison', 'cta-band': 'Next step',
+                     'facts': 'Facts', 'faq': 'Questions', 'features': 'Features', 'gallery': 'Gallery',
+                     'letter': 'Letter', 'link-list': 'Services', 'location': 'Location', 'metrics': 'Figures',
+                     'price-list': 'Menu and prices', 'quote': 'Quote', 'specifications': 'Specifications',
+                     'split': 'About', 'statement': 'About us', 'steps': 'How it works', 'team': 'Team',
+                     'testimonials': 'Reviews', 'timeline': 'History'},
+    },
+    'es': {
+        'note': 'Vista previa de la opción {label}: cuenta la forma, no las palabras. El texto es de muestra o está pendiente.',
+        'eyebrow': 'Pendiente: la actividad y el lugar',
+        'lead': 'Pendiente: una frase, con las palabras del dueño, sobre qué ofrece {name} y a quién.',
+        'pending': 'Pendiente',
+        'menu': 'Menú',
+        'roles': {'A': 'la más segura', 'B': 'la más distinta', 'C': 'entre las dos'},
+        'option': 'Opción {label}: {role}',
+        'pieces': 'tema {theme} · cabecera {header} · hero {hero}',
+        'open': 'Abrir la opción {label} sola',
+        'frame': 'Opción {label} a ancho de escritorio',
+        'title': '{name}: opciones visuales',
+        'heading': '{name}: tres formas de ver la web',
+        'intro': 'Blueprint {blueprint}. El texto es de muestra o está pendiente: elige la forma, no las palabras.',
+        'actions': {'contact': 'Contactar', 'quote': 'Pedir presupuesto', 'booking': 'Reservar', 'visit': 'Ven a vernos',
+                    'call': 'Llamar', 'order': 'Pedir ahora', 'purchase-inquiry': 'Preguntar', 'register': 'Inscribirse',
+                    'demo': 'Pedir una demo', 'view-work': 'Ver trabajos'},
+        'sections': {'before-after': 'Antes y después', 'comparison': 'Comparativa', 'cta-band': 'Siguiente paso',
+                     'facts': 'Datos', 'faq': 'Preguntas', 'features': 'Qué ofrecemos', 'gallery': 'Galería',
+                     'letter': 'Carta', 'link-list': 'Servicios', 'location': 'Dónde estamos', 'metrics': 'Cifras',
+                     'price-list': 'Carta y precios', 'quote': 'Cita', 'specifications': 'Características',
+                     'split': 'Quiénes somos', 'statement': 'Quiénes somos', 'steps': 'Cómo funciona',
+                     'team': 'Equipo', 'testimonials': 'Opiniones', 'timeline': 'Historia'},
+    },
+}
+
+
+def _preview_words(language):
+    return PREVIEW_WORDS.get((language or 'en').split('-')[0].lower(), PREVIEW_WORDS['en'])
+
+
 def _preview_page(option, result, name, language):
     """The HTML of one option's preview: the real header, hero and section markup with sample or pending text."""
     plan = result['plan']
     kept = [s for s in plan['sections'] if s['status'] != 'omitted']
     nav = [s for s in kept if s['kind'] == 'composition'][:5]
+    words = _preview_words(language)
     nav_html = '\n'.join(
         f'<li><a class="nav-link{" active" if index == 0 else ""}" href="#{_esc(s["composition"])}">'
-        f'{_esc(s["composition"].replace("-", " ").capitalize())}</a></li>' for index, s in enumerate(nav))
-    action = plan['primary_action']['label']
-    hero_text = ('<p class="eyebrow preview-pending">Pending: the activity and the place</p>\n'
+        f'{_esc(words["sections"].get(s["composition"], s["composition"].replace("-", " ").capitalize()))}</a></li>'
+        for index, s in enumerate(nav))
+    # A short sample of the action, never the blueprint's label, which is a note for the author.
+    action = words['actions'].get(plan['primary_action']['kind'], words['actions']['contact'])
+    hero_text = (f'<p class="eyebrow preview-pending">{_esc(words["eyebrow"])}</p>\n'
                  f'<h1>{_esc(name)}</h1>\n'
-                 f'<p class="lead preview-pending">Pending: one sentence, in the owner\'s words, on what {_esc(name)} '
-                 f'offers and to whom.</p>\n'
+                 f'<p class="lead preview-pending">{_esc(words["lead"].format(name=name))}</p>\n'
                  f'<div class="actions"><a class="button primary" href="#conversion">{_esc(action)}</a></div>')
     template = design.read_hero(option['hero']['name'])[0]
     section = f'<section class="hero inner-hero page-width" id="hero">\n{hero_text}\n</section>'
@@ -278,15 +333,17 @@ def _preview_page(option, result, name, language):
             if variant:
                 opening = re.match(r'<section\b[^>]*>', markup)
                 markup = design._with_variant_class(opening.group(0), item['composition'], variant) + markup[opening.end():]
+            if words is not PREVIEW_WORDS['en']:
+                markup = re.sub(r'<section\b', '<section lang="en"', markup, count=1)   # catalogue sample copy
             body.append(markup)
         elif item['kind'] == 'custom':
             body.append(f'<section class="section page-width" id="{_esc(item["id"])}" aria-labelledby="{_esc(item["id"])}-title">\n'
-                        f'  <h2 id="{_esc(item["id"])}-title">{_esc(item.get("label") or item["id"])}</h2>\n'
-                        f'  <p class="lead preview-pending">Pending: {_esc(item["purpose"])}</p>\n</section>')
+                        f'  <h2 id="{_esc(item["id"])}-title" lang="en">{_esc(item.get("label") or item["id"])}</h2>\n'
+                        f'  <p class="lead preview-pending">{_esc(words["pending"])}: <span lang="en">{_esc(item["purpose"])}</span></p>\n</section>')
         elif item['kind'] == 'conversion':
             body.append(f'<section class="section page-width" id="conversion" aria-labelledby="conversion-title">\n'
                         f'  <div class="dark-band">\n    <h2 id="conversion-title">{_esc(action)}</h2>\n'
-                        f'    <p class="lead preview-pending">Pending: {_esc(item["purpose"])}</p>\n'
+                        f'    <p class="lead preview-pending">{_esc(words["pending"])}: <span lang="en">{_esc(item["purpose"])}</span></p>\n'
                         f'    <div class="actions"><a class="button primary" href="#hero">{_esc(action)}</a></div>\n'
                         f'  </div>\n</section>')
     main = '\n'.join(body)
@@ -295,20 +352,20 @@ def _preview_page(option, result, name, language):
     main = main.replace('{{site_name}}', _esc(name))
     main = re.sub(r'\{\{[a-z_]+\}\}', 'pending', main)     # build markers resolve only in a real build
     return f'''<!doctype html>
-<html lang="{_esc(language)}">
+<html lang="{_esc(language if words is not PREVIEW_WORDS['en'] else 'en')}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Option {option["label"]}: {_esc(name)} (preview)</title>
+<title>{_esc(words["option"].format(label=option["label"], role=words["roles"].get(option["label"], option["role"])))} · {_esc(name)}</title>
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
-<p class="preview-note">Preview of option {option["label"]} ({_esc(option["role"])}): sample text, not the site.</p>
+<p class="preview-note">{_esc(words["note"].format(label=option["label"]))}</p>
 <header class="site-header">
 <div class="page-width">
   <a class="brand" href="#hero"><img class="brand-logo" src="logo.svg" alt="{_esc(name)}" width="230" height="54"></a>
-  <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Menu">
+  <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="{_esc(words["menu"])}">
   <label for="nav-toggle" class="nav-toggle-label"><span aria-hidden="true"></span></label>
   <nav class="site-nav" aria-label="Main"><ul class="nav-list">
 {nav_html}
@@ -340,24 +397,27 @@ def _preview_css(option, base_css, result):
     return css.rstrip('\n') + '\n\n' + PREVIEW_CSS
 
 
-def _index_page(result, name):
+def _index_page(result, name, language='en'):
+    words = _preview_words(language)
+    lang = 'es' if words is PREVIEW_WORDS['es'] else 'en'
     cards = []
     for option in result['options']:
         label = option['label'].lower()
+        role = words['roles'].get(option['label'], option['role'])
         cards.append(f'''<section class="option" aria-labelledby="option-{label}">
-<h2 id="option-{label}">Option {option["label"]}: {_esc(option["role"])}</h2>
-<p>{_esc(option["theme"]["name"])} theme · {_esc(option["header"]["name"])} header · {_esc(option["hero"]["name"])} hero</p>
+<h2 id="option-{label}">{_esc(words["option"].format(label=option["label"], role=role))}</h2>
+<p>{_esc(words["pieces"].format(theme=option["theme"]["name"], header=option["header"]["name"], hero=option["hero"]["name"]))}</p>
 <p><code>{_esc(option["signature"])}</code></p>
-<p><a href="{label}/index.html">Open option {option["label"]} on its own</a></p>
-<div class="frame"><iframe src="{label}/index.html" title="Option {option["label"]} at desktop width" loading="lazy" tabindex="-1"></iframe></div>
+<p><a href="{label}/index.html">{_esc(words["open"].format(label=option["label"]))}</a></p>
+<div class="frame"><iframe src="{label}/index.html" title="{_esc(words["frame"].format(label=option["label"]))}" loading="lazy" tabindex="-1"></iframe></div>
 </section>''')
     return f'''<!doctype html>
-<html lang="en">
+<html lang="{lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>{_esc(name)}: visual options</title>
+<title>{_esc(words["title"].format(name=name))}</title>
 <style>
 body {{ margin: 0; padding: 24px; color: #1b1b1b; background: #f4f4f2; font: 16px/1.5 system-ui, sans-serif; }}
 h1 {{ margin: 0 0 4px; font-size: 1.5rem; }}
@@ -371,8 +431,8 @@ a {{ color: #0b4f9c; }}
 </style>
 </head>
 <body>
-<h1>{_esc(name)}: three ways the site could look</h1>
-<p>Blueprint {_esc(result["blueprint"])}. Sample and pending text only: choose the form, not the words.</p>
+<h1>{_esc(words["heading"].format(name=name))}</h1>
+<p>{_esc(words["intro"].format(blueprint=result["blueprint"]))}</p>
 <div class="grid">
 {chr(10).join(cards)}
 </div>
@@ -416,5 +476,5 @@ def write_previews(root, result, name=None, out=None):
         for filename, content in files.items():
             (target / label / filename).write_text(content, encoding='utf-8')
     index = target / 'index.html'
-    index.write_text(_index_page(result, name), encoding='utf-8')
+    index.write_text(_index_page(result, name, language), encoding='utf-8')
     return index
