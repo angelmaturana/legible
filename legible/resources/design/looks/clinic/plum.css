@@ -1,0 +1,39 @@
+/* edition: plum
+   summary: Plum with a pale mint close.
+*/
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-header: #FFFFFF;
+  --surface-2: #F3EAF2;
+  --line: #DED9DE;
+  --edge: #8C7E8D;
+  --text: #2E1430;
+  --text-soft: #584359;
+  --text-muted: #756476;
+  --accent: #7A3A78;
+  --accent-hi: #622E60;
+  --accent-text: #FFFFFF;
+  --info-soft: #2F5674;
+  --success: #22643F;
+  --warn: #7D4B10;
+  --glow-1: #F3EAF2;
+  --glow-2: #FFFFFF;
+  --bg-alt: #F3EAF2;
+  --nav-line: #DED9DE;
+  --overlay-1: #2E143008;
+  --overlay-2: #2E143010;
+  --font-display: "Gill Sans Nova", "Gill Sans", "Gill Sans MT", Calibri, "Trebuchet MS", sans-serif;
+  --font-text: "Gill Sans Nova", "Gill Sans", "Gill Sans MT", Calibri, "Trebuchet MS", sans-serif;
+  --font-label: "Gill Sans Nova", "Gill Sans", "Gill Sans MT", Calibri, "Trebuchet MS", sans-serif;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --header-h: 84px;
+  --deep: #5D2A5E;
+  --on-deep: #FFFFFF;
+  --pop: #CFE8DC;
+  --on-pop: #2E1430;
+  --paper: #FFFFFF;
+  --shade: #2E14302E;
+}

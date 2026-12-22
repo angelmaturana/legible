@@ -148,6 +148,7 @@ class _Sections(HTMLParser):
         self.depth = 0          # open <section> elements
         self.in_main = False
         self.saw_main = False
+        self.look = None        # the look whose <main> this is (`look-<name>`)
         self.sections = []
         self.loose = []         # top-level sections outside <main>, used when the page has no <main>
 
@@ -156,6 +157,7 @@ class _Sections(HTMLParser):
         classes = (attributes.get('class') or '').split()
         if tag == 'main':
             self.in_main = self.saw_main = True
+            self.look = next((c for c in classes if c.startswith('look-')), None)
         if tag == 'section':
             if self.depth == 0:
                 target = self.sections if self.in_main else self.loose
@@ -189,8 +191,10 @@ def _section_entry(section, shapes):
     inner = section['inner'] | set(classes)
     if 'card-grid' in inner:
         shape = 'cards'
-    elif 'dark-band' in inner:
+    elif inner & {'dark-band', 'lk-deep', 'lk-pop'}:
         shape = 'band'
+    elif 'table' in section['tags']:
+        shape = 'table'
     elif 'img' in section['tags'] or 'picture' in section['tags']:
         shape = 'media'
     else:
@@ -208,7 +212,7 @@ def page_layout(html, catalogue=CATALOGUE, shapes=None):
     hero, sections = None, []
     for section in found:
         if section['id'] == 'hero':
-            hero = next((c[len('hero--'):] for c in section['classes'] if c.startswith('hero--')), DEFAULT_HERO)
+            hero = next((c[len('hero--'):] for c in section['classes'] if c.startswith('hero--')), parser.look or DEFAULT_HERO)
             continue
         if hero is None and not sections and 'inner-hero' in section['classes']:
             hero = 'inner'      # the title section of an inner page (breadcrumb, h1, lead): not a home hero

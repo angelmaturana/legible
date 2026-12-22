@@ -47,6 +47,7 @@ h3 { font-family: var(--font-text); font-weight: 600; letter-spacing: -.01em; }
 .card-number { color: var(--accent); font: 500 2.5rem/1 var(--font-display); }
 .dark-band { color: var(--accent-text); background: var(--accent); border: 0; border-radius: var(--r-md); }
 .dark-band .lead { color: var(--accent-text); }
+.dark-band .button.primary { color: var(--accent); background: var(--accent-text); border-color: var(--accent-text); }
 .button { border-radius: var(--r-sm); letter-spacing: .025em; }
 .button.secondary { border-color: var(--edge); background: transparent; }
 .gallery-item img, .split-media img { border: 1px solid var(--edge); border-radius: var(--r-md); }

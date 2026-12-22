@@ -325,11 +325,32 @@ def _theme_metadata(slug, catalogue=CATALOGUE):
     return decls, rules, fields, values
 
 
-def apply_theme(root, slug, catalogue=CATALOGUE):
-    """Apply a theme to the project at `root`; validate all metadata before a transactional write."""
+def apply_theme(root, slug, catalogue=CATALOGUE, replace_look=False):
+    """Apply a theme to the project at `root`; validate all metadata before a transactional write.
+
+    A home page that wears a look is drawn with the rules of that look, which live in the theme block: a theme
+    would leave it without them, so it is refused unless `replace_look`."""
     root = Path(root).resolve()
     decls, rules, _, values = _theme_metadata(slug, catalogue)
+    css_path = root / 'src' / 'css' / 'site.css'
+    _assert_safe_project_paths(root, [css_path])
+    try:
+        css = css_path.read_text(encoding='utf-8')
+    except OSError as exc:
+        raise Problem(f'cannot read theme target files: {exc}') from exc
+    worn = layouts.css_block_name(css, THEME_OPEN) or ''
+    if worn.startswith('look-') and not replace_look:
+        raise Problem(f'the site wears {worn}, whose home page needs its own rules. Use another edition '
+                      '(design.py look), or pass --replace-look and write the home page again')
+    changes = themed_changes(root, slug, values, themed_css(css, slug, decls, rules))
+    _write_transaction(changes)
+    return [path for path, _ in changes]
 
+
+def themed_changes(root, slug, values, new_css):
+    """[(path, new text)] that put `new_css` and the theme's metadata in site.css, site.json and layout.html.
+
+    Nothing is written here: the caller joins these changes to its own in one transaction."""
     paths = {k: root / 'src' / rel for k, rel in
              (('css', 'css/site.css'), ('site', 'data/site.json'), ('layout', 'layout.html'))}
     _assert_safe_project_paths(root, paths.values())
@@ -367,7 +388,6 @@ def apply_theme(root, slug, catalogue=CATALOGUE):
         return tag
 
     new_layout = texts['layout'][:meta_tags[0].start()] + set_meta(meta_tags[0]) + texts['layout'][meta_tags[0].end():]
-    new_css = themed_css(texts['css'], slug, decls, rules)
 
     # Validate the complete candidate stylesheet before staging any file. This keeps theme changes
     # transactional: an inaccessible palette cannot partially modify CSS, metadata or the layout.
@@ -381,8 +401,7 @@ def apply_theme(root, slug, catalogue=CATALOGUE):
             changes.append((paths[key], new_text))
 
     # Site identity assets are owned by src/static/ and are never coupled to theme changes.
-    _write_transaction(changes)
-    return [path for path, _ in changes]
+    return changes
 
 
 def read_header(slug, catalogue=CATALOGUE):
@@ -586,7 +605,11 @@ def _is_hero_sample(left_out, catalogue=CATALOGUE):
     squeeze = lambda value: re.sub(r'\s+', ' ', value).strip()  # noqa: E731
     for slug in names('heroes', catalogue):
         template = read_hero(slug, catalogue)[0]
-        if HERO_SAMPLE in template and squeeze(template.split(HERO_SAMPLE, 1)[1]) == squeeze(left_out):
+        if HERO_SAMPLE not in template:
+            continue
+        sample = template.split(HERO_SAMPLE, 1)[1]
+        languages = ['en', *(path.stem for path in (catalogue / 'samples').glob('*.json'))]
+        if squeeze(left_out) in (squeeze(localize_sample(sample, language, catalogue)) for language in languages):
             return True
     return False
 
@@ -598,8 +621,8 @@ def apply_hero(root, slug, page, catalogue=CATALOGUE, drop=False):
     them changes. Sample parts of the new layout (a stand-in photograph, sample facts) are marked SAMPLE COPY.
     Returns (written paths, left out): what a previous layout had added beside the text and the new one drops; a
     part that is no longer the untouched catalogue sample is only dropped with `drop`."""
-    template, _, _ = read_hero(slug, catalogue)
     root = Path(root).resolve()
+    template = localize_sample(read_hero(slug, catalogue)[0], site_language(root), catalogue)
     pages_path = root / 'src' / 'pages'
     candidate = Path(page)
     candidate = candidate if candidate.is_absolute() else root / candidate
@@ -651,6 +674,32 @@ def composition_section_id(slug, catalogue=CATALOGUE):
     if not match:
         raise Problem(f'compositions/{slug}.html must have an id on its <section>')
     return match.group(1)
+
+
+def sample_words(language, catalogue=CATALOGUE):
+    """{English sample text: its translation} for a site's language, from samples/<language>.json; {} without one."""
+    path = catalogue / 'samples' / f'{(language or "en").split("-")[0].lower()}.json'
+    return json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
+
+
+def localize_sample(markup, language, catalogue=CATALOGUE):
+    """Catalogue markup with its sample text, alternative text and labels in the site's language."""
+    words = sample_words(language, catalogue)
+    if not words:
+        return markup
+    markup = re.sub(r'>([^<>]+)<', lambda m: '>' + m.group(1).replace(
+        m.group(1).strip(), words.get(m.group(1).strip(), m.group(1).strip())) + '<' if m.group(1).strip() else m.group(0),
+        markup)
+    return re.sub(r'\b(alt|aria-label)="([^"]*)"', lambda m: f'{m.group(1)}="{words.get(m.group(2), m.group(2))}"', markup)
+
+
+def site_language(root):
+    """The `language` of site.json, or `en` when it cannot be read (the commands report that on their own)."""
+    try:
+        config = json.loads((Path(root) / 'src' / 'data' / 'site.json').read_text(encoding='utf-8'))
+        return str(config.get('language') or 'en')
+    except (OSError, ValueError, AttributeError):
+        return 'en'
 
 
 def read_composition(slug, catalogue=CATALOGUE):
@@ -850,8 +899,8 @@ def add_composition(root, slug, page=None, catalogue=CATALOGUE, before=None, aft
         html = _with_variant_class(opening_tag.group(0), slug, variant) + html[opening_tag.end():]
     notice = (f'<!-- SAMPLE COPY: composition {slug}; replace all sample text, links and image placeholders '
               f'with confirmed content, then remove this comment. -->')
-    html = notice + '\n' + html
     root = Path(root).resolve()
+    html = notice + '\n' + localize_sample(html, site_language(root), catalogue)
     css_path = root / 'src' / 'css' / 'site.css'
     _assert_safe_project_paths(root, [css_path])
     try:
@@ -1188,6 +1237,7 @@ def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE, acti
     owner's activity. Without it the entity command leaves the type for the agent to choose: the first type of
     the list is not a default (a bar is not a Restaurant).
     """
+    import looks
     blueprint = read_blueprint(blueprint_slug, catalogue)
     options = {option['kind']: option for option in blueprint['action_options']}
     if action is not None and action not in options:
@@ -1282,6 +1332,8 @@ def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE, acti
             'for': list(blueprint['for']),
             'primary_goal': blueprint['primary_goal'],
         },
+        'look': looks.plan_entry(blueprint['name'], ' '.join(str((config or {}).get('site_name') or '').split()),
+                                 material, catalogue) if theme_slug is None else None,
         'theme': {
             'name': selected_theme,
             'summary': theme_fields.get('summary', ''),
@@ -1372,6 +1424,12 @@ def format_design_plan(plan):
         f'Purpose: {blueprint["summary"]}',
         'Audience: ' + ', '.join(blueprint['for']),
         f'Goal: {blueprint["primary_goal"]}',
+        *([f'Look: {plan["look"]["name"]}, {plan["look"]["edition"]} edition — {plan["look"]["summary"]}',
+           f'    {plan["look"]["command"]}',
+           '    Other editions: ' + ', '.join(plan['look']['editions'][1:])
+           + ('; drawings (--art): ' + ', '.join(plan['look']['art']) if plan['look']['art'] else ''),
+           '    It is the whole home page. The theme, header, hero and compositions below are the alternative '
+           'built from pieces.'] if plan.get('look') else []),
         f'Theme: {theme["name"]} — {theme["summary"]}',
         f'Theme selection: {theme["selection"]}' +
         ('' if theme['recommended_by_blueprint'] else ' (explicit override; not in this blueprint’s suggestions)'),
@@ -1704,7 +1762,16 @@ def show_blueprint_list(catalogue=CATALOGUE):
 
 
 def show_list(catalogue=CATALOGUE):
-    print('Themes (python3 -B -I legible/design.py theme <name>):')
+    import looks
+    print('Looks, the complete home-page design of each blueprint (python3 -B -I legible/design.py look <name>):')
+    for slug in looks.look_names(catalogue):
+        look = looks.read_look(slug, catalogue)
+        print(f'  {slug}: {look["summary"]}')
+        for edition in look['editions']:
+            print(f'      {edition}: {looks.read_edition(slug, edition, catalogue)[1]}')
+        if look['art']:
+            print(f'      drawings (--art): {", ".join(look["art"])}')
+    print('\nThemes (python3 -B -I legible/design.py theme <name>):')
     for slug in names('themes', catalogue):
         fields = read_theme(slug, catalogue)[2]
         default = ' (default)' if slug == DEFAULT_THEME else ''
@@ -1739,6 +1806,15 @@ def parse_args(argv):
     sub.add_parser('list', help='list the themes and compositions of the catalogue')
     t = sub.add_parser('theme', help='apply a theme (terminal is the default look)')
     t.add_argument('name')
+    t.add_argument('--replace-look', action='store_true', help='apply it even if the home page wears a look')
+    look = sub.add_parser('look', help='give the home page the complete design of its blueprint, in one of its editions')
+    look.add_argument('name')
+    look.add_argument('--edition', help="colours and lettering (default: the one that the site's name draws)")
+    look.add_argument('--has', action='append', default=[], metavar='MATERIAL', choices=('photo',),
+                      help='photo: the owner has photographs; without it the design uses its drawings')
+    look.add_argument('--art', help='which drawing, in the looks that have several (design.py list shows them)')
+    look.add_argument('--page', default='src/pages/index.html', help='the page (default: src/pages/index.html)')
+    look.add_argument('--replace', action='store_true', help='replace a <main> whose content is not sample copy')
     h = sub.add_parser('header', help='apply a header layout (bar is the default)')
     h.add_argument('name')
     hero = sub.add_parser('hero', help='give the section with id="hero" of a page a hero layout (stack is the default)')
@@ -1775,6 +1851,9 @@ def parse_args(argv):
     opts = sub.add_parser('options', help='three visual options for a blueprint, with static previews (read-only on src/)')
     opts.add_argument('blueprint')
     opts.add_argument('--theme', help="the owner's own theme or palette direction: kept in every option")
+    opts.add_argument('--pieces', action='store_true',
+                      help="three options built from pieces, without the blueprint's look (implied by --theme)")
+    opts.add_argument('--art', help="the look's drawing, when it has several")
     opts.add_argument('--has', action='append', default=[], metavar='MATERIAL', choices=sorted(HERO_REQUIREMENTS),
                       help='material the owner really has: photo, facts (repeatable)')
     opts.add_argument('--action', help="the owner's real primary action")
@@ -1833,7 +1912,9 @@ def run(args):
         if args.blueprint_command == 'show':
             print(show_blueprint(args.name, args.format))
             return 0
+        import looks
         valid = validate_blueprints()
+        looks.validate_looks()
         print(f'✓ {len(valid)} page blueprints valid; all theme and composition references resolve.')
         return 0
     if args.command == 'options':
@@ -1847,9 +1928,13 @@ def run(args):
         # options, and two businesses of the same kind get different ones.
         name = ' '.join(str(args.name or (config or {}).get('site_name') or '').split())
         seed = ':'.join(part for part in (name, args.seed or '') if part) or None
-        result = proposal.build_options(args.blueprint, args.theme, material=args.has, omit=parse_omissions(args.omit),
-                                        action=args.action, config=config, schema_type=args.schema_type,
-                                        count=args.count, seed=seed)
+        shared = dict(material=args.has, omit=parse_omissions(args.omit), action=args.action, config=config,
+                      schema_type=args.schema_type, count=args.count, seed=seed)
+        # An owner's own theme is kept in every option, so it asks for pieces: a look brings its own colours.
+        if args.pieces or args.theme or args.blueprint not in proposal.looks.look_names():
+            result = proposal.build_options(args.blueprint, args.theme, **shared)
+        else:
+            result = proposal.build_look_options(args.blueprint, art=args.art, **shared)
         index = proposal.write_previews(root, result, args.name) if args.preview else None
         if args.format == 'json':
             print(json.dumps({key: value for key, value in result.items() if key != 'plan'}
@@ -1905,11 +1990,23 @@ def run(args):
                   'name in entity.json, if the site name is a brand ("Marta Vidal Photography").')
         return 0
     if args.command == 'theme':
-        changed = apply_theme(root, args.name)
+        changed = apply_theme(root, args.name, replace_look=args.replace_look)
         for path in changed:
             print(f'  wrote {path.relative_to(root).as_posix()}')
         print(f'✓ Theme {args.name} applied. Check the brand assets against the new background, '
               'then run: python3 legible/check_site.py --readiness --minify --strict')
+        return 0
+    if args.command == 'look':
+        import looks
+        changed, edition, rewritten = looks.apply_look(root, args.name, args.edition, args.page, args.has, args.art,
+                                                       args.replace)
+        for path in changed:
+            print(f'  wrote {path.relative_to(root.resolve()).as_posix()}')
+        print(f'✓ Look {args.name} applied, {edition} edition.'
+              + (' Replace the sample text, turn every data-sample value into a confirmed fact (or take its row out), '
+                 'and delete the attribute and the SAMPLE COPY comment of each finished section.' if rewritten
+                 else ' The page already wore this look: its content is unchanged.')
+              + ' Then run: python3 legible/check_site.py --readiness --minify --strict')
         return 0
     if args.command == 'header':
         changed = apply_header(root, args.name)

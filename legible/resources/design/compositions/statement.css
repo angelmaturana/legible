@@ -1,4 +1,4 @@
 /* More air above than below: the next section adds its own top padding. */
 .statement { padding-block: clamp(48px, 7vw, 96px) clamp(32px, 4vw, 48px); }
-.statement-text { max-width: 22ch; font-size: clamp(2rem, 1.2rem + 4vw, 4.5rem); line-height: 1.05; }
+.statement-text { max-width: 22ch; font-size: clamp(1.75rem, 1.2rem + 2.2vw, 3rem); line-height: 1.05; }
 .statement-note { max-width: 40rem; margin-top: 8px; color: var(--text-muted); font-size: 1.0625rem; }

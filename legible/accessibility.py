@@ -198,6 +198,21 @@ CONTRAST_RULES = tuple(
     ContrastRule('accent', 'overlay-2', 4.5, '1.4.11', 'Keyboard focus indicator over the translucent menu surface', 'bg-header'),
 )
 
+# The pairs of the looks (resources/design/looks/): checked only in a stylesheet that defines both tokens.
+OPTIONAL_CONTRAST_RULES = tuple(
+    ContrastRule(fg, bg, 4.5, '1.4.3', component) for fg, bg, component in (
+        ('on-deep', 'deep', 'Text on the dark ground of a look'),
+        ('on-pop', 'pop', 'Text on the bright ground of a look'),
+        ('text', 'paper', 'Text on a sheet'),
+        ('text-soft', 'paper', 'Secondary text on a sheet'),
+        ('text-muted', 'paper', 'Muted text on a sheet'),
+        ('text', 'tint-a', 'Timetable text'),
+        ('text', 'tint-b', 'Timetable text'),
+        ('text', 'tint-c', 'Timetable text'),
+        ('film-text', 'film', 'Captions on film'),
+    )
+)
+
 
 def _css_rules(css):
     """Yield flat CSS selector/declaration pairs, including rules inside media blocks."""
@@ -292,6 +307,11 @@ def _audit_dark_bands(css, tokens, report):
     if not background_value or background_value.lower() in ('none', 'transparent'):
         report.review_notes.append('.dark-band has no statically resolvable opaque background; inspect its rendered surface.')
         return
+    # A filled button takes the accent as its background: on a band of that colour it disappears.
+    if (_token_name(background_value) or background_value) in ('--accent', tokens.get('--accent')) and not any(
+            '.dark-band .button.primary' in selectors for selectors, _ in rules):
+        report.review_notes.append('.dark-band uses the accent, the background of a filled button, and has no '
+                                   '.dark-band .button.primary rule: the button is invisible on it.')
     foreground_value = band.get('color', 'var(--text)')
     for label, colour_value in (('.dark-band text', foreground_value),
                                 ('.dark-band lead text', lead.get('color', foreground_value))):
@@ -502,6 +522,9 @@ def audit_stylesheet(css, source='site.css'):
 
     for rule in CONTRAST_RULES:
         _check_rule(rule, tokens, report)
+    for rule in OPTIONAL_CONTRAST_RULES:
+        if '--' + rule.foreground in tokens and '--' + rule.background in tokens:
+            _check_rule(rule, tokens, report)
     _audit_dark_bands(css, tokens, report)
     _review_unresolved_effects(css, tokens, report)
     return report

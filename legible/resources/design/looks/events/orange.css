@@ -1,0 +1,39 @@
+/* edition: orange
+   summary: Orange-red poster in black ink.
+*/
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-header: #FFFFFF;
+  --surface-2: #F6F0ED;
+  --line: #D9D8D7;
+  --edge: #8C8785;
+  --text: #140A06;
+  --text-soft: #433B38;
+  --text-muted: #6D6765;
+  --accent: #B82E0A;
+  --accent-hi: #932508;
+  --accent-text: #FFFFFF;
+  --info-soft: #2F5674;
+  --success: #22643F;
+  --warn: #7D4B10;
+  --glow-1: #F6F0ED;
+  --glow-2: #FFFFFF;
+  --bg-alt: #F6F0ED;
+  --nav-line: #D9D8D7;
+  --overlay-1: #140A0608;
+  --overlay-2: #140A0610;
+  --font-display: "Franklin Gothic Medium Cond", "Franklin Gothic Demi Cond", "HelveticaNeue-CondensedBold", "Arial Narrow", "Liberation Sans Narrow", Impact, sans-serif;
+  --font-text: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  --font-label: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --header-h: 84px;
+  --deep: #140A06;
+  --on-deep: #FFFFFF;
+  --pop: #FF5526;
+  --on-pop: #140A06;
+  --paper: #FFFFFF;
+  --shade: #140A062E;
+}

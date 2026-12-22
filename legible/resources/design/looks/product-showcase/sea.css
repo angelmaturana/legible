@@ -1,0 +1,42 @@
+/* edition: sea
+   summary: Pale water, deep teal arch and honey glaze.
+*/
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-header: #FFFFFF;
+  --surface-2: #D3E8EA;
+  --line: #D8DFE0;
+  --edge: #6C838A;
+  --text: #0E3440;
+  --text-soft: #2B4C57;
+  --text-muted: #4D6972;
+  --accent: #0E6270;
+  --accent-hi: #0B4E5A;
+  --accent-text: #FFFFFF;
+  --info-soft: #2F5674;
+  --success: #22643F;
+  --warn: #7D4B10;
+  --glow-1: #D3E8EA;
+  --glow-2: #FFFFFF;
+  --bg-alt: #D3E8EA;
+  --nav-line: #D8DFE0;
+  --overlay-1: #0E344008;
+  --overlay-2: #0E344010;
+  --font-display: Baskerville, "Baskerville Old Face", "Libre Baskerville", Cambria, Georgia, serif;
+  --font-text: "Gill Sans Nova", "Gill Sans", "Gill Sans MT", Calibri, "Trebuchet MS", sans-serif;
+  --font-label: "Gill Sans Nova", "Gill Sans", "Gill Sans MT", Calibri, "Trebuchet MS", sans-serif;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --header-h: 84px;
+  --deep: #0E3440;
+  --on-deep: #FFFFFF;
+  --pop: #0F6675;
+  --on-pop: #FFFFFF;
+  --paper: #FFFFFF;
+  --shade: #0E34402E;
+  --glaze: #E9A93A;
+  --glaze-lit: #F6C873;
+  --glaze-in: #8A5A10;
+}

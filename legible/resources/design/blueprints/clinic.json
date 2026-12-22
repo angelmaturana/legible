@@ -43,9 +43,9 @@
     ]
   },
   "theme_suggestions": [
+    "coast",
     "desk",
     "estate",
-    "coast",
     "atelier"
   ],
   "header_options": ["bar", "masthead"],

@@ -1,7 +1,7 @@
 /* variant: list
    shape: list
-   summary: One feature per row on a ruled list, the number in its own column: no boxes.
+   summary: One feature per row on a ruled list, its name in one column and its text in the other: no boxes.
 */
 .features--list .features-grid { grid-template-columns: minmax(0, 1fr); gap: 0; max-width: 56rem; border-top: 1px solid var(--line); }
-.features--list .features-item { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); column-gap: 20px; padding: 20px 0; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
-.features--list .features-index { grid-row: span 2; margin: 2px 0 0; }
+.features--list .features-item { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); column-gap: clamp(20px, 4vw, 48px); padding: 20px 0; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+@media (max-width: 599px) { .features--list .features-item { grid-template-columns: minmax(0, 1fr); } }

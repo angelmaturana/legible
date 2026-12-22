@@ -1,0 +1,39 @@
+/* edition: oxblood
+   summary: Oxblood ink on white paper, high-contrast didone letters.
+*/
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-header: #FFFFFF;
+  --surface-2: #F8F0EE;
+  --line: #DFD8D9;
+  --edge: #9B8286;
+  --text: #3A0A11;
+  --text-soft: #613B41;
+  --text-muted: #816267;
+  --accent: #8A1220;
+  --accent-hi: #6E0E1A;
+  --accent-text: #FFFFFF;
+  --info-soft: #2F5674;
+  --success: #22643F;
+  --warn: #7D4B10;
+  --glow-1: #F8F0EE;
+  --glow-2: #FFFFFF;
+  --bg-alt: #F8F0EE;
+  --nav-line: #DFD8D9;
+  --overlay-1: #3A0A1108;
+  --overlay-2: #3A0A1110;
+  --font-display: Didot, "Bodoni 72", "Bodoni MT", "Playfair Display", Georgia, serif;
+  --font-text: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --font-label: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --header-h: 84px;
+  --deep: #7C101D;
+  --on-deep: #FFFFFF;
+  --pop: #F0D9D3;
+  --on-pop: #5E0C16;
+  --paper: #FFFFFF;
+  --shade: #3A0A112E;
+}

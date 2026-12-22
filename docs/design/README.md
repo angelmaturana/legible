@@ -1,18 +1,19 @@
 # Legible design catalogue
 
-Legible separates three complementary decisions:
+Legible separates four complementary decisions:
 
+- **Look:** the complete home page of one kind of business, ready to be written: structure, drawing, colours and lettering, in three editions.
 - **Theme:** the visual identity of the whole site (palette, typography, shapes, surfaces and component character).
 - **Blueprint:** the purpose, audience, section order and primary conversion action for a kind of website.
 - **Composition:** a reusable, semantic section pattern with its own HTML and CSS.
 
-The catalogue contains **12 themes, 10 page blueprints and 20 compositions**. It is intentionally finite: select and combine existing pieces before proposing another catalogue item.
+The catalogue contains **10 looks (30 editions), 12 themes, 10 page blueprints and 20 compositions**. It is intentionally finite: select and combine existing pieces before proposing another catalogue item.
 
 **Credits.** The idea of a theme catalogue, so that generated sites do not converge on one look, comes from [Hallmark](https://github.com/Nutlope/hallmark) (`/hallmark`, MIT). This catalogue is Legible's own implementation: Python standard library only, system fonts, no Node.js, no client-side JavaScript and no motion. `orchard`, `desk` and `sticker` adapt colour values and design notes from Hallmark's Garden, Coral and Sticker themes; see [`NOTICE`](../../NOTICE).
 
 ## Ownership and locations
 
-The runtime catalogue is owned by the engine and stored in [`legible/resources/design/`](../../legible/resources/design/): `themes/`, `blueprints/` and `compositions/`. Executable tooling remains in `legible/`; it reads these resources but does not mix them with Python modules.
+The runtime catalogue is owned by the engine and stored in [`legible/resources/design/`](../../legible/resources/design/): `looks/`, `themes/`, `blueprints/` and `compositions/`, plus `samples/` with the sample text in Spanish. Executable tooling remains in `legible/`; it reads these resources but does not mix them with Python modules.
 
 This guide and the static previews are documentation, not engine resources: previews live in `docs/design/previews/` and are not copied to the production site. The public Design System page lists all themes and shows palette swatches derived from the actual theme tokens. The active project stylesheet is `src/css/site.css`. `src/design/overrides/README.md` describes a reserved future extension point; the current engine has no override schema, loader, fallback or precedence rule and does not read files from that directory.
 
@@ -46,6 +47,7 @@ python3 -B -I legible/design.py list
 python3 -B -I legible/design.py blueprint validate
 python3 -B -I legible/design.py blueprint show real-estate
 python3 -B -I legible/design.py plan real-estate --format json
+python3 -B -I legible/design.py look real-estate --edition forest --has photo --replace
 python3 -B -I legible/design.py theme estate
 python3 -B -I legible/design.py header masthead
 python3 -B -I legible/design.py hero split --page src/pages/index.html
@@ -58,6 +60,27 @@ python3 -B -I legible/design.py remove specifications
 ```
 
 `blueprint show`, `blueprint validate`, `plan`, `signature` and `options` are read-only on `src/` (`options --preview` writes only `intake/previews/`). `theme`, `header`, `hero`, `add`, `variant` and `remove` write only within `src/`; related multi-file writes are staged and rolled back on ordinary I/O failure. Inserted section HTML is marked `SAMPLE COPY` until all sample text, links and image placeholders have been replaced.
+
+## Looks (10)
+
+A theme changes the material of a page; a look is the page. Each starts from an object of the trade, so the business is recognisable before anything is read, and each works without a single photograph.
+
+| Look | What the home page is | Editions |
+|---|---|---|
+| `hospitality` | The printed menu over the bar, and the week as a door sign | `oxblood`, `bottle`, `ink` |
+| `local-service` | The installer's drawing, services in big type, the written estimate (`--art plumbing`, `electricity`, `building`) | `blueprint`, `brick`, `slate` |
+| `education` | The weekly timetable, one colour per subject, the classroom from above | `notebook`, `chalk`, `atlas` |
+| `clinic` | A cross as large as the screen and the first visit minute by minute | `sage`, `azure`, `plum` |
+| `professional` | A well-set document: numbered clauses and an engagement letter | `ink`, `seal`, `graphite` |
+| `real-estate` | The floor plan, and the home in four measurements | `forest`, `draft`, `clay` |
+| `portfolio` | A contact sheet, or an index of projects without photographs | `sheet`, `paper`, `night` |
+| `saas` | The product's screen, what changes in a week, plans and technical sheet | `lime`, `sky`, `peach` |
+| `product-showcase` | One piece under an arch with its tag, and the shelf | `rose`, `sea`, `bone` |
+| `events` | The poster with the date, the programme and the ticket | `orange`, `green`, `violet` |
+
+`design.py look NAME [--edition E] [--has photo] [--art A] [--replace]` writes the `<main>` of the home page in the site's language (English or Spanish) and applies the edition through the theme block of `site.css`, so inner pages, header and footer follow it. Without `--edition` the site's name draws one. On a page that already wears the look, the command only changes the edition and keeps what is written. Every section carries a `SAMPLE COPY` comment, and every value that could be taken for a fact carries `data-sample`; `check_site.py --prelaunch` blocks while either is left. Compositions can be added to a page with a look; a theme cannot replace it without `--replace-look`, because the page needs the look's own rules.
+
+**To add or change one**, edit `looks/<blueprint>/look.html` (the sections, with `[[English|Español]]` text and `photo`, `no-photo` and `art` parts), `look.css` (tokens only) and one CSS file of tokens per edition. `tests/test_looks.py` checks structure, contrast, languages and that nothing external is loaded. A look adds no script, font or image: the HTML and CSS of a home page weigh 8 to 9 KB compressed.
 
 ## Themes (12)
 

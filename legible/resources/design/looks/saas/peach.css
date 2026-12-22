@@ -1,0 +1,39 @@
+/* edition: peach
+   summary: Peach ground and dark brown ink.
+*/
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-header: #FFFFFF;
+  --surface-2: #F9F0EC;
+  --line: #DED9D8;
+  --edge: #91827E;
+  --text: #30140B;
+  --text-soft: #59433C;
+  --text-muted: #7B6963;
+  --accent: #B23A12;
+  --accent-hi: #8E2E0E;
+  --accent-text: #FFFFFF;
+  --info-soft: #2F5674;
+  --success: #22643F;
+  --warn: #7D4B10;
+  --glow-1: #F9F0EC;
+  --glow-2: #FFFFFF;
+  --bg-alt: #F9F0EC;
+  --nav-line: #DED9D8;
+  --overlay-1: #30140B08;
+  --overlay-2: #30140B10;
+  --font-display: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --font-text: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --font-label: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --header-h: 84px;
+  --deep: #35150C;
+  --on-deep: #FFFFFF;
+  --pop: #FFB59A;
+  --on-pop: #30140B;
+  --paper: #FFFFFF;
+  --shade: #30140B2E;
+}

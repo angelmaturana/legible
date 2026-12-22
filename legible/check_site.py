@@ -1421,7 +1421,9 @@ def _prelaunch_pages(root, out=None):
     pages_root = root / 'src' / 'pages'
     output_ready = out is not None and Path(out).is_dir()
     for page in sorted(pages_root.rglob('*.html')):
-        if '<!-- SAMPLE COPY' not in read_text(page):
+        source = read_text(page)
+        sample_facts = len(re.findall(r'<[a-z][^<>]*\sdata-sample\b', source))
+        if '<!-- SAMPLE COPY' not in source and not sample_facts:
             continue
         rel = str(page.relative_to(root))
         output_rel = page.relative_to(pages_root)
@@ -1429,6 +1431,9 @@ def _prelaunch_pages(root, out=None):
         if output_ready and not public_page:
             found.append((rel, 'the page still contains sample copy but is excluded from the built output',
                           'keep it in source as a reusable reference or remove it when no longer needed'))
+        elif '<!-- SAMPLE COPY' not in source:
+            found.append((rel, f'{sample_facts} element(s) still marked data-sample: their value is a sample, not a fact',
+                          'write the confirmed fact and delete the attribute, or take the element out'))
         else:
             found.append((rel, 'the page still contains the <!-- SAMPLE COPY --> comment and is included in the built output',
                           'replace the sample text with real content and delete the comment, or exclude the page from publication'))

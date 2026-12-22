@@ -1,0 +1,42 @@
+/* edition: bone
+   summary: Plaster grey, mustard arch and dark glaze.
+*/
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-header: #FFFFFF;
+  --surface-2: #E9E9E6;
+  --line: #DCDCDC;
+  --edge: #828382;
+  --text: #232523;
+  --text-soft: #4B4C4B;
+  --text-muted: #656665;
+  --accent: #7A5200;
+  --accent-hi: #624200;
+  --accent-text: #FFFFFF;
+  --info-soft: #2F5674;
+  --success: #22643F;
+  --warn: #7D4B10;
+  --glow-1: #E9E9E6;
+  --glow-2: #FFFFFF;
+  --bg-alt: #E9E9E6;
+  --nav-line: #DCDCDC;
+  --overlay-1: #23252308;
+  --overlay-2: #23252310;
+  --font-display: Futura, "Century Gothic", "Avenir Next", "Trebuchet MS", sans-serif;
+  --font-text: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --font-label: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --header-h: 84px;
+  --deep: #2B302D;
+  --on-deep: #FFFFFF;
+  --pop: #EDBB35;
+  --on-pop: #232523;
+  --paper: #FFFFFF;
+  --shade: #2325232E;
+  --glaze: #35423F;
+  --glaze-lit: #566762;
+  --glaze-in: #171E1C;
+}

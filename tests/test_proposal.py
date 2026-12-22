@@ -128,7 +128,7 @@ class TestPreviews(test_site.TemplateCopy):
                 self.assertNotRegex(text, r'<script|https?://(?!www\.w3\.org)', 'no script, no external resource')
             self.assertNotRegex(page, r'\{\{|src="/|href="/', 'markers resolved, paths relative to the folder')
             self.assertTrue(accessibility.audit_stylesheet(css).passed)
-        self.assertTrue((target / 'assets' / 'og-image.jpg').is_file())
+        self.assertTrue((target / 'assets' / 'photo.svg').is_file())
         self.assertIn('hero--split', (target / 'a' / 'index.html').read_text(encoding='utf-8'))
         self.assertEqual(before, {p: p.read_bytes() for p in (self.root / 'src').rglob('*') if p.is_file()})
         self.assertFalse((self.root / 'dist').exists())
@@ -142,8 +142,9 @@ class TestPreviews(test_site.TemplateCopy):
         self.assertIn('Vista previa de la opción A', page)
         self.assertIn('>Ven a vernos</a>', page)
         self.assertNotIn('ask separately', page, 'the blueprint label is a note for the author, not button text')
-        self.assertIn('>Carta y precios</a>', page)
-        self.assertRegex(page, r'<section lang="en" class="section page-width statement"')
+        self.assertIn('>Contacto</a>', page)
+        self.assertNotIn('lang="en"', page, 'the sample copy is in the language of the site')
+        self.assertIn('Una frase que diga qué hace distinto a este sitio', page)
         listing = index.read_text(encoding='utf-8')
         self.assertIn('<html lang="es">', listing)
         self.assertIn('Opción A: la más segura', listing)
@@ -179,10 +180,10 @@ class TestPreviews(test_site.TemplateCopy):
 
     def test_options_cli_text_json_and_preview(self):
         cmd = [sys.executable, '-B', '-I', str(REPO / 'legible' / 'design.py'), '--root', str(self.root), 'options']
-        text = subprocess.run(cmd + ['events'], capture_output=True, text=True)
+        text = subprocess.run(cmd + ['events', '--pieces'], capture_output=True, text=True)
         self.assertEqual(text.returncode, 0, text.stderr)
         self.assertIn('Option B: most different', text.stdout)
-        data = subprocess.run(cmd + ['events', '--format', 'json', '--preview'], capture_output=True, text=True)
+        data = subprocess.run(cmd + ['events', '--pieces', '--format', 'json', '--preview'], capture_output=True, text=True)
         self.assertEqual(data.returncode, 0, data.stderr)
         parsed = json.loads(data.stdout)
         self.assertEqual(len(parsed['options']), 3)

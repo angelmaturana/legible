@@ -120,19 +120,6 @@
       ]
     },
     {
-      "id": "demo-prompt",
-      "kind": "composition",
-      "composition": "cta-band",
-      "required": false,
-      "purpose": "Invite a suitable buyer to request a product demonstration after reviewing capabilities and plan differences.",
-      "include_if": [
-        "A real demo/contact route exists and the product team confirms what happens after the request."
-      ],
-      "omit_if": [
-        "There is no working demo or contact route, or the prompt would imply an unavailable trial."
-      ]
-    },
-    {
       "id": "conversion",
       "kind": "conversion",
       "required": true,

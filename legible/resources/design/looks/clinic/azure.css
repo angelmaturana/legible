@@ -1,0 +1,39 @@
+/* edition: azure
+   summary: Clear blue with a pale yellow close.
+*/
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-header: #FFFFFF;
+  --surface-2: #E0ECF8;
+  --line: #D8DCE1;
+  --edge: #748293;
+  --text: #0C2442;
+  --text-soft: #384B64;
+  --text-muted: #5A6A7E;
+  --accent: #16559F;
+  --accent-hi: #12447F;
+  --accent-text: #FFFFFF;
+  --info-soft: #2F5674;
+  --success: #22643F;
+  --warn: #7D4B10;
+  --glow-1: #E0ECF8;
+  --glow-2: #FFFFFF;
+  --bg-alt: #E0ECF8;
+  --nav-line: #D8DCE1;
+  --overlay-1: #0C244208;
+  --overlay-2: #0C244210;
+  --font-display: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  --font-text: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  --font-label: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --header-h: 84px;
+  --deep: #124685;
+  --on-deep: #FFFFFF;
+  --pop: #FFE190;
+  --on-pop: #0C2442;
+  --paper: #FFFFFF;
+  --shade: #0C24422E;
+}

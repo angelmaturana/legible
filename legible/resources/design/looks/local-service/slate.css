@@ -1,0 +1,39 @@
+/* edition: slate
+   summary: Charcoal with the installation in orange.
+*/
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-header: #FFFFFF;
+  --surface-2: #EDEFEE;
+  --line: #DBDBDC;
+  --edge: #828586;
+  --text: #1B2123;
+  --text-soft: #494D4F;
+  --text-muted: #646869;
+  --accent: #A3400C;
+  --accent-hi: #82330A;
+  --accent-text: #FFFFFF;
+  --info-soft: #2F5674;
+  --success: #22643F;
+  --warn: #7D4B10;
+  --glow-1: #EDEFEE;
+  --glow-2: #FFFFFF;
+  --bg-alt: #EDEFEE;
+  --nav-line: #DBDBDC;
+  --overlay-1: #1B212308;
+  --overlay-2: #1B212310;
+  --font-display: "DIN Condensed", "Bahnschrift", "Arial Narrow", "Roboto Condensed", "Liberation Sans Narrow", Impact, sans-serif;
+  --font-text: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --font-label: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --header-h: 84px;
+  --deep: #23292B;
+  --on-deep: #FFFFFF;
+  --pop: #FF8F45;
+  --on-pop: #1B2123;
+  --paper: #FFFFFF;
+  --shade: #1B21232E;
+}

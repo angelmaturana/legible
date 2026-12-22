@@ -1,0 +1,29 @@
+/* The frame every look shares: full-width sections, their gutters and the three coloured grounds. */
+.page-width, .site-footer { width: min(1200px, 100% - 40px); }
+.look { font-size: 1.0625rem; }
+.look + .site-footer { margin-top: 0; }
+.lk { padding: clamp(56px, 7vw, 104px) max(20px, calc((100% - 1200px) / 2)); }
+:where(.lk) h1, :where(.lk) h2, :where(.lk) h3, :where(.lk) p { margin: 0; }
+:where(.lk) ul, :where(.lk) ol, :where(.lk) dl, :where(.lk) dd { margin: 0; padding: 0; list-style: none; }
+.lk h2 { font-size: clamp(2.1rem, 1.5rem + 2.5vw, 3.75rem); line-height: 1.04; }
+.lk h3 { font-size: 1.35rem; line-height: 1.2; }
+.lk img { width: 100%; height: 100%; object-fit: cover; }
+.lk .actions { margin-top: 32px; }
+.lk .button { min-height: 54px; padding-inline: 28px; font-size: 1.0625rem; }
+.lk-lead { font-size: clamp(1.125rem, 1.05rem + .4vw, 1.375rem); line-height: 1.5; max-width: 38rem; text-wrap: pretty; }
+.lk .lk-reach { margin-top: 24px; font: 600 clamp(1.5rem, 1.2rem + 1.4vw, 2.25rem)/1.15 var(--font-display); overflow-wrap: anywhere; }
+.lk-wash { background: var(--surface-2); }
+.lk-deep { color: var(--on-deep); background: var(--deep); }
+.lk-pop { color: var(--on-pop); background: var(--pop); }
+.lk-deep .button.primary { color: var(--deep); background: var(--on-deep); border-color: var(--on-deep); }
+.lk-pop .button.primary { color: var(--pop); background: var(--on-pop); border-color: var(--on-pop); }
+.lk-deep p a, .lk-deep dd a { color: var(--on-deep); }
+.lk-pop p a, .lk-pop dd a { color: var(--on-pop); }
+.lk-deep :focus-visible { outline-color: var(--on-deep); }
+.lk-pop :focus-visible { outline-color: var(--on-pop); }
+.lk-qa { display: grid; gap: 32px clamp(28px, 4vw, 64px); }
+.lk-qa dt { font: 600 1.35rem/1.2 var(--font-display); margin-bottom: 10px; text-wrap: balance; }
+@media (min-width: 960px) { .lk-qa { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 960px) {
+  .nav-link:not(:hover, :focus-visible).active { color: var(--text); background: linear-gradient(var(--accent), var(--accent)) 50% calc(100% - 6px) / calc(100% - 28px) 2px no-repeat; }
+}

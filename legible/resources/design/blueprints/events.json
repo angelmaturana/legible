@@ -42,9 +42,9 @@
     ]
   },
   "theme_suggestions": [
+    "noir",
     "mediterranean",
     "play",
-    "noir",
     "atelier"
   ],
   "header_options": ["centered", "masthead"],
@@ -80,6 +80,19 @@
       ],
       "omit_if": [
         "The schedule is provisional or unavailable."
+      ]
+    },
+    {
+      "id": "registration-prompt",
+      "kind": "composition",
+      "composition": "cta-band",
+      "required": false,
+      "purpose": "Give visitors one clear mid-page route to register or ask the organiser a question.",
+      "include_if": [
+        "A real registration or enquiry route is active and the prompt adds value before the final close."
+      ],
+      "omit_if": [
+        "Registration is closed or the section would repeat the hero and final action without useful context."
       ]
     },
     {
@@ -119,19 +132,6 @@
       ],
       "omit_if": [
         "Policies are not agreed or would need legal assumptions."
-      ]
-    },
-    {
-      "id": "registration-prompt",
-      "kind": "composition",
-      "composition": "cta-band",
-      "required": false,
-      "purpose": "Give visitors one clear mid-page route to register or ask the organiser a question.",
-      "include_if": [
-        "A real registration or enquiry route is active and the prompt adds value before the final close."
-      ],
-      "omit_if": [
-        "Registration is closed or the section would repeat the hero and final action without useful context."
       ]
     },
     {

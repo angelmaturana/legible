@@ -31,6 +31,7 @@ LEGIBLE = Path(__file__).resolve().parent
 import accessibility  # noqa: E402
 import design  # noqa: E402
 import layouts  # noqa: E402
+import looks  # noqa: E402
 
 ROLES = (('A', 'safest', 'the plan: the blueprint\'s first choices for this material'),
          ('B', 'most different', 'the most different from A that still fits the blueprint'),
@@ -212,6 +213,49 @@ def build_options(blueprint, theme=None, material=(), omit=None, action=None, co
             'theme_fixed_by_owner': bool(theme), 'plan': plan, 'options': options, 'notes': notes}
 
 
+LOOK_ROLES = (('A', 'the trade', 'the complete design of this kind of business'),
+              ('B', 'the trade, another character', 'the same design in another edition: other colours and lettering'),
+              ('C', 'built from pieces', 'a theme, a header, a hero and sections of the catalogue, instead of the look'))
+
+
+def build_look_options(blueprint, material=(), omit=None, action=None, config=None, schema_type=None, count=3,
+                       seed=None, art=None, catalogue=design.CATALOGUE):
+    """Up to three options that start from the blueprint's look: two of its editions and the plan built from pieces.
+
+    The seed (the site's name) decides which edition comes first, so two businesses of the same kind start apart."""
+    if not 1 <= count <= len(LOOK_ROLES):
+        raise design.Problem(f'--count takes 1, 2 or 3 (not {count})')
+    result = build_options(blueprint, None, material, omit, action, config, schema_type, 1, seed, catalogue)
+    pieces = dict(result['options'][0])
+    data = looks.read_look(blueprint, catalogue)
+    has = tuple(item for item in material if item in data['material'])
+    options = []
+    for (label, role, meaning), edition in zip(LOOK_ROLES[:2], looks.edition_order(blueprint, seed, catalogue)):
+        main = looks.render(blueprint, 'en', has, art, catalogue)
+        layout = layouts.page_layout(main, catalogue)
+        name, summary = looks.theme_name(blueprint, edition), looks.read_edition(blueprint, edition, catalogue)[1]
+        options.append({
+            'label': label, 'role': role, 'meaning': meaning,
+            'look': {'name': blueprint, 'edition': edition, 'summary': data['summary'], 'material': list(has), 'art': art},
+            'theme': {'name': name, 'summary': summary},
+            'header': {'name': layouts.DEFAULT_HEADER, 'summary': ''},
+            'hero': {'name': layout['hero'], 'summary': data['summary'], 'requires': None},
+            'forms': {},
+            'signature': f'{layouts.DEFAULT_HEADER} | {layout["hero"]} | '
+                         + ' '.join(section['shape'] for section in layout['sections']),
+            'commands': [f'python3 -B -I legible/design.py look {blueprint} --edition {edition}'
+                         + ''.join(f' --has {item}' for item in has) + (f' --art {art}' if art else '') + ' --replace'],
+        })
+    label, role, meaning = LOOK_ROLES[2]
+    options.append(dict(pieces, label=label, role=role, meaning=meaning))
+    options = options[:count]
+    for item in options:
+        item['differs_from'] = {
+            other['label']: (['theme'] if item.get('look') and other.get('look') else list(PIECES))
+            for other in options if other is not item}
+    return dict(result, options=options, notes=[])
+
+
 def format_options(result):
     """Render the options for a person, in the order they are shown."""
     lines = [f'Visual options for the {result["blueprint"]} blueprint'
@@ -220,7 +264,12 @@ def format_options(result):
         lines.append("The owner's theme is kept in every option; only the form varies.")
     for option in result['options']:
         lines += ['', f'Option {option["label"]}: {option["role"]} ({option["meaning"]})',
-                  f'  Theme: {option["theme"]["name"]} — {option["theme"]["summary"]}',
+                  *([f'  Look: {option["look"]["name"]}, {option["look"]["edition"]} edition — '
+                     f'{option["look"]["summary"]}', f'  Edition: {option["theme"]["summary"]}',
+                     f'  Command: {option["commands"][0]}'] if option.get('look') else [])]
+        if option.get('look'):
+            continue
+        lines += [f'  Theme: {option["theme"]["name"]} — {option["theme"]["summary"]}',
                   f'  Header: {option["header"]["name"]} — {option["header"]["summary"]}',
                   f'  Hero: {option["hero"]["name"]} — {option["hero"]["summary"]}']
         if option['forms']:
@@ -230,6 +279,9 @@ def format_options(result):
             lines.append(f'  Differs from {label} in: {", ".join(pieces) or "nothing"}')
     for note in result['notes']:
         lines += ['', f'Note: {note}']
+    if any(option.get('look') for option in result['options']):
+        lines += ['', "A look replaces the home page's <main> with sample text to be turned into the business's own; it "
+                  'keeps the front matter and the JSON-LD. Use --pieces for three options built from pieces.']
     lines += ['', 'Show the options (with --preview: intake/previews/index.html) and let the owner choose one, or mix '
               'pieces ("the header of A with the hero of C"). Then run the chosen option\'s commands (--format json '
               'lists them) after writing the hero text.']
@@ -249,7 +301,7 @@ def _esc(value):
 
 
 # The words the preview itself writes, in the site's language when it is one of these (else English). The sections'
-# sample copy comes from the catalogue in English and is marked lang="en"; the owner chooses the form, not the words.
+# sample copy comes from the catalogue, in the languages of resources/design/samples/.
 PREVIEW_WORDS = {
     'en': {
         'note': 'Preview of option {label}: the form counts, not the words. The text is sample or pending.',
@@ -260,6 +312,11 @@ PREVIEW_WORDS = {
         'roles': {'A': 'safest', 'B': 'most different', 'C': 'in between'},
         'option': 'Option {label}: {role}',
         'pieces': '{theme} theme · {header} header · {hero} hero',
+        'look': '{look} look · {edition} edition',
+        'nav': ('Home', 'Contact'),
+        'look_roles': {'A': 'the design of the trade', 'B': 'the same design, another character', 'C': 'built from pieces'},
+        'photo': 'Sample photograph',
+        'write': 'this section is written with the owner.',
         'open': 'Open option {label} on its own',
         'frame': 'Option {label} at desktop width',
         'title': '{name}: visual options',
@@ -268,12 +325,6 @@ PREVIEW_WORDS = {
         'actions': {'contact': 'Get in touch', 'quote': 'Request a quote', 'booking': 'Book now', 'visit': 'Visit us',
                     'call': 'Call us', 'order': 'Order now', 'purchase-inquiry': 'Ask about it',
                     'register': 'Register', 'demo': 'Book a demo', 'view-work': 'See the work'},
-        'sections': {'before-after': 'Before and after', 'comparison': 'Comparison', 'cta-band': 'Next step',
-                     'facts': 'Facts', 'faq': 'Questions', 'features': 'Features', 'gallery': 'Gallery',
-                     'letter': 'Letter', 'link-list': 'Services', 'location': 'Location', 'metrics': 'Figures',
-                     'price-list': 'Menu and prices', 'quote': 'Quote', 'specifications': 'Specifications',
-                     'split': 'About', 'statement': 'About us', 'steps': 'How it works', 'team': 'Team',
-                     'testimonials': 'Reviews', 'timeline': 'History'},
     },
     'es': {
         'note': 'Vista previa de la opción {label}: cuenta la forma, no las palabras. El texto es de muestra o está pendiente.',
@@ -284,6 +335,11 @@ PREVIEW_WORDS = {
         'roles': {'A': 'la más segura', 'B': 'la más distinta', 'C': 'entre las dos'},
         'option': 'Opción {label}: {role}',
         'pieces': 'tema {theme} · cabecera {header} · hero {hero}',
+        'look': 'diseño {look} · edición {edition}',
+        'nav': ('Inicio', 'Contacto'),
+        'look_roles': {'A': 'el diseño del oficio', 'B': 'el mismo diseño con otro carácter', 'C': 'montada con piezas'},
+        'photo': 'Foto de muestra',
+        'write': 'esta sección se escribe con el dueño.',
         'open': 'Abrir la opción {label} sola',
         'frame': 'Opción {label} a ancho de escritorio',
         'title': '{name}: opciones visuales',
@@ -292,12 +348,6 @@ PREVIEW_WORDS = {
         'actions': {'contact': 'Contactar', 'quote': 'Pedir presupuesto', 'booking': 'Reservar', 'visit': 'Ven a vernos',
                     'call': 'Llamar', 'order': 'Pedir ahora', 'purchase-inquiry': 'Preguntar', 'register': 'Inscribirse',
                     'demo': 'Pedir una demo', 'view-work': 'Ver trabajos'},
-        'sections': {'before-after': 'Antes y después', 'comparison': 'Comparativa', 'cta-band': 'Siguiente paso',
-                     'facts': 'Datos', 'faq': 'Preguntas', 'features': 'Qué ofrecemos', 'gallery': 'Galería',
-                     'letter': 'Carta', 'link-list': 'Servicios', 'location': 'Dónde estamos', 'metrics': 'Cifras',
-                     'price-list': 'Carta y precios', 'quote': 'Cita', 'specifications': 'Características',
-                     'split': 'Quiénes somos', 'statement': 'Quiénes somos', 'steps': 'Cómo funciona',
-                     'team': 'Equipo', 'testimonials': 'Opiniones', 'timeline': 'Historia'},
     },
 }
 
@@ -310,21 +360,21 @@ def _preview_page(option, result, name, language):
     """The HTML of one option's preview: the real header, hero and section markup with sample or pending text."""
     plan = result['plan']
     kept = [s for s in plan['sections'] if s['status'] != 'omitted']
-    nav = [s for s in kept if s['kind'] == 'composition'][:5]
     words = _preview_words(language)
-    nav_html = '\n'.join(
-        f'<li><a class="nav-link{" active" if index == 0 else ""}" href="#{_esc(s["composition"])}">'
-        f'{_esc(words["sections"].get(s["composition"], s["composition"].replace("-", " ").capitalize()))}</a></li>'
-        for index, s in enumerate(nav))
+    # The real menu holds pages, never sections of the home page: the preview shows the two every site has.
+    home, contact = words['nav']
+    english = words is PREVIEW_WORDS['en']
+    nav_html = (f'<li><a class="nav-link active" href="#hero" aria-current="page">{_esc(home)}</a></li>\n'
+                f'<li><a class="nav-link" href="#conversion">{_esc(contact)}</a></li>')
     # A short sample of the action, never the blueprint's label, which is a note for the author.
     action = words['actions'].get(plan['primary_action']['kind'], words['actions']['contact'])
     hero_text = (f'<p class="eyebrow preview-pending">{_esc(words["eyebrow"])}</p>\n'
                  f'<h1>{_esc(name)}</h1>\n'
                  f'<p class="lead preview-pending">{_esc(words["lead"].format(name=name))}</p>\n'
                  f'<div class="actions"><a class="button primary" href="#conversion">{_esc(action)}</a></div>')
-    template = design.read_hero(option['hero']['name'])[0]
+    template = design.localize_sample(design.read_hero(option['hero']['name'])[0], language) if not option.get('look') else ''
     section = f'<section class="hero inner-hero page-width" id="hero">\n{hero_text}\n</section>'
-    hero_html, _ = design.hero_html(section, option['hero']['name'], template, '', '  ')
+    hero_html = '' if option.get('look') else design.hero_html(section, option['hero']['name'], template, '', '  ')[0]
     body = [hero_html]
     for item in kept:
         if item['kind'] == 'composition':
@@ -333,21 +383,24 @@ def _preview_page(option, result, name, language):
             if variant:
                 opening = re.match(r'<section\b[^>]*>', markup)
                 markup = design._with_variant_class(opening.group(0), item['composition'], variant) + markup[opening.end():]
-            if words is not PREVIEW_WORDS['en']:
-                markup = re.sub(r'<section\b', '<section lang="en"', markup, count=1)   # catalogue sample copy
-            body.append(markup)
+            body.append(design.localize_sample(markup, language))
         elif item['kind'] == 'custom':
             body.append(f'<section class="section page-width" id="{_esc(item["id"])}" aria-labelledby="{_esc(item["id"])}-title">\n'
-                        f'  <h2 id="{_esc(item["id"])}-title" lang="en">{_esc(item.get("label") or item["id"])}</h2>\n'
-                        f'  <p class="lead preview-pending">{_esc(words["pending"])}: <span lang="en">{_esc(item["purpose"])}</span></p>\n</section>')
+                        f'  <h2 id="{_esc(item["id"])}-title">{_esc(design.sample_words(language).get(item.get("label"), item.get("label") or item["id"]))}</h2>\n'
+                        f'  <p class="lead preview-pending">{_esc(words["pending"])}: {_esc(item["purpose"] if english else words["write"])}</p>\n</section>')
         elif item['kind'] == 'conversion':
             body.append(f'<section class="section page-width" id="conversion" aria-labelledby="conversion-title">\n'
                         f'  <div class="dark-band">\n    <h2 id="conversion-title">{_esc(action)}</h2>\n'
-                        f'    <p class="lead preview-pending">{_esc(words["pending"])}: <span lang="en">{_esc(item["purpose"])}</span></p>\n'
+                        f'    <p class="lead preview-pending">{_esc(words["pending"])}: {_esc(item["purpose"] if english else words["write"])}</p>\n'
                         f'    <div class="actions"><a class="button primary" href="#hero">{_esc(action)}</a></div>\n'
                         f'  </div>\n</section>')
     main = '\n'.join(body)
-    main = re.sub(r'(src)="/images/([^"]+)"', r'\1="../assets/\2"', main)
+    if option.get('look'):
+        look = option['look']
+        rendered = looks.render(look['name'], language, look['material'], look['art'], notices=False)
+        main = re.sub(r'^<main\b[^>]*>|</main>$', '', rendered).strip()
+    main_class = f' class="look look-{option["look"]["name"]}"' if option.get('look') else ''
+    main = re.sub(r'src="/images/[^"]+"', 'src="../assets/photo.svg"', main)
     main = re.sub(r'href="/[^"#]*"', 'href="#hero"', main)
     main = main.replace('{{site_name}}', _esc(name))
     main = re.sub(r'\{\{[a-z_]+\}\}', 'pending', main)     # build markers resolve only in a real build
@@ -357,7 +410,7 @@ def _preview_page(option, result, name, language):
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>{_esc(words["option"].format(label=option["label"], role=words["roles"].get(option["label"], option["role"])))} · {_esc(name)}</title>
+<title>{_esc(words["option"].format(label=option["label"], role=_role(option, words)))} · {_esc(name)}</title>
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
@@ -372,7 +425,7 @@ def _preview_page(option, result, name, language):
   </ul></nav>
 </div>
 </header>
-<main id="main">
+<main id="main"{main_class}>
 {main}
 </main>
 </body>
@@ -380,8 +433,28 @@ def _preview_page(option, result, name, language):
 '''
 
 
+def _role(option, words):
+    return words['look_roles' if option['role'] in {role for _, role, _ in LOOK_ROLES} else 'roles'].get(
+        option['label'], option['role'])
+
+
+def _preview_photo(words):
+    """A neutral stand-in photograph: it must look like nobody's picture, and never like another site's."""
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice">'
+            '<rect width="1200" height="800" fill="#B9BDBC"/><circle cx="850" cy="250" r="90" fill="#D5D8D7"/>'
+            '<path d="M0 640L330 330l240 230 150-130 480 370H0z" fill="#8E9493"/><path d="M0 800V690l330-150 870 260z" '
+            'fill="#767D7C"/><text x="600" y="742" text-anchor="middle" font-family="system-ui, sans-serif" '
+            f'font-size="34" fill="#FFFFFF">{_esc(words["photo"])}</text></svg>\n')
+
+
 def _preview_css(option, base_css, result):
     css = base_css
+    if option.get('look'):
+        css = looks.look_css(css, option['look']['name'], option['look']['edition'])
+        report = accessibility.audit_stylesheet(css, source=f'option {option["label"]}')
+        if not report.passed:
+            raise design.Problem(accessibility.format_failures(report, source=f'option {option["label"]}'))
+        return css.rstrip('\n') + '\n\n' + PREVIEW_CSS
     decls, rules, _ = design.read_theme(option['theme']['name'])
     css = design.themed_css(css, option['theme']['name'], decls, rules)
     css = design.header_css(css, option['header']['name'], design.read_header(option['header']['name'])[0])
@@ -403,10 +476,14 @@ def _index_page(result, name, language='en'):
     cards = []
     for option in result['options']:
         label = option['label'].lower()
-        role = words['roles'].get(option['label'], option['role'])
+        role = _role(option, words)
+        look = option.get('look')
+        pieces = (words['look'].format(look=look['name'], edition=look['edition']) if look else
+                  words['pieces'].format(theme=option['theme']['name'], header=option['header']['name'],
+                                         hero=option['hero']['name']))
         cards.append(f'''<section class="option" aria-labelledby="option-{label}">
 <h2 id="option-{label}">{_esc(words["option"].format(label=option["label"], role=role))}</h2>
-<p>{_esc(words["pieces"].format(theme=option["theme"]["name"], header=option["header"]["name"], hero=option["hero"]["name"]))}</p>
+<p>{_esc(pieces)}</p>
 <p><code>{_esc(option["signature"])}</code></p>
 <p><a href="{label}/index.html">{_esc(words["open"].format(label=option["label"]))}</a></p>
 <div class="frame"><iframe src="{label}/index.html" title="{_esc(words["frame"].format(label=option["label"]))}" loading="lazy" tabindex="-1"></iframe></div>
@@ -468,9 +545,7 @@ def write_previews(root, result, name=None, out=None):
     if target.exists():
         shutil.rmtree(target)
     (target / 'assets').mkdir(parents=True)
-    image = root / 'src' / 'static' / 'images' / 'og-image.jpg'
-    if image.is_file():
-        shutil.copyfile(image, target / 'assets' / 'og-image.jpg')
+    (target / 'assets' / 'photo.svg').write_text(_preview_photo(_preview_words(language)), encoding='utf-8')
     for label, files in pages.items():
         (target / label).mkdir()
         for filename, content in files.items():

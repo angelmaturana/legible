@@ -1,0 +1,41 @@
+/* edition: sheet
+   summary: Black contact sheet marked in red grease pencil.
+*/
+:root {
+  color-scheme: dark;
+  --bg: #121212;
+  --bg-header: #121212;
+  --surface-2: #1D1D1D;
+  --line: #363636;
+  --edge: #777776;
+  --text: #F3F3F0;
+  --text-soft: #C6C6C4;
+  --text-muted: #9E9E9C;
+  --accent: #FF6B5B;
+  --accent-hi: #FF897C;
+  --accent-text: #121212;
+  --info-soft: #A9C7E8;
+  --success: #8FD3A8;
+  --warn: #F0C26B;
+  --glow-1: #1D1D1D;
+  --glow-2: #121212;
+  --bg-alt: #1D1D1D;
+  --nav-line: #363636;
+  --overlay-1: #F3F3F008;
+  --overlay-2: #F3F3F010;
+  --font-display: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  --font-text: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  --font-label: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --header-h: 84px;
+  --deep: #F3F3F0;
+  --on-deep: #121212;
+  --pop: #FF6B5B;
+  --on-pop: #121212;
+  --paper: #1D1D1D;
+  --shade: #0000002E;
+  --film: #000000;
+  --film-text: #F0C04F;
+}

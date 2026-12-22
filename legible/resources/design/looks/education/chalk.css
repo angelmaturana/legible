@@ -1,0 +1,43 @@
+/* edition: chalk
+   summary: Blackboard green with chalk colours.
+*/
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-header: #FFFFFF;
+  --surface-2: #EFF5F0;
+  --line: #D9DDDB;
+  --edge: #7D8984;
+  --text: #12291F;
+  --text-soft: #41544C;
+  --text-muted: #5E6D67;
+  --accent: #1D6A48;
+  --accent-hi: #17553A;
+  --accent-text: #FFFFFF;
+  --info-soft: #2F5674;
+  --success: #22643F;
+  --warn: #7D4B10;
+  --glow-1: #EFF5F0;
+  --glow-2: #FFFFFF;
+  --bg-alt: #EFF5F0;
+  --nav-line: #D9DDDB;
+  --overlay-1: #12291F08;
+  --overlay-2: #12291F10;
+  --font-display: "Arial Rounded MT Bold", "SF Pro Rounded", "Hiragino Maru Gothic ProN", Verdana, sans-serif;
+  --font-text: "Trebuchet MS", "Lucida Grande", "Lucida Sans Unicode", "DejaVu Sans", sans-serif;
+  --font-label: "Trebuchet MS", "Lucida Grande", "Lucida Sans Unicode", "DejaVu Sans", sans-serif;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --header-h: 84px;
+  --deep: #1B4534;
+  --on-deep: #FFFFFF;
+  --pop: #F7CF62;
+  --on-pop: #12291F;
+  --paper: #FFFFFF;
+  --shade: #12291F2E;
+  --tint-a: #F7CF62;
+  --tint-b: #B7DFC4;
+  --tint-c: #F7BD9F;
+  --grid: #D2E1D6;
+}

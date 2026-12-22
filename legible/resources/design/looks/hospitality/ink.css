@@ -1,0 +1,39 @@
+/* edition: ink
+   summary: Royal-blue ink, sturdy slab letters.
+*/
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-header: #FFFFFF;
+  --surface-2: #EDF0F9;
+  --line: #D9DAE1;
+  --edge: #80869C;
+  --text: #101A45;
+  --text-soft: #40486A;
+  --text-muted: #616884;
+  --accent: #1D2F8F;
+  --accent-hi: #172672;
+  --accent-text: #FFFFFF;
+  --info-soft: #2F5674;
+  --success: #22643F;
+  --warn: #7D4B10;
+  --glow-1: #EDF0F9;
+  --glow-2: #FFFFFF;
+  --bg-alt: #EDF0F9;
+  --nav-line: #D9DAE1;
+  --overlay-1: #101A4508;
+  --overlay-2: #101A4510;
+  --font-display: Rockwell, "Rockwell Nova", "Roboto Slab", "Sitka Small", Georgia, serif;
+  --font-text: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --font-label: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --header-h: 84px;
+  --deep: #1A2A80;
+  --on-deep: #FFFFFF;
+  --pop: #D5DCF4;
+  --on-pop: #1A2A80;
+  --paper: #FFFFFF;
+  --shade: #101A452E;
+}
