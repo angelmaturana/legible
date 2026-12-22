@@ -37,7 +37,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 400; letter-spacing:
 .lk .re-tel { margin-top: 24px; font: 400 clamp(2.4rem, 1.8rem + 2.4vw, 4rem)/1 var(--font-display); font-variant-numeric: lining-nums; white-space: nowrap; }
 @media (min-width: 960px) {
   .re-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 4vw; align-items: center; min-height: min(calc(100svh - var(--header-h)), 880px); padding-block: 48px; }
-  .lk .re-photo { grid-column: 1 / -1; width: 100vw; height: clamp(400px, 46vw, 680px); margin: -48px calc(50% - 50vw) 12px; }
+  .lk .re-photo { grid-column: 1 / -1; width: 100vw; height: clamp(300px, 31vw, 470px); margin: -48px calc(50% - 50vw) 12px; }
   .re-homes:not(:has(img)) li { display: grid; grid-template-columns: 1.2fr 1.4fr 1.4fr; gap: 24px; align-items: baseline; }
   .lk .re-homes:not(:has(img)) p { margin: 0; }
   .re-homes:has(img) ul { grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 0; }
