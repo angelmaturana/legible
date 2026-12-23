@@ -26,27 +26,29 @@ sys.path.insert(0, str(REPO / 'legible'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build  # noqa: E402
 import check_site  # noqa: E402
+import accessibility  # noqa: E402
 import fixtures  # noqa: E402
 
 LEGIBLE = REPO / 'legible'
 
 
-def repo_is_still_the_template():
-    """True while `src/data/site.json` carries the example values. Once a real site is built in this folder
-    (the normal flow), the tests that assert 'the base ships with example data' have nothing to check and skip."""
-    config = json.loads((REPO / 'src' / 'data' / 'site.json').read_text(encoding='utf-8'))
+STARTER = fixtures.STARTER_SRC
+
+
+def starter_is_the_sample_template():
+    """True while the starter carries the example values of the old fictional-business template (1.0.x). The
+    2.0.0 starter is the Legible website instead, so the tests that check those values have nothing to check."""
+    config = json.loads((STARTER / 'data' / 'site.json').read_text(encoding='utf-8'))
     return config.get('site_name') == check_site.SAMPLE_VALUES['site_name']
 
 
-ONLY_ON_THE_BASE = unittest.skipUnless(
-    repo_is_still_the_template(), 'this folder already holds a real site, not the base: nothing to check')
+ONLY_ON_THE_SAMPLE_TEMPLATE = unittest.skipUnless(
+    starter_is_the_sample_template(), 'the starter is the Legible website, not the sample business: nothing to check')
+
 
 def copy_project(dest):
-    """Copy src/ and legible/ to `dest` so the project can be changed without touching the original."""
-    ignore = shutil.ignore_patterns('__pycache__', '*.pyc', 'dist', '.dev-dist')
-    shutil.copytree(REPO / 'src', dest / 'src', ignore=ignore)
-    shutil.copytree(LEGIBLE, dest / 'legible', ignore=ignore)
-    return dest
+    """Copy the frozen starter website and legible/ to `dest`, so the project can be changed safely."""
+    return fixtures.copy_starter(dest, engine=True)
 
 
 def run_build(project, out, site_url=None, minify=True, strict=False):
@@ -82,15 +84,10 @@ def root_block(css):
     return re.search(r':root\s*\{(.*?)\n\}', css, re.S).group(1)
 
 
-def relative_luminance(colour):
-    channels = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
-    r, g, b = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
-
-
-def contrast_ratio(a, b):
-    high, low = sorted((relative_luminance(a), relative_luminance(b)), reverse=True)
-    return (high + 0.05) / (low + 0.05)
+# Compatibility aliases for the few design-token assertions below. The implementation lives only
+# in legible/accessibility.py and is shared by the engine, design tool, validator and tests.
+relative_luminance = accessibility.relative_luminance
+contrast_ratio = accessibility.contrast_ratio
 
 
 def rules(css):
@@ -100,13 +97,13 @@ def rules(css):
 
 
 class TemplateCopy(unittest.TestCase):
-    """A copy of src/ (and of legible/, when a command is run) in a temporary folder."""
+    """A copy of the frozen starter website (and of legible/, when a command is run) in a temporary folder."""
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        shutil.copytree(REPO / 'src', self.root / 'src')
+        shutil.copytree(STARTER, self.root / 'src')
 
     def site(self, **changes):
         path = self.root / 'src' / 'data' / 'site.json'
@@ -126,9 +123,68 @@ class TemplateCopy(unittest.TestCase):
         return errors + warnings
 
 
+class TestStarterLegalDrafts(TemplateCopy):
+    """The three starter legal pages are unpublished, unreviewed drafts until an owner decides they apply."""
+
+    def test_legal_pages_are_excluded_and_default_legal_nav_is_empty(self):
+        config = json.loads((self.root / 'src' / 'data' / 'site.json').read_text(encoding='utf-8'))
+        self.assertEqual(config.get('legal_nav'), [])
+        ok, stdout = self.build()
+        self.assertTrue(ok, stdout)
+        for slug in ('legal-notice', 'privacy-policy', 'cookie-policy'):
+            source = (self.root / 'src' / 'pages' / slug / 'index.html').read_text(encoding='utf-8')
+            self.assertIn('publish: false', source)
+            self.assertIn('legal_review: pending', source)
+            self.assertFalse((self.root / 'dist' / slug / 'index.html').exists())
+        home = self.dist('index.html')
+        self.assertNotIn('footer-nav-title">Legal', home)
+
+    def test_contact_template_does_not_link_to_an_unpublished_privacy_page(self):
+        contact = (self.root / 'src' / 'pages' / 'contact' / 'index.html').read_text(encoding='utf-8')
+        self.assertNotIn('href="/privacy-policy/"', contact)
+
+    def test_legal_draft_pages_have_one_front_matter_block_and_one_schema_graph(self):
+        for slug in ('legal-notice', 'privacy-policy', 'cookie-policy'):
+            with self.subTest(page=slug):
+                source = (self.root / 'src' / 'pages' / slug / 'index.html').read_text(encoding='utf-8')
+                self.assertEqual(sum(line.strip() == '---' for line in source.splitlines()), 2)
+                self.assertEqual(source.count('application/ld+json'), 1)
+                self.assertNotIn('this website sets no cookies', source.lower())
+                self.assertNotIn('we do not use cookies', source.lower())
+
+    def test_applicable_legal_pages_can_be_enabled_and_build_as_noindex_pages(self):
+        links = []
+        for slug, label in (('legal-notice', 'Legal Notice'), ('privacy-policy', 'Privacy Policy'),
+                            ('cookie-policy', 'Cookie Policy')):
+            path = self.root / 'src' / 'pages' / slug / 'index.html'
+            source = path.read_text(encoding='utf-8')
+            source = source.replace('publish: false', 'publish: true')
+            source = source.replace('legal_review: pending', 'legal_review: owner-reviewed')
+            source = re.sub(r'<!-- SAMPLE COPY:.*?-->', '', source, flags=re.S)
+            source = re.sub(r'\[CONFIRM:.*?\]', 'Reviewed test content.', source, flags=re.S)
+            path.write_text(source, encoding='utf-8')
+            links.append({'label': label, 'url': f'/{slug}/'})
+        self.site(legal_nav=links, contact_email='legal-contact@example.test',
+                  legal_name='Legible Test Project', legal_tax_id='TEST-000',
+                  legal_address='Test address, not a real location', legal_jurisdiction='Test jurisdiction')
+        ok, stdout = self.build()
+        self.assertTrue(ok, stdout)
+        for slug in ('legal-notice', 'privacy-policy', 'cookie-policy'):
+            page = self.dist(f'{slug}/index.html')
+            self.assertIn('name="robots" content="noindex, follow"', page)
+            self.assertIn('<main id="main">', page)
+        self.assertIn('footer-nav-title">Legal', self.dist('index.html'))
+        self.assertEqual(self.strict_checks(), [])
+
 class TestTemplateContactIsOptional(TemplateCopy):
-    """Phone and WhatsApp are optional. The email is too, except where the template's legal pages print it
-    (decision 6): without it the build stops and names the page. The cases with an email pass strict mode."""
+    """Phone, WhatsApp and email are optional; this test opts into the reusable contact page."""
+
+    def setUp(self):
+        super().setUp()
+        contact = self.root / 'src' / 'pages' / 'contact' / 'index.html'
+        source = contact.read_text(encoding='utf-8').replace('publish: false', 'publish: true', 1)
+        contact.write_text(source, encoding='utf-8')
+        self.site(contact_email='project-contact@example.test', phone_e164='+34600111222')
 
     CASES = {
         'both': {},
@@ -153,15 +209,16 @@ class TestTemplateContactIsOptional(TemplateCopy):
                 self.assertTrue(ok, stdout)
                 self.assertEqual(self.strict_checks(), [])
 
-    def test_without_an_email_the_legal_pages_stop_the_build_and_name_the_page_and_the_fix(self):
+    def test_without_an_email_unpublished_legal_drafts_do_not_break_the_build(self):
         for name, changes in self.NO_EMAIL.items():
             with self.subTest(case=name):
                 self.site(**changes)
-                with self.assertRaises(build.BuildError) as ctx:
-                    self.build()
-                for expected in ('{{contact_email}}', 'contact_email', 'site.json'):
-                    self.assertIn(expected, str(ctx.exception))
-                self.assertTrue(any(f'/{slug}/' in str(ctx.exception) for slug in self.LEGAL_PAGES))
+                ok, stdout = self.build()
+                self.assertTrue(ok, stdout)
+                for slug in ('legal-notice', 'privacy-policy', 'cookie-policy'):
+                    self.assertFalse((self.root / 'dist' / slug / 'index.html').exists())
+                self.assertNotIn('mailto:', '\n'.join(p.read_text(encoding='utf-8')
+                                                        for p in (self.root / 'dist').rglob('*.html')))
 
     def test_the_pages_only_have_the_channels_that_exist(self):
         pages = lambda: '\n'.join(p.read_text(encoding='utf-8') for p in (self.root / 'dist').rglob('*.html'))
@@ -172,9 +229,14 @@ class TestTemplateContactIsOptional(TemplateCopy):
         self.without_legal_pages()
         self.site(contact_email='', phone_e164='+34600111222')
         self.build(validate=False)
+        self.assertIn('tel:+34600111222', pages())
+        self.assertNotIn('wa.me', pages())
+        self.site(contact_email='', phone_e164='', whatsapp_e164='+34600111222')
+        self.build(validate=False)
         self.assertIn('wa.me/34600111222', pages())
+        self.assertNotIn('tel:', pages())
         self.assertNotIn('mailto:', self.dist('contact/index.html'))
-        self.site(contact_email='', phone_e164='')
+        self.site(contact_email='', phone_e164='', whatsapp_e164='')
         self.build(validate=False)
         language = json.loads((self.root / 'src' / 'data' / 'site.json').read_text(encoding='utf-8'))['language']
         self.assertIn(build.UI[language]['contact_empty'], self.dist('contact/index.html'))
@@ -189,10 +251,82 @@ class TestTemplateContactIsOptional(TemplateCopy):
                     self.assertNotIn(forbidden, text, f'{path.relative_to(self.root)}: {forbidden}')
 
 
+class TestTemplateStaticAssetContract(TemplateCopy):
+    def test_brand_assets_use_the_declared_paths_and_formats(self):
+        static = self.root / 'src' / 'static'
+        expected = (
+            'favicon.ico',
+            'images/logo.svg',
+            'images/og-image.jpg',
+            'images/apple-touch-icon.png',
+        )
+        for relative in expected:
+            with self.subTest(asset=relative):
+                self.assertTrue((static / relative).is_file(), f'missing src/static/{relative}')
+
+        layout = (self.root / 'src' / 'layout.html').read_text(encoding='utf-8')
+        header = (self.root / 'src' / 'partials' / 'header.html').read_text(encoding='utf-8')
+        footer = (self.root / 'src' / 'partials' / 'footer.html').read_text(encoding='utf-8')
+        entity = (self.root / 'src' / 'data' / 'entity.json').read_text(encoding='utf-8')
+        self.assertIn('href="/favicon.ico"', layout)
+        self.assertIn('sizes="16x16 32x32 48x48"', layout)
+        ico = (static / 'favicon.ico').read_bytes()
+        self.assertGreaterEqual(len(ico), 6)
+        reserved, image_type, image_count = struct.unpack_from('<HHH', ico, 0)
+        self.assertEqual((reserved, image_type), (0, 1))
+        ico_sizes = set()
+        for index in range(image_count):
+            width, height = struct.unpack_from('<BB', ico, 6 + index * 16)
+            ico_sizes.add((width or 256, height or 256))
+        self.assertEqual(ico_sizes, {(16, 16), (32, 32), (48, 48)})
+        self.assertIn('href="/images/apple-touch-icon.png"', layout)
+        self.assertIn('/images/og-image.jpg', layout)
+        self.assertIn('content="image/jpeg"', layout)
+        link_tags = re.findall(r'<link\b[^>]*>', layout, flags=re.IGNORECASE)
+        favicon_links = []
+        for tag in link_tags:
+            rel = re.search(r'\brel="([^"]+)"', tag, flags=re.IGNORECASE)
+            href = re.search(r'\bhref="([^"]+)"', tag, flags=re.IGNORECASE)
+            if not rel or not href:
+                continue
+            rel_tokens = rel.group(1).lower().split()
+            is_favicon = any(token == 'icon' or token.endswith('-icon') for token in rel_tokens)
+            is_apple_touch = 'apple-touch-icon' in rel_tokens
+            if is_favicon and not is_apple_touch:
+                favicon_links.append(href.group(1))
+        self.assertEqual(favicon_links, ['/favicon.ico'], 'the template must declare exactly one favicon: favicon.ico')
+        image_files = {p.relative_to(static / 'images').as_posix() for p in (static / 'images').rglob('*') if p.is_file()}
+        self.assertEqual(image_files, {'logo.svg', 'og-image.jpg', 'apple-touch-icon.png'})
+        source_favicons = [p.name for p in static.rglob('*') if p.is_file() and 'favicon' in p.name.lower()]
+        self.assertEqual(source_favicons, ['favicon.ico'])
+        self.assertIn('/images/logo.svg', header)
+        self.assertIn('/images/logo.svg', footer)
+        self.assertIn('/images/logo.svg', entity)
+        self.assertIn('/images/og-image.jpg', entity)
+
+        ok, stdout = self.build()
+        self.assertTrue(ok, stdout)
+        output_bytes = sum(path.stat().st_size for path in (self.root / 'dist').rglob('*')
+                           if path.is_file() and not path.is_symlink())
+        total_match = re.search(r'Total Size\s*:\s*([\d,]+) bytes', stdout)
+        self.assertIsNotNone(total_match, stdout)
+        self.assertEqual(int(total_match.group(1).replace(',', '')), output_bytes,
+                         'Total Size must include every published file, not just generated HTML')
+        for relative in expected:
+            self.assertTrue((self.root / 'dist' / relative).is_file(), f'missing dist/{relative}')
+        source_logo = (static / 'images' / 'logo.svg').read_bytes()
+        published_logo = (self.root / 'dist' / 'images' / 'logo.svg').read_bytes()
+        self.assertLessEqual(len(published_logo), len(source_logo))
+        self.assertEqual((static / 'images' / 'logo.svg').read_bytes(), source_logo, 'the build must not rewrite source SVG')
+        published_favicons = [p.relative_to(self.root / 'dist').as_posix() for p in (self.root / 'dist').rglob('*')
+                              if p.is_file() and p.name.lower().startswith('favicon.')]
+        self.assertEqual(published_favicons, ['favicon.ico'], 'only favicon.ico may be published')
+
+
 class TestTemplateOgImage(TemplateCopy):
-    def test_the_published_size_is_the_one_of_the_png(self):
-        header = (self.root / 'src' / 'static' / 'images' / 'og-image.png').read_bytes()[:24]
-        width, height = struct.unpack('>II', header[16:24])
+    def test_the_published_size_is_the_one_of_the_jpeg(self):
+        width, height, problem = build.read_jpeg_size(self.root / 'src' / 'static' / 'images' / 'og-image.jpg')
+        self.assertIsNone(problem)
         ok, stdout = self.build()
         self.assertTrue(ok, stdout)
         home = self.dist('index.html')
@@ -204,16 +338,16 @@ class TestTemplateOgImage(TemplateCopy):
         self.assertEqual([w for w in self.strict_checks() if 'og:image' in str(w)], [])
 
 
-@ONLY_ON_THE_BASE
+@ONLY_ON_THE_SAMPLE_TEMPLATE
 class TestSampleValues(unittest.TestCase):
     def test_the_table_matches_the_site_json_that_ships(self):
-        config = json.loads((REPO / 'src' / 'data' / 'site.json').read_text(encoding='utf-8'))
+        config = json.loads((STARTER / 'data' / 'site.json').read_text(encoding='utf-8'))
         for key, sample in check_site.SAMPLE_VALUES.items():
             with self.subTest(key=key):
                 self.assertEqual(config.get(key), sample)
 
 
-@ONLY_ON_THE_BASE
+@ONLY_ON_THE_SAMPLE_TEMPLATE
 class TestPrelaunchCommand(TemplateCopy):
     """`check_site.py --prelaunch` through the command line: fails with the base, passes with real data."""
 
@@ -224,6 +358,22 @@ class TestPrelaunchCommand(TemplateCopy):
     def run_py(self, *args):
         env = {k: v for k, v in os.environ.items() if k != 'SITE_URL'}
         return subprocess.run([sys.executable, '-B', *args], cwd=self.root, capture_output=True, text=True, env=env)
+
+    def test_base_audit_classifies_tasks_and_deduplicates_dist_occurrences(self):
+        self.assertEqual(self.run_py('legible/build.py').returncode, 0)
+        result = self.run_py('legible/check_site.py', '--prelaunch')
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn('PREPUBLICATION AUDIT: NOT READY', result.stdout)
+        self.assertIn('BLOCKING — must fix before publication (7)', result.stdout)
+        self.assertIn('CONDITIONAL — confirm applicability or conversion route (1)', result.stdout)
+        self.assertIn('OPTIONAL — reusable source content excluded from publication (4)', result.stdout)
+        self.assertIn('src/pages/example/index.html', result.stdout)
+        report_content = ' '.join(line.strip().strip('║').strip() for line in result.stdout.splitlines()
+                                  if line.startswith('║'))
+        normalized_output = ' '.join(report_content.split())
+        self.assertEqual(normalized_output.count('the output contains "YOUR-DOMAIN"'), 1)
+        self.assertEqual(normalized_output.count('the output contains "Your Business"'), 1)
+        self.assertIn('12 unique task(s)', normalized_output)
 
     def test_the_base_fails_and_names_its_keys_and_a_copy_with_real_data_passes(self):
         self.assertEqual(self.run_py('legible/build.py').returncode, 0)
@@ -242,7 +392,7 @@ class TestPrelaunchCommand(TemplateCopy):
         self.assertEqual(self.run_py('legible/build.py').returncode, 0)
         result = self.run_py('legible/check_site.py', '--prelaunch')
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertIn('Ready to publish', result.stdout)
+        self.assertIn('PREPUBLICATION AUDIT: READY', result.stdout)
 
 
 class TestTemplateStylesheet(TemplateCopy):
@@ -262,7 +412,7 @@ class TestTemplateStylesheet(TemplateCopy):
             for value in re.findall(r'class="([^"]*)"', page.read_text(encoding='utf-8')):
                 used.update(value.split())
         # The engine writes some classes itself (menu, contact buttons, floating WhatsApp button).
-        engine = (REPO / 'legible' / 'build.py').read_text(encoding='utf-8')
+        engine = '\n'.join((REPO / 'legible' / name).read_text(encoding='utf-8') for name in ('build.py', 'business.py'))
         for value in re.findall(r'class=\\?"([^"\\{]*)', engine):
             used.update(value.split())
         used.update(re.findall(r'"([a-z][\w-]*)"', engine))
@@ -297,14 +447,8 @@ class TestStylesheetAccessibility(TemplateCopy):
     only changes `:root` keeps passing as long as it stays readable.
     """
 
-    # (text token, background token, minimum ratio): WCAG 2.x AA for text (4.5) and for borders of controls (3).
-    CONTRAST = (('text', 'bg', 4.5), ('text-muted', 'bg', 4.5), ('text-muted', 'surface-2', 4.5),
-                ('accent', 'bg', 4.5), ('accent-text', 'accent', 4.5), ('edge', 'bg', 3.0),
-                # Pairs the stylesheet really uses: eyebrow, footer titles and the ">" prompt, lead text,
-                # menu links (header and submenu panel) and the hover state of the primary button / filled links.
-                ('info-soft', 'bg', 4.5), ('warn', 'bg', 4.5), ('success', 'bg', 4.5),
-                ('text-soft', 'bg', 4.5), ('text-soft', 'bg-header', 4.5), ('text-soft', 'bg-alt', 4.5),
-                ('accent-text', 'accent-hi', 4.5))
+    # The canonical policy is owned by legible/accessibility.py, not duplicated in this test file.
+    CONTRAST = accessibility.CONTRAST_RULES
 
     def setUp(self):
         super().setUp()
@@ -317,14 +461,55 @@ class TestStylesheetAccessibility(TemplateCopy):
         self.assertIsNotNone(value, 'the token --%s is not defined in :root' % name)
         return value.group(1).strip()
 
-    def test_text_and_borders_have_enough_contrast(self):
-        for fg, bg, minimum in self.CONTRAST:
-            for name in (fg, bg):
-                self.assertRegex(self.token(name), r'^#[0-9A-Fa-f]{6}$',
-                                 '--%s is not #RRGGBB, so its contrast cannot be checked: write it as #RRGGBB '
-                                 'or extend this test' % name)
-            ratio = contrast_ratio(self.token(fg), self.token(bg))
-            self.assertGreaterEqual(ratio, minimum, '--%s on --%s is %.2f:1 (needs %.1f)' % (fg, bg, ratio, minimum))
+    def test_text_and_controls_pass_the_central_accessibility_audit(self):
+        report = accessibility.audit_stylesheet(self.css, source='src/css/site.css')
+        self.assertEqual(report.errors, [], accessibility.format_failures(report, 'src/css/site.css'))
+        self.assertGreaterEqual(report.checked_pairs, 30, 'the audit must cover semantic roles and real components')
+
+    def test_contrast_threshold_is_compared_before_display_rounding(self):
+        self.assertFalse(accessibility.meets_contrast(2.999, 3.0))
+        self.assertTrue(accessibility.meets_contrast(3.0, 3.0))
+
+    def test_effective_body_background_is_not_left_as_an_unresolved_gradient(self):
+        report = accessibility.audit_stylesheet(self.css, source='src/css/site.css')
+        self.assertTrue(report.passed, accessibility.format_failures(report, 'src/css/site.css'))
+        self.assertFalse(any('gradient' in note for note in report.review_notes))
+        body_rules = re.findall(r'(?<![\w.-])body\s*\{([^{}]*)\}', self.css)
+        last_background = ''
+        if body_rules:
+            declarations = dict((name.strip(), value.strip()) for name, value in
+                                (part.split(':', 1) for part in body_rules[-1].split(';') if ':' in part))
+            last_background = declarations.get('background', '')
+        if 'gradient(' in last_background.lower():
+            self.assertGreaterEqual(report.checked_pairs, 39,
+                                    'the default radial gradient must add seven foreground checks')
+
+    def test_build_accessibility_gate_cannot_be_bypassed_or_destroy_existing_output(self):
+        css_path = self.root / 'src' / 'css' / 'site.css'
+        css = css_path.read_text(encoding='utf-8')
+        css = css.replace('--whatsapp: #087A3B;', '--whatsapp: #25D366;')
+        css = css.replace('--whatsapp-hover: #066B34;', '--whatsapp-hover: #1EBE5A;')
+        css_path.write_text(css, encoding='utf-8')
+        out = self.root / 'dist'
+        out.mkdir()
+        sentinel = out / 'keep-me.txt'
+        sentinel.write_text('existing deployment remains untouched', encoding='utf-8')
+        with contextlib.redirect_stderr(io.StringIO()) as message:
+            ok = build.build(self.root, out_dir=out, no_validate=True)
+        self.assertFalse(ok, 'the accessibility preflight must run even with no_validate=True')
+        self.assertEqual(sentinel.read_text(encoding='utf-8'), 'existing deployment remains untouched')
+        self.assertIn('WhatsApp floating button icon', message.getvalue())
+
+    def test_check_site_reaudits_the_generated_stylesheet(self):
+        ok, _ = self.build(validate=False)
+        self.assertTrue(ok)
+        generated = self.root / 'dist' / 'css' / 'site.css'
+        css = generated.read_text(encoding='utf-8')
+        css = css.replace('--whatsapp: #087A3B;', '--whatsapp: #25D366;')
+        css = css.replace('--whatsapp-hover: #066B34;', '--whatsapp-hover: #1EBE5A;')
+        generated.write_text(css, encoding='utf-8')
+        errors, _ = check_site.run_checks(self.root / 'dist', build.load_site(self.root).site_url)
+        self.assertTrue(any('WhatsApp floating button icon' in message for _, message in errors))
 
     def test_theme_color_is_the_background_token(self):
         bg = self.token('bg').lower()
@@ -397,16 +582,14 @@ class TestStylesheetAccessibility(TemplateCopy):
         self.assertIn('max-height: calc(100dvh', panel)
         self.assertIn('overscroll-behavior: contain', panel)
 
-    def test_the_logo_proportion_is_one_token_used_by_header_and_footer(self):
-        width, height = [float(x) for x in re.split(r'\s*/\s*', self.token('logo-ratio'))]
-        self.assertEqual(self.outside_root.count('var(--logo-ratio)'), 2)
+    def test_the_logo_size_comes_from_the_svg_not_from_hand_written_numbers(self):
+        self.assertNotIn('logo-ratio', self.css)
         self.assertNotRegex(self.outside_root, r'aspect-ratio:\s*\d')
         for part in ('header', 'footer'):
             html = (self.root / 'src' / 'partials' / (part + '.html')).read_text(encoding='utf-8')
             img = re.search(r'<img[^>]*logo\.svg[^>]*>', html).group(0)
-            w, h = [float(re.search(r'%s="(\d+)"' % a, img).group(1)) for a in ('width', 'height')]
-            self.assertAlmostEqual((w / h) / (width / height), 1, delta=0.02,
-                                   msg='the %s logo declares %sx%s, not the proportion of the token' % (part, w, h))
+            self.assertIn('width="{{logo_%s_width}}"' % part, img)
+            self.assertIn('height="{{logo_%s_height}}"' % part, img)
 
     def test_home_and_example_use_the_same_card_component(self):
         for page in ('index.html', 'example/index.html'):
@@ -464,15 +647,12 @@ class TestSmoke(TemplateCopy):
         errors, _ = check_site.run_checks(out, build.load_site(self.root).site_url)
         self.assertTrue(errors)
 
-    def test_whatsapp_links_well_formed(self):
-        """Regression: duplicated "?text=" and unencoded spaces in wa.me links."""
+    def test_default_project_does_not_invent_whatsapp_links(self):
+        """The Legible project website has no phone number, so it must not fabricate a WhatsApp route."""
         out = self.build_to(True)
-        links = [h for f in out.rglob('*.html')
-                 for h in re.findall(r'href="(https://wa\.me/[^"]*)"', f.read_text(encoding='utf-8'))]
-        self.assertTrue(links, 'the template should have WhatsApp links')
-        for h in links:
-            self.assertEqual(h.count('?'), 1, f'repeated "?" in {h}')
-            self.assertNotIn(' ', h, f'unencoded spaces in {h}')
+        pages = '\n'.join(path.read_text(encoding='utf-8') for path in out.rglob('*.html'))
+        self.assertNotIn('wa.me/', pages)
+        self.assertNotIn('whatsapp-float', pages)
 
     def test_no_validate_with_out_does_not_touch_the_projects_dist(self):
         self.build_to(True)
@@ -482,9 +662,9 @@ class TestSmoke(TemplateCopy):
 class TestNoDomainInTheSources(unittest.TestCase):
     def test_no_source_page_has_the_sample_domain_hardcoded(self):
         """Regression: in src/ only {{site_url}} (or {{page_url}}) is allowed; site.json holds the one value."""
-        for f in (REPO / 'src').rglob('*'):
+        for f in STARTER.rglob('*'):
             if f.is_file() and f.suffix in ('.html', '.json', '.txt', '.css') and f.name != 'site.json':
-                self.assertNotIn('YOUR-DOMAIN', f.read_text(encoding='utf-8'), f.relative_to(REPO).as_posix())
+                self.assertNotIn('YOUR-DOMAIN', f.read_text(encoding='utf-8'), f.relative_to(STARTER).as_posix())
 
 
 class TestTemplateMainType(TemplateCopy):
@@ -527,10 +707,10 @@ class TestSamplePagesHaveUpdated(unittest.TestCase):
     """The sitemap takes the lastmod of every page from `updated`: the template's pages all carry it."""
 
     def test_every_sample_page_has_updated(self):
-        pages = sorted(f for f in (REPO / 'src' / 'pages').rglob('*.html') if f.name != '404.html')  # the 404 is not in the sitemap
+        pages = sorted(f for f in (STARTER / 'pages').rglob('*.html') if f.name != '404.html')  # the 404 is not in the sitemap
         self.assertTrue(pages)
         for page in pages:
-            with self.subTest(page=page.relative_to(REPO).as_posix()):
+            with self.subTest(page=page.relative_to(STARTER).as_posix()):
                 front, _ = build.parse_front_matter(page.read_text(encoding='utf-8'))
                 self.assertIn('updated', front)
 
@@ -554,28 +734,61 @@ class TestCommandLine(unittest.TestCase):
 
     def test_correct_usage_builds(self):
         with tempfile.TemporaryDirectory() as tmp:
-            r = self.build_py('--minify', 'true', '--out', str(Path(tmp) / 'o'), '--no-validate')
+            project = copy_project(Path(tmp) / 'project')
+            r = subprocess.run([sys.executable, str(project / 'legible' / 'build.py'), '--minify', 'true',
+                                '--out', str(Path(tmp) / 'o'), '--no-validate'], capture_output=True, text=True,
+                               cwd=project)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertTrue((Path(tmp) / 'o' / 'index.html').is_file())
 
-    def _run_build_script(self, site_url=None):
-        """Run build.sh of a temporary copy of the project (it writes to that copy's dist/)."""
+    def _run_build_script(self, site_url=None, extra_args=(), env_overrides=None):
+        """Run build.sh of a temporary copy (it writes to that copy's dist/)."""
         with tempfile.TemporaryDirectory() as tmp:
             project = copy_project(Path(tmp) / 'project')
-            env = {k: v for k, v in os.environ.items() if k != 'SITE_URL'}
+            env = {k: v for k, v in os.environ.items() if k not in ('SITE_URL', 'CSS_MINIFY', 'CHECK_STRICT')}
             if site_url is not None:
                 env['SITE_URL'] = site_url
-            return subprocess.run(['bash', str(project / 'legible' / 'build.sh')],
+            if env_overrides:
+                env.update(env_overrides)
+            return subprocess.run(['bash', str(project / 'legible' / 'build.sh'), *extra_args],
                                   capture_output=True, text=True, cwd=project, env=env)
 
-    def test_build_script_warns_when_example_data_is_left(self):
-        """Forgetting the real data must not pass silently, but it must not stop the build either: `build.py
-        --all` prints a notice and exits 0."""
+    def test_build_script_runs_readiness_once_and_blocks_publication_of_sample_site(self):
+        """The wrapper builds once, reports NOT READY and keeps the generated dist for inspection."""
         r = self._run_build_script()
+        self.assertEqual(r.returncode, 1, f'{r.stdout}\n{r.stderr}')
+        self.assertIn('LEGIBLE STARTER PROJECT', r.stdout)
+        self.assertIn('LEGIBLE PREVIEW READY — PUBLICATION PENDING', r.stdout)
+        self.assertIn('Build                : PASS', r.stdout)
+        self.assertIn('Exit code: 1', r.stdout)
+
+    def test_build_script_honours_environment_and_explicit_legacy_minify_argument(self):
+        r = self._run_build_script(env_overrides={'CSS_MINIFY': 'TRUE', 'CHECK_STRICT': 'FALSE'},
+                                  extra_args=('--minify', 'false'))
+        self.assertEqual(r.returncode, 1, f'{r.stdout}\n{r.stderr}')
+        self.assertIn('LEGIBLE STARTER PROJECT', r.stdout)
+        self.assertIn('PUBLICATION PENDING', r.stdout)
+
+    def test_build_script_maps_legacy_out_to_readiness_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / 'custom-output'
+            r = self._run_build_script(extra_args=('--out', str(output)))
+            self.assertEqual(r.returncode, 1, f'{r.stdout}\n{r.stderr}')
+            self.assertTrue((output / 'index.html').is_file())
+
+    def test_build_script_rejects_local_development_readiness_bypass(self):
+        r = self._run_build_script(extra_args=('--allow-not-ready',))
+        self.assertEqual(r.returncode, 2)
+        self.assertIn('--allow-not-ready is reserved for local development', r.stderr)
+
+    def test_build_script_help_documents_wrapper_arguments_not_validator_arguments(self):
+        r = self._run_build_script(extra_args=('--help',))
         self.assertEqual(r.returncode, 0, f'{r.stdout}\n{r.stderr}')
-        self.assertIn('WARNING', r.stderr)
-        self.assertIn('check_site.py --prelaunch', r.stderr)
-        self.assertIn('BUILD SUCCESS', r.stdout)
+        self.assertIn('Usage: bash legible/build.sh', r.stdout)
+        self.assertIn('--minify true|false', r.stdout)
+        self.assertIn('--out DIR', r.stdout)
+        self.assertIn('does not run tests', r.stdout)
+        self.assertNotIn('--prelaunch', r.stdout)
 
     def test_standalone_validator_site_url_overrides_invalid_config(self):
         """--site-url must be applied before build.py validates site.json during import."""

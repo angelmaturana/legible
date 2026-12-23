@@ -1,0 +1,21 @@
+<footer class="site-footer">
+  <div class="footer-grid">
+    <div>
+      <p class="footer-entity"><strong>{{site_name}}</strong> · {{site_description}}</p>
+      <div class="footer-brand-row">
+        <a href="/" class="footer-logo" aria-label="{{site_name}}, {{ui_home_aria}}">
+          <img src="/images/logo.svg" alt="{{site_name}}" width="{{logo_footer_width}}" height="{{logo_footer_height}}" loading="lazy" decoding="async">
+        </a>
+        {{footer_contact}}
+      </div>
+    </div>
+    <nav class="footer-nav" aria-label="{{ui_footer_site}}">
+      <p class="footer-nav-title">{{ui_footer_site}}</p>
+      {{footer_nav}}
+    </nav>
+    {{legal_footer_nav}}
+  </div>
+  <div class="footer-bottom">
+    <p>&copy; {{year}} {{site_name}}. {{ui_rights_reserved}}</p>
+  </div>
+</footer>

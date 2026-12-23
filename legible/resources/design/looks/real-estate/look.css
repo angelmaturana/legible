@@ -1,0 +1,47 @@
+/* look: real-estate */
+body { background: var(--bg); }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 400; letter-spacing: -.02em; }
+.button { border-radius: 0; }
+.dark-band { color: var(--on-deep); background: var(--deep); border: 0; border-radius: 0; }
+.dark-band .lead { color: var(--on-deep); }
+.dark-band .button.primary { color: var(--deep); background: var(--on-deep); border-color: var(--on-deep); }
+.re-hero { display: grid; gap: 40px; padding-top: 48px; }
+.re-hero h1 { margin: 16px 0 24px; font-size: clamp(2.9rem, 1.6rem + 3.7vw, 5rem); line-height: 1; }
+.lk .re-photo { width: calc(100% + 40px); max-width: none; height: 330px; margin: -48px -20px 0; }
+.re-plan { display: block; width: 100%; height: auto; overflow: visible; }
+.re-thin { fill: none; stroke: var(--on-deep); stroke-width: 1.5; opacity: .8; }
+.re-wall { fill: none; stroke: var(--on-deep); stroke-width: 11; }
+.re-text { fill: var(--on-deep); font: 400 20px/1 var(--font-text); }
+.lk.re-size dl { margin-top: 44px; }
+.re-size dl > div { position: relative; display: flex; align-items: baseline; justify-content: space-between; gap: 20px; padding: 16px 0 34px; }
+.re-size dl > div::after { content: ""; box-sizing: border-box; position: absolute; left: 0; bottom: 14px; height: 11px; border: solid var(--accent); border-width: 0 2px; background: linear-gradient(var(--accent), var(--accent)) 0 50% / 100% 2px no-repeat; }
+.re-w4::after { width: 100%; }
+.re-w3::after { width: 84%; }
+.re-w2::after { width: 34%; }
+.re-w1::after { width: 18%; }
+.lk.re-size .lk-lead { margin-top: 14px; }
+.re-size dt { font-size: 1.1875rem; }
+.re-size dd { font: 400 clamp(2.5rem, 1.6rem + 4vw, 5.4rem)/1 var(--font-display); font-variant-numeric: lining-nums; }
+.lk.re-homes ul { margin-top: 40px; }
+.re-homes ul { display: grid; gap: 0 32px; border-top: 2px solid var(--text); }
+.re-homes li { padding: 24px 0; border-bottom: 1px solid var(--edge); }
+.re-homes img { height: auto; margin-bottom: 18px; aspect-ratio: 4 / 3; }
+.re-homes h3 { font-size: 1.75rem; }
+.re-homes h3 + p { margin-top: 4px; color: var(--text-muted); }
+.re-figures { display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: baseline; }
+.lk .re-figures { margin-top: 14px; }
+.re-figures b { margin-left: auto; font: 400 1.6rem/1 var(--font-display); font-variant-numeric: lining-nums; }
+.lk.re-told .lk-qa { margin-top: 44px; }
+.re-told .lk-qa dt { font-weight: 400; font-size: 1.75rem; }
+.re-end { display: grid; gap: 28px; }
+.re-end h2 { font-size: clamp(3rem, 1.6rem + 5vw, 6.6rem); line-height: .98; }
+.lk .re-tel { margin-top: 24px; font: 400 clamp(2.4rem, 1.8rem + 2.4vw, 4rem)/1 var(--font-display); font-variant-numeric: lining-nums; white-space: nowrap; }
+@media (min-width: 960px) {
+  .re-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 4vw; align-items: center; min-height: min(calc(100svh - var(--header-h)), 880px); padding-block: 48px; }
+  .lk .re-photo { grid-column: 1 / -1; width: 100vw; height: clamp(300px, 31vw, 470px); margin: -48px calc(50% - 50vw) 12px; }
+  .re-homes:not(:has(img)) li { display: grid; grid-template-columns: 1.2fr 1.4fr 1.4fr; gap: 24px; align-items: baseline; }
+  .lk .re-homes:not(:has(img)) p { margin: 0; }
+  .re-homes:has(img) ul { grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 0; }
+  .re-homes:has(img) li { padding-top: 0; }
+  .re-end { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 6vw; align-items: end; }
+}

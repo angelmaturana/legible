@@ -1,0 +1,32 @@
+/* form: letterhead
+   summary: No margin: a centred letterhead, the engagement letter right under it and every heading over its text.
+*/
+.pr-row { display: block; }
+.pr-margin { padding: 56px 20px 0; color: var(--text); background: none; }
+.pr-hero + .pr-row .pr-margin { border-top: 0; }
+.pr-row > .pr-body { padding-top: 28px; }
+.pr-hero { display: flex; flex-direction: column; background: var(--surface-2); text-align: center; }
+.pr-hero .pr-body { padding-block: clamp(48px, 7vw, 104px) 48px; }
+.pr-hero .lk-lead { margin-inline: auto; }
+.pr-hero .actions { justify-content: center; }
+.pr-hero .pr-margin { order: 2; padding-block: 26px; color: var(--on-deep); background: var(--deep); }
+.pr-row:nth-of-type(odd):not(.pr-hero) { background: var(--surface-2); }
+.pr-end { color: var(--on-deep); background: var(--deep); }
+.pr-end p a { color: var(--on-deep); }
+.pr-end :focus-visible { outline-color: var(--on-deep); }
+.pr-end { text-align: center; }
+.pr-end .lk-lead { margin-inline: auto; }
+@media (min-width: 960px) {
+  .pr-hero { min-height: 0; }
+  .pr-hero .pr-margin { display: flex; flex-direction: row; justify-content: center; gap: 72px; padding: 30px 32px; }
+  .pr-margin > div + div { margin-top: 0; }
+  .pr-hero h1 { max-width: 12em; margin-inline: auto; font-size: clamp(3rem, 1.2rem + 5.4vw, 6.4rem); }
+  .pr-row > .pr-margin { padding: 88px max(32px, calc((100% - 1040px) / 2)) 0; }
+  .pr-hero > .pr-margin { padding: 30px 32px; }
+  .pr-row > .pr-body { max-width: 1104px; margin-inline: auto; padding: 32px 32px 88px; }
+  .pr-hero > .pr-body { padding-block: 88px 72px; }
+  .pr-letter { max-width: none; }
+  .pr-margin h2 { font-size: clamp(2.2rem, 1.6rem + 1.8vw, 3.4rem); }
+  .pr-end { display: block; }
+  .pr-end div { margin-top: 28px; }
+}

@@ -2,18 +2,12 @@
 
 > {{site_description}}
 
-## About
-
-- **Name:** {{site_name}}
-- **Website:** {{site_url}}/
-- **Email:** {{contact_email}}
-- **Location:** {{location}}
-
-## Pages
+{{llms_details}}
+## {{ui_llms_pages}}
 
 {{llms_pages}}
 
-## Machine-readable files
+## {{ui_llms_files}}
 
 - **sitemap.xml:** {{site_url}}/sitemap.xml
 - **robots.txt:** {{site_url}}/robots.txt

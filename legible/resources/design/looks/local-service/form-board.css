@@ -1,0 +1,29 @@
+/* form: board
+   summary: The drawing first, as a frieze; the trade in big type on the bright ground, and the services as a board of tiles.
+*/
+.ls-hero { color: var(--on-pop); background: var(--pop); padding: 0 max(20px, calc((100% - 1200px) / 2)) clamp(44px, 5vw, 76px); }
+.ls-hero .ls-wall, .lk.ls-hero .ls-photo { order: -1; height: clamp(150px, 23vw, 330px); margin-top: 0; margin-bottom: clamp(32px, 4vw, 56px); background: var(--deep); }
+.ls-hero h1 { max-width: 11em; font-size: clamp(2.7rem, 1.2rem + 6.7vw, 8rem); }
+.lk .ls-plate { margin-top: 20px; color: var(--on-deep); background: var(--deep); }
+.lk .ls-plate:has(a:focus-visible) { outline-color: var(--on-pop); }
+.ls-facts { color: var(--on-deep); background: var(--deep); }
+.ls-facts dl > div { border-color: var(--on-deep); }
+.ls-jobs ul { display: grid; gap: 2px; padding: 2px; border: 0; background: var(--text); }
+.ls-jobs li { display: flex; flex-direction: column; justify-content: space-between; gap: 28px; padding: 26px 24px; border: 0; background: var(--bg); }
+.ls-jobs h3 { font-size: clamp(1.9rem, 1.4rem + 1.5vw, 2.8rem); }
+.ls-price { background: var(--bg); }
+.ls-price .ls-sheet { background: var(--surface-2); box-shadow: none; }
+.ls-price + .ls-end, .ls-end { color: var(--on-pop); background: var(--pop); text-align: left; }
+.ls-end .lk-lead { margin-inline: 0; }
+.ls-end p a { color: var(--on-pop); }
+.ls-number text { fill: var(--on-pop); }
+#questions.lk { background: var(--surface-2); }
+@media (min-width: 960px) {
+  .ls-top { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .ls-call { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 48px; align-items: end; }
+  .ls-jobs ul { display: flex; flex-wrap: wrap; }
+  .ls-jobs li { flex: 1 1 24%; min-height: 230px; }
+  .ls-jobs ul:has(> li:nth-child(5)) li { flex-basis: 30%; }
+  .ls-price > .ls-sheet { order: -1; }
+  .ls-facts dl > div + div { border-color: var(--on-deep); }
+}

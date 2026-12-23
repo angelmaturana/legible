@@ -1,0 +1,22 @@
+/* form: spread
+   summary: The menu open as a double page under the table: the house on the left, the dishes on the right.
+*/
+.ho-door { color: var(--accent); background: var(--surface-2); }
+.lk .ho-week li, .ho-week { border-color: var(--accent); }
+.ho-say { color: var(--accent); }
+.ho-ask { background: var(--surface-2); }
+@media (min-width: 960px) {
+  .ho-cover { display: block; min-height: 0; padding: 0 5vw 0; }
+  .ho-cover .ho-photo { position: static; width: calc(100% + 10vw); height: min(62svh, 620px); margin-inline: -5vw; }
+  .ho-table { position: static; width: 100%; height: min(46svh, 440px); }
+  .ho-card { max-width: 1120px; margin: -96px auto -72px; }
+  .ho-frame { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-rows: auto auto auto 1fr; column-gap: 72px; padding: 48px 56px 44px; }
+  .ho-frame > * { grid-column: 1; }
+  .ho-name { font-size: clamp(3.4rem, 5.6vw, 5.6rem); }
+  .ho-card .ho-menu-title { grid-column: 2; grid-row: 1; margin: 0; padding: 0; background: none; align-self: start; text-align: left; }
+  .ho-menu { grid-column: 2; grid-row: 1 / -1; margin: 56px 0 0; }
+  .ho-go { align-self: end; margin-top: 32px; }
+  .ho-say div { padding-block: 104px; }
+  .ho-door { padding-top: 168px; }
+}
+@media (max-width: 959px) { .ho-door { padding-top: 120px; } }

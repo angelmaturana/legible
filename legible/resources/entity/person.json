@@ -1,0 +1,22 @@
+[
+  {
+    "@type": "Person",
+    "@id": "{{site_url}}/#business",
+    "name": "{{site_name}}",
+    "description": "{{site_description}}",
+    "url": "{{site_url}}",
+    "image": "{{site_url}}/images/og-image.jpg",
+    "email": "{{contact_email}}",
+    "telephone": "{{phone_e164}}"
+  },
+  {
+    "@type": "WebSite",
+    "@id": "{{site_url}}/#website",
+    "url": "{{site_url}}/",
+    "name": "{{site_name}}",
+    "inLanguage": "{{in_language}}",
+    "publisher": {
+      "@id": "{{site_url}}/#business"
+    }
+  }
+]

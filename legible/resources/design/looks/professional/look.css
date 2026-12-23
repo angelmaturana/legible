@@ -1,0 +1,59 @@
+/* look: professional */
+body { background: var(--bg); }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 500; letter-spacing: -.02em; }
+.button { border-radius: 0; }
+.dark-band { color: var(--on-deep); background: var(--deep); border: 0; border-radius: 0; }
+.dark-band .lead { color: var(--on-deep); }
+.dark-band .button.primary { color: var(--deep); background: var(--on-deep); border-color: var(--on-deep); }
+.pr-row { display: grid; }
+.pr-row h1, .pr-row h2, .pr-row h3, .pr-row p, .pr-row dl, .pr-row dd, .pr-row ul, .pr-row ol { margin: 0; }
+.pr-row ul, .pr-row ol { list-style: none; }
+.pr-margin { padding: 26px 20px; color: var(--on-deep); background: var(--deep); }
+.pr-margin h2 { font-size: clamp(1.7rem, 1.4rem + 1vw, 2.3rem); line-height: 1.1; }
+.pr-margin dt { font-size: 1rem; }
+.pr-margin dd { font: 500 1.3rem/1.2 var(--font-display); }
+.pr-margin > div + div { margin-top: 16px; }
+.pr-row > .pr-body { padding: 40px 20px 56px; }
+.pr-hero + .pr-row .pr-margin { border-top: 1px solid var(--on-deep); }
+.pr-hero { grid-template-areas: "body" "margin"; }
+.pr-hero .pr-body { grid-area: body; }
+.pr-hero .pr-margin { grid-area: margin; }
+.pr-hero h1 { font-size: clamp(3rem, 1.4rem + 5.8vw, 7rem); line-height: .98; letter-spacing: -.035em; }
+.pr-hero .lk-lead { margin-top: 30px; }
+.pr-row .actions { margin-top: 32px; }
+.pr-photo img { width: 100%; height: clamp(260px, 42vw, 620px); object-fit: cover; }
+.pr-clauses { counter-reset: clause; }
+.pr-clauses li { position: relative; padding: 24px 0 28px 64px; border-top: 1px solid var(--edge); counter-increment: clause; }
+.pr-clauses li::before { content: counter(clause) "."; position: absolute; left: 0; top: 19px; color: var(--accent); font: 500 clamp(2rem, 1.6rem + 1.4vw, 2.9rem)/1.1 var(--font-display); }
+.pr-clauses h3 { font-size: clamp(1.7rem, 1.4rem + 1.4vw, 2.7rem); line-height: 1.1; }
+.pr-clauses p { max-width: 40rem; margin-top: 10px; font-size: 1.125rem; }
+.pr-row .pr-clauses li p { margin-top: 10px; }
+.pr-letter { max-width: 780px; padding: clamp(22px, 4vw, 56px); background: var(--paper); border: 1px solid var(--edge); box-shadow: 0 26px 50px var(--shade); }
+.pr-letter-title { padding-bottom: 18px; border-bottom: 3px double var(--text); font: 500 clamp(2rem, 1.6rem + 1.4vw, 3rem)/1 var(--font-display); }
+.pr-letter dl > div { display: grid; gap: 2px 28px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.pr-letter dt { color: var(--text-muted); }
+.pr-letter dd { font-size: 1.1875rem; }
+.pr-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; padding-top: 88px; }
+.pr-sign span { padding-top: 8px; border-top: 1px solid var(--text); font-size: 1rem; }
+.pr-people { display: grid; gap: 32px; }
+.pr-people h3 { font-size: clamp(1.8rem, 1.4rem + 1.6vw, 2.9rem); line-height: 1.08; }
+.pr-row .pr-people p { margin-top: 8px; }
+.pr-people p:last-child { color: var(--text-muted); }
+.pr-ask > div { padding: 20px 0; border-top: 1px solid var(--edge); }
+.pr-ask dt { font: 500 1.6rem/1.2 var(--font-display); }
+.pr-row .pr-ask dd { margin-top: 6px; }
+.pr-end { display: grid; gap: 28px; }
+.pr-end h2 { font-size: clamp(2.8rem, 1.6rem + 4.4vw, 6rem); line-height: 1; }
+.lk .pr-tel { margin-top: 24px; font: 500 clamp(2.4rem, 1.8rem + 2.4vw, 4rem)/1 var(--font-display); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
+@media (min-width: 960px) {
+  .pr-row { grid-template-columns: minmax(250px, 25vw) minmax(0, 1fr); }
+  .pr-hero + .pr-row .pr-margin { border-top: 0; }
+  .pr-hero { grid-template-areas: "margin body"; min-height: min(calc(100svh - var(--header-h)), 860px); }
+  .pr-margin { padding: 72px 32px 72px max(32px, calc((100vw - 1400px) / 2)); }
+  .pr-hero .pr-margin { display: flex; flex-direction: column; justify-content: flex-end; }
+  .pr-row > .pr-body { max-width: 1040px; padding: 72px 5vw 88px; }
+  .pr-hero .pr-body { align-self: center; }
+  .pr-letter dl > div { grid-template-columns: 13rem minmax(0, 1fr); }
+  .pr-people { grid-template-columns: 1fr 1fr; gap: 48px; }
+  .pr-end { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 6vw; align-items: end; }
+}

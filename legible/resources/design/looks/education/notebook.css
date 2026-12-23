@@ -1,0 +1,43 @@
+/* edition: notebook
+   summary: Squared paper with yellow, sky and pink subjects.
+*/
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-header: #FFFFFF;
+  --surface-2: #F2F5FB;
+  --line: #D9DBE2;
+  --edge: #82899F;
+  --text: #14204A;
+  --text-soft: #434D6E;
+  --text-muted: #646C88;
+  --accent: #2443B8;
+  --accent-hi: #1D3693;
+  --accent-text: #FFFFFF;
+  --info-soft: #2F5674;
+  --success: #22643F;
+  --warn: #7D4B10;
+  --glow-1: #F2F5FB;
+  --glow-2: #FFFFFF;
+  --bg-alt: #F2F5FB;
+  --nav-line: #D9DBE2;
+  --overlay-1: #14204A08;
+  --overlay-2: #14204A10;
+  --font-display: Futura, "Century Gothic", "Avenir Next", "Trebuchet MS", sans-serif;
+  --font-text: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --font-label: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --header-h: 84px;
+  --deep: #17285E;
+  --on-deep: #FFFFFF;
+  --pop: #FFD84D;
+  --on-pop: #14204A;
+  --paper: #FFFFFF;
+  --shade: #14204A2E;
+  --tint-a: #FFD84D;
+  --tint-b: #A9D8F5;
+  --tint-c: #FFB9BD;
+  --grid: #D5DEF0;
+}

@@ -1,0 +1,39 @@
+/* edition: ink
+   summary: Ink-blue margin and black serif on white.
+*/
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-header: #FFFFFF;
+  --surface-2: #EEF0F5;
+  --line: #D9DADB;
+  --edge: #87888B;
+  --text: #14161C;
+  --text-soft: #434549;
+  --text-muted: #696A6E;
+  --accent: #1F3A8A;
+  --accent-hi: #192E6E;
+  --accent-text: #FFFFFF;
+  --info-soft: #2F5674;
+  --success: #22643F;
+  --warn: #7D4B10;
+  --glow-1: #EEF0F5;
+  --glow-2: #FFFFFF;
+  --bg-alt: #EEF0F5;
+  --nav-line: #D9DADB;
+  --overlay-1: #14161C08;
+  --overlay-2: #14161C10;
+  --font-display: "Times New Roman", Times, "Liberation Serif", serif;
+  --font-text: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --font-label: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --header-h: 84px;
+  --deep: #16244A;
+  --on-deep: #FFFFFF;
+  --pop: #1F3A8A;
+  --on-pop: #FFFFFF;
+  --paper: #FFFFFF;
+  --shade: #14161C2E;
+}

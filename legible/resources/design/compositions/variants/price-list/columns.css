@@ -1,0 +1,8 @@
+/* variant: columns
+   shape: columns
+   summary: The list in two newspaper columns on wide screens, like a printed menu.
+*/
+@media (min-width: 960px) {
+  .price-list--columns .price-list-items { max-width: none; columns: 2; column-gap: clamp(32px, 5vw, 72px); }
+  .price-list--columns .price-list-item { break-inside: avoid; }
+}

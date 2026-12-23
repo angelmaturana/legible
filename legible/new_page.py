@@ -21,7 +21,9 @@ import html
 import json
 import os
 import re
+import stat
 import sys
+import tempfile
 import unicodedata
 from datetime import date
 from pathlib import Path
@@ -464,6 +466,29 @@ def page_meta(ctx, data):
             'published': day if published else '', 'date': day}
 
 
+
+def _assert_safe_page_paths(ctx, paths):
+    """Refuse writes or index updates that traverse symlinks outside the project's page tree."""
+    src_dir = ctx.root / 'src'
+    pages_dir = ctx.pages
+    if src_dir.is_symlink() or pages_dir.is_symlink():
+        raise Problem('src/ and src/pages/ must be real directories; symbolic links are not allowed')
+
+    pages_absolute = Path(os.path.abspath(os.fspath(pages_dir)))
+    for path in paths:
+        candidate = Path(os.path.abspath(os.fspath(path)))
+        try:
+            relative = candidate.relative_to(pages_absolute)
+        except ValueError:
+            raise Problem(f'{path} is outside src/pages; nothing was written') from None
+        if not relative.parts:
+            raise Problem('a page target must be a file inside src/pages; nothing was written')
+        current = pages_dir
+        for part in relative.parts:
+            current = current / part
+            if current.is_symlink():
+                raise Problem(f'{current} is a symbolic link; refusing to write outside src/pages')
+
 def plan(ctx, data, section_arg):
     """Check everything and return [(path, text)], the words and the URL. Writes nothing."""
     validate(ctx, data)
@@ -474,6 +499,10 @@ def plan(ctx, data, section_arg):
     section = data.get('section')
     rel = f'{section}/{data["slug"]}' if section else data['slug']
     url, target = f'/{rel}/', ctx.pages / rel / 'index.html'
+    protected_paths = [target]
+    if section:
+        protected_paths.append(ctx.pages / section / 'index.html')
+    _assert_safe_page_paths(ctx, protected_paths)
     if target.parent.exists():
         raise Problem(f'{url} already exists ({target.relative_to(ctx.root).as_posix()}): nothing is overwritten. Choose another slug')
     meta = page_meta(ctx, data)
@@ -507,15 +536,28 @@ def undo(done, temps, made):
 
 
 def commit(writes):
-    """Write every file next to its place first, then rename them all; a failure undoes what was done."""
+    """Stage unique sibling files, then rename them; a failure undoes completed replacements."""
     temps, made, done = [], [], []
     try:
         for path, text in writes:
             if not path.parent.exists():
                 made.append(path.parent)
             path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = path.with_name(path.name + '.tmp')
-            tmp.write_text(text, encoding='utf-8', newline='\n')
+            old_mode = stat.S_IMODE(path.stat().st_mode) if path.exists() else 0o644
+            handle = tempfile.NamedTemporaryFile(
+                mode='w', encoding='utf-8', newline='\n', prefix=f'.{path.name}.', suffix='.tmp',
+                dir=path.parent, delete=False,
+            )
+            tmp = Path(handle.name)
+            try:
+                with handle:
+                    handle.write(text)
+                    handle.flush()
+                    os.fsync(handle.fileno())
+                os.chmod(tmp, old_mode)
+            except Exception:
+                tmp.unlink(missing_ok=True)
+                raise
             temps.append((tmp, path))
         for tmp, path in temps:
             old = path.read_bytes() if path.exists() else None
@@ -568,7 +610,7 @@ def execute(args, today):
         return 1
     for path, _ in writes:
         print(f'  wrote {path.relative_to(ctx.root).as_posix()}')
-    print(f'✓ Page created: {url} (~{words} words). Now run: python3 legible/build.py --all')
+    print(f'✓ Page created: {url} (~{words} words). Now run: python3 legible/check_site.py --readiness --minify --strict')
     return 0
 
 

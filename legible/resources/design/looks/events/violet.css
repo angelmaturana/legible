@@ -1,0 +1,39 @@
+/* edition: violet
+   summary: Lilac poster in midnight ink.
+*/
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-header: #FFFFFF;
+  --surface-2: #F2EFFB;
+  --line: #DAD8DE;
+  --edge: #888397;
+  --text: #150B33;
+  --text-soft: #443C5C;
+  --text-muted: #6E6881;
+  --accent: #5B34C9;
+  --accent-hi: #492AA1;
+  --accent-text: #FFFFFF;
+  --info-soft: #2F5674;
+  --success: #22643F;
+  --warn: #7D4B10;
+  --glow-1: #F2EFFB;
+  --glow-2: #FFFFFF;
+  --bg-alt: #F2EFFB;
+  --nav-line: #DAD8DE;
+  --overlay-1: #150B3308;
+  --overlay-2: #150B3310;
+  --font-display: Futura, "Century Gothic", "Avenir Next", "Trebuchet MS", sans-serif;
+  --font-text: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --font-label: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --header-h: 84px;
+  --deep: #150B33;
+  --on-deep: #FFFFFF;
+  --pop: #B9A2FF;
+  --on-pop: #150B33;
+  --paper: #FFFFFF;
+  --shade: #150B332E;
+}

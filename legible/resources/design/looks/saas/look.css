@@ -1,0 +1,61 @@
+/* look: saas */
+body { background: var(--bg); }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 650; letter-spacing: -.04em; }
+.button { border-radius: 10px; }
+.dark-band { color: var(--on-deep); background: var(--deep); border: 0; border-radius: 0; }
+.dark-band .lead { color: var(--on-deep); }
+.dark-band .button.primary { color: var(--deep); background: var(--on-deep); border-color: var(--on-deep); }
+.sa-hero { display: grid; gap: 24px; padding-top: 48px; padding-bottom: 0; background: linear-gradient(var(--pop) calc(100% - 90px), var(--bg) 0); }
+.sa-hero h1 { font-size: clamp(2.9rem, 1.4rem + 5.4vw, 6.4rem); line-height: .96; letter-spacing: -.055em; }
+.sa-window { margin-top: 20px; overflow: hidden; background: var(--paper); border: 1px solid var(--edge); border-radius: 14px; box-shadow: 0 30px 60px var(--shade); }
+.sa-window img { height: auto; }
+.sa-app { color: var(--text); }
+.lk .sa-bar { display: flex; justify-content: space-between; gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+.sa-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--surface-2); }
+.sa-board > div { padding: 14px 8px 28px; }
+.sa-board > div + div { border-left: 1px solid var(--line); }
+.sa-board p { padding: 0 4px 12px; font-size: 1rem; font-weight: 600; }
+.sa-task { margin-bottom: 8px; padding: 12px 10px 14px; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; }
+.sa-task b { display: block; font-weight: 600; font-size: clamp(1rem, .9rem + .2vw, 1.125rem); line-height: 1.25; }
+.sa-task i { display: block; height: 6px; margin-top: 12px; border-radius: 3px; background: linear-gradient(var(--accent), var(--accent)) 0 0 / 0 100% no-repeat, var(--line); }
+.sa-task .sa-p1 { background-size: 30% 100%, auto; }
+.sa-task .sa-p2 { background-size: 70% 100%, auto; }
+.sa-task .sa-p3 { background-size: 100% 100%, auto; }
+.sa-now { border: 2px solid var(--accent); }
+.lk.sa-week ul { margin-top: 44px; }
+.sa-week ul { display: grid; gap: 14px; }
+.sa-week li { padding: 24px 0; border-top: 2px solid var(--text); }
+.sa-week .sa-after { padding: 26px 24px 32px; color: var(--on-pop); background: var(--pop); border: 0; border-radius: 14px; }
+.sa-week h3 { font-size: 1.75rem; }
+.sa-week .sa-after h3 { font-size: clamp(2rem, 1.5rem + 1.6vw, 3rem); }
+.lk.sa-week li p { margin-top: 10px; font-size: 1.125rem; }
+.sa-scroll { margin-top: 36px; overflow-x: auto; }
+.sa-plans table { width: 100%; min-width: 560px; border-collapse: collapse; }
+.sa-plans th, .sa-plans td { padding: 16px 14px 16px 0; border-bottom: 1px solid var(--edge); text-align: left; }
+.sa-plans thead th { border-bottom: 2px solid var(--text); font-weight: 600; vertical-align: bottom; }
+.sa-plans thead b { display: block; font: 650 clamp(2.2rem, 1.6rem + 2vw, 3.8rem)/1.1 var(--font-display); letter-spacing: -.05em; }
+.sa-plans tbody th { font-weight: 500; color: var(--text-soft); }
+.lk.sa-sheet dl { margin-top: 40px; }
+.sa-sheet dl > div { padding: 18px 0; border-top: 1px solid var(--on-deep); }
+.sa-sheet dd { margin-top: 4px; font: 600 clamp(1.4rem, 1.2rem + .9vw, 2rem)/1.15 var(--font-display); letter-spacing: -.025em; }
+.sa-end { display: grid; gap: 28px; color: var(--on-pop); background: var(--pop); }
+.sa-end p a { color: var(--on-pop); }
+.sa-end :focus-visible { outline-color: var(--on-pop); }
+.sa-end h2 { font-size: clamp(2.9rem, 1.6rem + 4.6vw, 6rem); line-height: .96; }
+@media (max-width: 719px) {
+  .sa-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sa-board > div:last-child { display: none; }
+  .sa-plans table { min-width: 0; font-size: 1rem; }
+  .sa-plans th, .sa-plans td { padding: 14px 12px 14px 0; }
+  .sa-plans thead b { font-size: 1.6rem; }
+}
+@media (min-width: 960px) {
+  .sa-hero { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 5vw; align-items: end; padding-top: 72px; background: linear-gradient(var(--pop) calc(100% - 170px), var(--bg) 0); }
+  .sa-window { grid-column: 1 / -1; margin-top: 0; }
+  .sa-board > div { padding: 20px 18px 40px; }
+  .sa-task { padding: 18px 18px 20px; }
+  .sa-week ul { grid-template-columns: 1fr 1.5fr 1fr; gap: 40px; align-items: start; }
+  .sa-week .sa-after { padding: 32px 36px 48px; }
+  .sa-sheet dl { display: grid; grid-template-columns: 1fr 1fr; column-gap: 5vw; }
+  .sa-end { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 6vw; align-items: end; }
+}

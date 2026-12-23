@@ -1,0 +1,39 @@
+/* edition: sage
+   summary: Sea green with a warm peach close.
+*/
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-header: #FFFFFF;
+  --surface-2: #DFEDE7;
+  --line: #D8DEDD;
+  --edge: #708582;
+  --text: #0C302B;
+  --text-soft: #33514D;
+  --text-muted: #506A66;
+  --accent: #0F6257;
+  --accent-hi: #0C4E46;
+  --accent-text: #FFFFFF;
+  --info-soft: #2F5674;
+  --success: #22643F;
+  --warn: #7D4B10;
+  --glow-1: #DFEDE7;
+  --glow-2: #FFFFFF;
+  --bg-alt: #DFEDE7;
+  --nav-line: #D8DEDD;
+  --overlay-1: #0C302B08;
+  --overlay-2: #0C302B10;
+  --font-display: Optima, Candara, "Noto Sans", "Segoe UI", sans-serif;
+  --font-text: Optima, Candara, "Noto Sans", "Segoe UI", sans-serif;
+  --font-label: Optima, Candara, "Noto Sans", "Segoe UI", sans-serif;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --header-h: 84px;
+  --deep: #0F5A50;
+  --on-deep: #FFFFFF;
+  --pop: #FFD5BC;
+  --on-pop: #0C302B;
+  --paper: #FFFFFF;
+  --shade: #0C302B2E;
+}

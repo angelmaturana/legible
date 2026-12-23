@@ -1,0 +1,39 @@
+/* edition: sky
+   summary: Sky-blue ground and navy ink.
+*/
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-header: #FFFFFF;
+  --surface-2: #ECF3F9;
+  --line: #D8DBDF;
+  --edge: #7E8994;
+  --text: #0B2036;
+  --text-soft: #3C4D5E;
+  --text-muted: #5E6C7A;
+  --accent: #0B5CAD;
+  --accent-hi: #094A8A;
+  --accent-text: #FFFFFF;
+  --info-soft: #2F5674;
+  --success: #22643F;
+  --warn: #7D4B10;
+  --glow-1: #ECF3F9;
+  --glow-2: #FFFFFF;
+  --bg-alt: #ECF3F9;
+  --nav-line: #D8DBDF;
+  --overlay-1: #0B203608;
+  --overlay-2: #0B203610;
+  --font-display: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  --font-text: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  --font-label: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --header-h: 84px;
+  --deep: #0B2440;
+  --on-deep: #FFFFFF;
+  --pop: #9ED8FF;
+  --on-pop: #0B2036;
+  --paper: #FFFFFF;
+  --shade: #0B20362E;
+}

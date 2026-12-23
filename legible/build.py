@@ -1,29 +1,36 @@
 #!/usr/bin/env python3
+import copy
 import difflib
 import html
 import json
 import os
+import posixpath
 import re
 import shutil
 import struct
 import sys
-import textwrap
-sys.dont_write_bytecode = True  # importing check_site must not leave legible/__pycache__/
-from pathlib import Path
 from dataclasses import dataclass, field
 from datetime import datetime
+from html.parser import HTMLParser
+from pathlib import Path
 from types import SimpleNamespace
-from urllib.parse import quote
+from urllib.parse import quote, unquote, urljoin, urlsplit
+
+sys.dont_write_bytecode = True  # importing check_site must not leave legible/__pycache__/
 
 from common import (__version__, BuildError, fail, get_git_commit_message, get_git_info, load_site_config, read_text,
-                    report_lines, resolve_site_url, write_text)
+                    resolve_site_url, write_text)
 import check_site
+import accessibility
+import images as image_optimizer
 from minify import minify_css, minify_html
+import business
+from reporting import Box as _Box, REPORT_BANNER
 
 
 # --------------------------------------------------------------------------- 1. configuration: languages, interface texts and the Site object
 
-TEXT_STATIC_SUFFIXES = {'.txt', '.svg', '.xml', '.json', '.html', '.css', '.js', '.webmanifest'}
+TEXT_STATIC_SUFFIXES = {'.txt', '.xml', '.json', '.html', '.css', '.js', '.webmanifest'}
 
 # language -> (html lang, og:locale, inLanguage); add a row here and an entry in UI below to support another language.
 LANGUAGES = {'en': ('en', 'en_US', 'en-US'), 'es': ('es', 'es_ES', 'es-ES')}
@@ -47,6 +54,21 @@ UI = {
         'whatsapp_open': 'Open WhatsApp chat',
         'whatsapp_contact': 'Contact us on WhatsApp',
         'contact_empty': 'Contact details are not available yet.',
+        'not_found_title': 'Page not found',
+        'not_found_heading': 'This page could not be found.',
+        'not_found_lead': 'The address does not match any page currently published on this website.',
+        'not_found_next': 'Where to go next',
+        'not_found_home': 'Return to the home page',
+        'closed': 'Closed',
+        'llms_contact': 'Contact and location',
+        'llms_address': 'Address',
+        'llms_area': 'Area',
+        'llms_hours': 'Opening hours',
+        'llms_phone': 'Phone',
+        'llms_email': 'Email',
+        'llms_pages': 'Pages',
+        'llms_files': 'Generated technical files',
+        'llms_no_pages': 'No indexable pages yet: every page carries `noindex`.',
     },
     'es': {
         'skip_to_content': 'Saltar al contenido',
@@ -62,6 +84,21 @@ UI = {
         'whatsapp_open': 'Abrir el chat de WhatsApp',
         'whatsapp_contact': 'Escríbenos por WhatsApp',
         'contact_empty': 'Los datos de contacto aún no están disponibles.',
+        'not_found_title': 'Página no encontrada',
+        'not_found_heading': 'No hemos encontrado esta página.',
+        'not_found_lead': 'La dirección no corresponde a ninguna página publicada en esta web.',
+        'not_found_next': 'Por dónde seguir',
+        'not_found_home': 'Volver a la página de inicio',
+        'closed': 'Cerrado',
+        'llms_contact': 'Contacto y ubicación',
+        'llms_address': 'Dirección',
+        'llms_area': 'Zona',
+        'llms_hours': 'Horario',
+        'llms_phone': 'Teléfono',
+        'llms_email': 'Correo',
+        'llms_pages': 'Páginas',
+        'llms_files': 'Archivos técnicos generados',
+        'llms_no_pages': 'Todavía no hay páginas indexables: todas llevan `noindex`.',
     },
 }
 
@@ -111,6 +148,35 @@ class Site:
     entity: list
     business: dict
     nav_markers: dict = field(default_factory=dict)
+    project_mode: str = 'production'
+
+
+@dataclass
+class BuildDiagnostics:
+    """Structured outcome of a build for pipeline orchestrators.
+
+    ``build()`` keeps its historical boolean return and terminal report. Callers that need to
+    aggregate results should pass this object and consume these fields instead of parsing the
+    human-readable report. Finding rows retain the stable ``(file, message)`` shape used elsewhere.
+    """
+    success: bool | None = None
+    errors: list[tuple[str, str]] = field(default_factory=list)
+    warnings: list[tuple[str, str]] = field(default_factory=list)
+    generated: int = 0
+    total_bytes: int = 0
+    output_dir: str = ''
+    minify: bool | None = None
+    image_report: image_optimizer.ImageReport | None = None
+
+    def reset(self, output_dir, minify):
+        self.success = None
+        self.errors.clear()
+        self.warnings.clear()
+        self.generated = 0
+        self.total_bytes = 0
+        self.output_dir = str(output_dir)
+        self.minify = minify
+        self.image_report = None
 
 
 def load_site(root, site_url_override=None):
@@ -128,12 +194,12 @@ def load_site(root, site_url_override=None):
     try:
         entity = json.loads(read_text(root / 'src' / 'data' / 'entity.json'))
     except (OSError, ValueError) as exc:
-        raise BuildError(f'could not read src/data/entity.json: {exc}')
+        raise BuildError(f'could not read src/data/entity.json: {exc}') from exc
     if not isinstance(entity, list):
         raise BuildError('src/data/entity.json must contain a JSON list [...]')
     return Site(root=root, config=config, site_url=site_url, language=language, lang=lang, og_locale=og_locale,
                 in_language=in_language, ui=ui, entity=entity, business=_main_node(entity),
-                nav_markers=render_nav_markers(config))
+                nav_markers=render_nav_markers(config, ui), project_mode=config.get('project_mode', 'production'))
 
 
 def _main_node(entity):
@@ -157,16 +223,19 @@ def _apply_markers(text, table):
     return _MARKER.sub(lambda m: table.get(m.group(0), m.group(0)), text)
 
 
-def _replace_placeholders_in_json(obj, replacements):
-    """Recursively replace {{placeholder}} in string values of a JSON object."""
+def _replace_placeholders_in_json(obj, replacements, structured=None):
+    """Recursively replace {{placeholder}} in string values of a JSON object. A string that is exactly one
+    structured marker (`{{postal_address}}`, `{{opening_hours_spec}}`) becomes its whole value: an object or a
+    list, or None (dropped later) when the site has no such data."""
     if isinstance(obj, dict):
-        return {k: _replace_placeholders_in_json(v, replacements) for k, v in obj.items()}
-    elif isinstance(obj, list):
-        return [_replace_placeholders_in_json(item, replacements) for item in obj]
-    elif isinstance(obj, str):
+        return {k: _replace_placeholders_in_json(v, replacements, structured) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_replace_placeholders_in_json(item, replacements, structured) for item in obj]
+    if isinstance(obj, str) and structured and obj.strip() in structured:
+        return copy.deepcopy(structured[obj.strip()])
+    if isinstance(obj, str):
         return _apply_markers(obj, replacements)
-    else:
-        return obj
+    return obj
 
 def _json_str(value):
     """Value ready to go INSIDE a JSON string (quotes, backslashes and newlines escaped)."""
@@ -204,9 +273,29 @@ def replace_placeholders_in_content(content, html_replacements, json_replacement
 # with `ui_` (the prefix of the interface texts).
 RESERVED_MARKERS = frozenset((
     'lang og_locale in_language location whatsapp_link whatsapp_base phone_digits year og_image_width og_image_height '
+    'logo_header_width logo_header_height logo_footer_width logo_footer_height '
+    'address llms_details postal_address opening_hours_spec '
     'page_title page_description page_url page_updated '
-    'nav footer_nav legal_nav contact_methods footer_contact whatsapp_float llms_pages '
+    'nav footer_nav legal_nav legal_footer_nav contact_methods footer_contact whatsapp_float llms_pages '
     'title description robots canonical og_url jsonld header content footer').split())
+
+
+def _phone_display(config, phone_digits):
+    """The phone as visitors read it: `phone_display` when site.json gives it, otherwise `+` and the digits.
+
+    `phone_display` is only a way of writing the same number: its digits must be those of `phone_e164`, or their
+    national ending (at least six digits), so the text can never show a number other than the one `tel:` calls."""
+    display = str(config.get('phone_display') or '').strip()
+    if not display:
+        return '+' + phone_digits if phone_digits else ''
+    if not phone_digits:
+        raise BuildError('src/data/site.json: "phone_display" is set but "phone_e164" is empty. Write the number in '
+                         '"phone_e164" (E.164, e.g. +34600111222) or remove "phone_display".')
+    shown = re.sub(r'\D', '', display)
+    if not (shown == phone_digits or (len(shown) >= 6 and phone_digits.endswith(shown))):
+        raise BuildError(f'src/data/site.json: "phone_display" ({display!r}) is not the number of "phone_e164" '
+                         f'(+{phone_digits}). Write the same number, with or without the country code.')
+    return display
 
 
 def _site_values(site):
@@ -218,21 +307,30 @@ def _site_values(site):
     site_name = str(config.get('site_name', ''))
     contact_email = str(config.get('contact_email') or '').strip()  # optional: absent, null or empty = no email
     phone_value = str(config.get('phone_e164') or '').strip()
+    whatsapp_value = str(config.get('whatsapp_e164') or '').strip()
     whatsapp_message = str(config.get('whatsapp_message', ''))
-    whatsapp_link = phone_value if phone_value.startswith('https://') else ''
+    if phone_value.startswith('https://'):
+        raise BuildError('src/data/site.json: "phone_e164" is a link. Since 2.0.0 the phone and WhatsApp are separate: '
+                         'move the WhatsApp link to "whatsapp_e164" and keep "phone_e164" for a number that takes calls, '
+                         'or leave it empty.')
+    phone_digits = re.sub(r'\D', '', phone_value)
+    phone_display = _phone_display(config, phone_digits)
+    whatsapp_link = whatsapp_value if whatsapp_value.startswith('https://') else ''
     whatsapp_base = whatsapp_link  # link without text: pages with their own message append "?text=…"
-    phone_digits = ''
-    if phone_value and not phone_value.startswith('https://'):
-        phone_digits = re.sub(r'\D', '', phone_value)
-        if phone_digits:
-            whatsapp_base = 'https://wa.me/' + phone_digits
+    if whatsapp_value and not whatsapp_link:
+        whatsapp_digits = re.sub(r'\D', '', whatsapp_value)
+        if whatsapp_digits:
+            whatsapp_base = 'https://wa.me/' + whatsapp_digits
             whatsapp_link = whatsapp_base
             if whatsapp_message:
                 whatsapp_link += '?text=' + quote(whatsapp_message, safe='')
     city = str(config.get('city', '')).strip()
     region = str(config.get('region', '')).strip()
     location = ', '.join(part for part in (city, region) if part)  # only the parts that exist
-    og_width, og_height, og_problem = read_png_size(site.root / 'src' / 'static' / 'images' / 'og-image.png')
+    periods = business.read_opening_hours(config)
+    show_closed = business.read_show_closed(config)
+    og_width, og_height, og_problem = read_jpeg_size(site.root / 'src' / 'static' / 'images' / 'og-image.jpg')
+    logo_w, logo_h, logo_problem = read_svg_ratio(site.root / 'src' / 'static' / 'images' / 'logo.svg')
     derived = {
         '{{site_name}}': site_name,
         '{{site_url}}': site.site_url,
@@ -244,13 +342,26 @@ def _site_values(site):
         '{{whatsapp_base}}': whatsapp_base,
         '{{phone_e164}}': phone_value,
         '{{phone_digits}}': phone_digits,
+        '{{phone_display}}': phone_display,
         '{{city}}': city,
         '{{region}}': region,
         '{{location}}': location,
+        '{{street_address}}': str(config.get('street_address') or '').strip(),
+        '{{postal_code}}': str(config.get('postal_code') or '').strip(),
+        '{{address}}': business.address_line(config),
+        '{{llms_details}}': business.llms_details(config, periods, '+' + phone_digits if phone_digits else '',
+                                                  whatsapp_link, contact_email, site.ui, site.lang, show_closed),
         '{{og_image_width}}': str(og_width or ''),
         '{{og_image_height}}': str(og_height or ''),
+        **logo_sizes(logo_w, logo_h),
     }
-    return SimpleNamespace(derived=derived, og_problem=og_problem)
+    # Whole JSON-LD values (an object, a list) for entity.json, and generated HTML for the pages.
+    structured = {'{{postal_address}}': business.postal_address(config),
+                  '{{opening_hours_spec}}': business.opening_hours_spec(periods)}
+    generated_html = {'{{opening_hours}}': business.opening_hours_html(periods, site.lang, show_closed,
+                                                                             site.ui['closed'])}
+    return SimpleNamespace(derived=derived, og_problem=og_problem, logo_problem=logo_problem,
+                           structured=structured, generated_html=generated_html)
 
 
 def _site_text_markers(config):
@@ -270,7 +381,7 @@ def _site_text_markers(config):
     return markers
 
 
-def _marker_tables(site, derived):
+def _marker_tables(site, derived, generated_html=None):
     """Build the marker table. Returns `(replacements, html_replacements)`: the first has the plain
     values (the texts of site.json under the derived values, which win), the second the same values escaped
     for HTML, plus the generated HTML (menus), which is already escaped."""
@@ -279,16 +390,18 @@ def _marker_tables(site, derived):
     html_replacements = {k: html.escape(str(v), quote=True) for k, v in replacements.items()}
     html_replacements.update(site.nav_markers)
     html_replacements.update(render_contact_markers(
-        derived['{{contact_email}}'], derived['{{phone_digits}}'], derived['{{whatsapp_link}}'], site.ui))
+        derived['{{contact_email}}'], derived['{{phone_digits}}'], derived['{{whatsapp_link}}'], site.ui,
+        derived['{{phone_display}}'], derived.get('{{address}}', '')))
+    html_replacements.update(generated_html or {})
     return replacements, html_replacements
 
 
-def _shared_parts(layout, header, footer, entity, replacements, html_replacements):
+def _shared_parts(layout, header, footer, entity, replacements, html_replacements, structured=None):
     """Resolve the markers in the layout, the partials and the entity nodes, and fill the year marker. Returns `(layout, header, footer, entity_nodes)`."""
     layout = replace_placeholders_in_content(layout, html_replacements, replacements)
     header = replace_placeholders_in_content(header, html_replacements, replacements)
     footer = replace_placeholders_in_content(footer, html_replacements, replacements)
-    entity_nodes = [_replace_placeholders_in_json(node, replacements) for node in entity]
+    entity_nodes = [_replace_placeholders_in_json(node, replacements, structured) for node in entity]
     footer = footer.replace('{{year}}', str(datetime.now().year))
     return layout, header, footer, entity_nodes
 
@@ -369,10 +482,10 @@ def _link(entry, cls=''):
     return f'<a{attrs}>{html.escape(entry["label"].strip(), quote=False)}</a>'
 
 
-def render_nav_markers(config):
+def render_nav_markers(config, ui=None):
     """Validate `nav` and `legal_nav` of site.json and return the HTML of the markers `{{nav}}` (the whole <ul> of
     the main menu: the <nav aria-label> stays in the partial), `{{footer_nav}}` (the same pages, submenus
-    flattened) and `{{legal_nav}}`."""
+    flattened), `{{legal_nav}}` and the optional complete `{{legal_footer_nav}}` block."""
     nav = _nav_items(config, 'nav', allow_children=True, allow_action=True)
     legal = _nav_items(config, 'legal_nav', allow_children=False, allow_action=False)
 
@@ -392,6 +505,12 @@ def render_nav_markers(config):
         '{{nav}}': '\n'.join(lines),
         '{{footer_nav}}': '<ul>' + ''.join(f'<li>{_link(e)}</li>' for e in flat) + '</ul>',
         '{{legal_nav}}': '<ul>' + ''.join(f'<li>{_link(e)}</li>' for e in legal) + '</ul>',
+        '{{legal_footer_nav}}': (
+            f'<nav class="footer-nav" aria-label="{html.escape(str((ui or {}).get("footer_legal", "Legal")), quote=True)}">'
+            f'<p class="footer-nav-title">{html.escape(str((ui or {}).get("footer_legal", "Legal")))}</p>'
+            + '<ul>' + ''.join(f'<li>{_link(e)}</li>' for e in legal) + '</ul></nav>'
+            if legal else ''
+        ),
     }
 
 
@@ -403,22 +522,25 @@ _ICONS = {
     'email': '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
     'phone': '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
     'whatsapp': '<path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"/>',
+    'place': '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
 }
 _WHATSAPP_FLOAT_ICON = ('<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" focusable="false">'
                         '<path fill="currentColor" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>')
 
 
-def render_contact_markers(email, phone_digits, whatsapp_link, ui):
+def render_contact_markers(email, phone_digits, whatsapp_link, ui, phone_display='', address=''):
     """The HTML of `{{contact_methods}}` (a list of buttons, one per channel that exists, or the `contact_empty` text),
     `{{footer_contact}}` (the footer's address block, empty when there is no channel) and `{{whatsapp_float}}`
     (the floating button, only with WhatsApp). A channel that is not configured is not written at all, so no
-    link is ever empty. The phone number is the one of WhatsApp: with a number there is a `tel:` link too."""
+    link is ever empty. The phone (`tel:`) and WhatsApp are separate channels, each from its own key; the phone's
+    text is `phone_display` when there is one."""
     # (icon, href, text for the page buttons, text for the footer, opens in a new tab)
     channels = []
     if email:
         channels.append(('email', 'mailto:' + email, email, email, False))
     if phone_digits:
-        channels.append(('phone', 'tel:+' + phone_digits, '+' + phone_digits, '+' + phone_digits, False))
+        shown = phone_display or '+' + phone_digits
+        channels.append(('phone', 'tel:+' + phone_digits, shown, shown, False))
     if whatsapp_link:
         channels.append(('whatsapp', whatsapp_link, ui['whatsapp_open'], ui['whatsapp_contact'], True))
 
@@ -437,10 +559,13 @@ def render_contact_markers(email, phone_digits, whatsapp_link, ui):
             f'<a {attrs(href, new_tab)} class="footer-contact-item">{icon(kind, "footer-icon")}'
             f'<span>{html.escape(footer_text)}</span></a>'
             for kind, href, _page_text, footer_text, new_tab in channels)
-        footer = f'<address class="footer-contact">{links}</address>'
     else:
         methods = f'<p>{html.escape(ui["contact_empty"])}</p>'
-        footer = ''
+        links = ''
+    if address:  # a place, not a link: first, before the channels
+        links = (f'<span class="footer-contact-item">{icon("place", "footer-icon")}'
+                 f'<span>{html.escape(address)}</span></span>') + links
+    footer = f'<address class="footer-contact">{links}</address>' if links else ''
     float_button = ''
     if whatsapp_link:
         float_button = (f'<a {attrs(whatsapp_link, True)} class="whatsapp-float" '
@@ -448,19 +573,116 @@ def render_contact_markers(email, phone_digits, whatsapp_link, ui):
     return {'{{contact_methods}}': methods, '{{footer_contact}}': footer, '{{whatsapp_float}}': float_button}
 
 
-def read_png_size(path):
-    """`(width, height, problem)` from the header of a PNG file (stdlib `struct`, nothing else is read). When the
-    file is missing or is not a PNG, the size is `None` and `problem` says what to do."""
+_JPEG_SOF_MARKERS = frozenset({0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF})
+
+
+def _jpeg_next_segment(data, pos):
+    """`(marker, payload_start, length)` of the segment at `pos`, or None at the end of the headers or on damage.
+    A standalone marker (no payload) has length 0."""
+    if data[pos] != 0xFF:
+        return None
+    while pos < len(data) and data[pos] == 0xFF:
+        pos += 1
+    if pos >= len(data) or data[pos] in (0xD9, 0xDA):
+        return None
+    marker = data[pos]
+    pos += 1
+    if marker == 0x01 or 0xD0 <= marker <= 0xD7:
+        return marker, pos, 0
+    if pos + 2 > len(data):
+        return None
+    length = struct.unpack_from('>H', data, pos)[0]
+    if length < 2 or pos + length > len(data):
+        return None
+    return marker, pos, length
+
+
+def _jpeg_sof_size(data):
+    """`(width, height)` from the first Start Of Frame marker after SOI, or None."""
+    pos = 2
     try:
-        with open(path, 'rb') as handle:
-            head = handle.read(24)
+        while pos < len(data):
+            segment = _jpeg_next_segment(data, pos)
+            if segment is None:
+                return None
+            marker, pos, length = segment
+            if marker in _JPEG_SOF_MARKERS:
+                if length < 8:
+                    return None
+                height, width = struct.unpack_from('>HH', data, pos + 3)
+                return (width, height) if width and height else None
+            pos += length
+    except (IndexError, struct.error):
+        return None
+    return None
+
+
+# The box each logo is drawn in, in CSS pixels (width, height). The logo keeps its own proportion and fills the
+# box in one direction: a wide logo takes the full width, a square or tall one the full height.
+LOGO_BOXES = {'header': (295, 72), 'footer': (240, 57)}
+_SVG_ROOT = re.compile(r'<svg\b[^>]*>', re.IGNORECASE | re.DOTALL)
+_SVG_NUMBER = r'\s*([0-9]*\.?[0-9]+)\s*'
+
+
+def read_svg_ratio(path):
+    """The proportion (width, height) of an SVG, from its viewBox or, without one, from numeric width/height.
+
+    Returns `(width, height, problem)`; on a missing, unreadable or unsized file width and height are None and
+    `problem` explains it (the build then keeps the box size, which may stretch the logo)."""
+    try:
+        text = Path(path).read_text(encoding='utf-8', errors='replace')
     except OSError:
-        return None, None, 'the image does not exist: add a PNG of 1200×630 px'
-    if len(head) < 24 or head[:8] != b'\x89PNG\r\n\x1a\n' or head[12:16] != b'IHDR':
-        return None, None, ('the image is not a PNG (og:image:type is image/png), so its size cannot be published: '
-                            'save it as a PNG of 1200×630 px')
-    width, height = struct.unpack('>II', head[16:24])
+        return None, None, 'the logo could not be read; its size in the header and footer is a guess'
+    root = _SVG_ROOT.search(text)
+    if not root:
+        return None, None, 'the logo is not an SVG; its size in the header and footer is a guess'
+    tag = root.group(0)
+    box = re.search(r'viewBox\s*=\s*["\']\s*[-0-9.]+[\s,]+[-0-9.]+[\s,]+([0-9]*\.?[0-9]+)[\s,]+([0-9]*\.?[0-9]+)\s*["\']', tag)
+    if box:
+        width, height = float(box.group(1)), float(box.group(2))
+    else:
+        w = re.search(r'\swidth\s*=\s*["\']' + _SVG_NUMBER + r'(?:px)?["\']', tag)
+        h = re.search(r'\sheight\s*=\s*["\']' + _SVG_NUMBER + r'(?:px)?["\']', tag)
+        if not (w and h):
+            return None, None, ('the logo has no viewBox (nor a width and height in pixels), so its proportion is '
+                                'unknown: add a viewBox to the <svg> element')
+        width, height = float(w.group(1)), float(h.group(1))
+    if width <= 0 or height <= 0:
+        return None, None, 'the logo viewBox has no area; add a valid viewBox to the <svg> element'
     return width, height, None
+
+
+def logo_sizes(width, height):
+    """The `width`/`height` attributes of each logo `<img>`: the logo's proportion fitted inside its box."""
+    sizes = {}
+    for part, (box_w, box_h) in LOGO_BOXES.items():
+        if not width or not height:
+            w, h = box_w, box_h
+        else:
+            scale = min(box_w / width, box_h / height)
+            w, h = max(1, round(width * scale)), max(1, round(height * scale))
+        sizes[f'{{{{logo_{part}_width}}}}'] = str(w)
+        sizes[f'{{{{logo_{part}_height}}}}'] = str(h)
+    return sizes
+
+
+def read_jpeg_size(path):
+    """Read JPEG dimensions from a Start Of Frame marker using only marker parsing.
+
+    The function does not decode pixels. It skips length-delimited markers and stops at the first valid SOF;
+    malformed, truncated or non-JPEG files return a useful warning instead of guessed dimensions.
+    """
+    try:
+        data = Path(path).read_bytes()
+    except OSError:
+        return None, None, 'the image does not exist: add a JPEG of 1200×630 px'
+    if not data.startswith(b'\xff\xd8'):
+        return None, None, ('the image is not a JPEG (og:image:type is image/jpeg), so its size cannot be published: '
+                            'save it as a JPEG of 1200×630 px')
+    size = _jpeg_sof_size(data)
+    if size:
+        return size[0], size[1], None
+    return None, None, 'the JPEG dimensions could not be read: use a valid JPEG of 1200×630 px'
 
 
 # --------------------------------------------------------------------------- 5. page composition and writing
@@ -570,13 +792,13 @@ def check_unrendered(html_text, path):
                  f'src/data/entity.json or src/data/site.json instead.')
 
 def compose_page(front, content, layout_text, header_text, footer_text, entity_nodes, page_rel, site_url,
-                 jsonld_replacements):
+                 jsonld_replacements, default_robots):
     """Compose one page: its front matter, content and JSON-LD inside the layout. The layout, the partials and the
     content arrive with the site's markers already resolved; here the page's own markers are filled, in ONE pass
     over the layout (a value is never expanded again), and any marker left over is a build error."""
     title_raw = _apply_markers(front.get('title', ''), jsonld_replacements)
     description_raw = _apply_markers(front.get('description', ''), jsonld_replacements)
-    robots = front.get('robots', 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1')
+    robots = front.get('robots', default_robots)
     canonical_mode = front.get('canonical', 'auto')
     header_text = apply_active(header_text, *compute_active(page_rel, front, menu_hrefs(header_text)))
     # {{page_url}} and {{page_updated}}: the page's own URL and `updated` date, so a page never types them.
@@ -596,7 +818,7 @@ def compose_page(front, content, layout_text, header_text, footer_text, entity_n
             page_json = json.loads(_apply_markers(m.group(1).strip(), json_table))
         except ValueError as e:
             raise BuildError(f'page {page_rel}: the JSON-LD block is not valid JSON ({e}). '
-                             f'Fix the block in the page, or the value a marker inserts into it.')
+                             f'Fix the block in the page, or the value a marker inserts into it.') from e
         content = (content[:m.start()] + content[m.end():]).strip()
     content = _apply_markers(content, {k: html.escape(v, quote=True) for k, v in page_values.items()})
     table = {
@@ -625,7 +847,6 @@ class _PageWriter:
         self.html_replacements = html_replacements
         self.json_replacements = json_replacements
         self.generated = 0
-        self.total_bytes = 0
         self.html_before = 0
         self.html_after = 0
         self.pages_data = []
@@ -636,6 +857,10 @@ class _PageWriter:
         if '{{contact_email}}' in content and not self.html_replacements.get('{{contact_email}}'):
             raise BuildError(f'page {page_rel}: uses {{{{contact_email}}}} but "contact_email" in src/data/site.json is empty. '
                              f'Write the email in site.json, or take the marker out of the page.')
+        for marker, source in (('{{address}}', '"street_address"'), ('{{opening_hours}}', '"opening_hours"')):
+            if marker in content and not self.html_replacements.get(marker):
+                raise BuildError(f'page {page_rel}: uses {marker} but {source} in src/data/site.json is empty. '
+                                 f'Write it in site.json, or take the marker out of the page.')
         # Global markers: HTML body as HTML, JSON-LD with JSON escaping
         content = replace_placeholders_in_content(content, self.html_replacements, self.json_replacements)
         composed = compose_page(front, content, page_rel=page_rel, **self.shared)
@@ -646,28 +871,199 @@ class _PageWriter:
         out_path.parent.mkdir(parents=True, exist_ok=True)
         write_text(out_path, composed)
         self.generated += 1
-        self.total_bytes += out_path.stat().st_size
         self.pages_data.append((page_rel, front, str(out_path)))
 
 
-def _write_pages(writer, errors, root):
-    """Write every page of src/pages/. A page with no title or description is an error and is skipped."""
-    pages_dir = root / 'src' / 'pages'
+def _page_route(page_path, pages_dir):
+    """Return the public route represented by one page source file."""
+    rel_parts = list(Path(page_path).relative_to(pages_dir).parts)
+    if rel_parts == ['404.html']:
+        return '/404.html'
+    if rel_parts[-1] == 'index.html':
+        rel_parts.pop()  # only the final file name: a folder such as "my-index.html-x" stays intact
+    route = '/' + '/'.join(rel_parts)
+    return route if route == '/' else route + '/'
+
+
+def _front_publish(front, page_path):
+    """Read the optional `publish` front-matter switch. Unset means published for backwards compatibility."""
+    if 'publish' not in front:
+        return True
+    raw = str(front['publish']).strip().lower()
+    if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in ('"', "'"):
+        raw = raw[1:-1].strip().lower()
+    if raw not in ('true', 'false'):
+        raise BuildError(f'{page_path}: "publish" must be true or false (found {front["publish"]!r}).')
+    publish = raw == 'true'
+    route = _page_route(page_path, _pages_root(page_path))
+    if not publish and route in ('/', '/404.html'):
+        raise BuildError(f'{page_path}: the {route} page cannot be excluded from publication.')
+    return publish
+
+
+def _pages_root(page_path):
+    """Find the src/pages root for a path ending in its page file."""
+    parts = list(Path(page_path).parents)
+    for parent in parts:
+        if parent.name == 'pages':
+            return parent
+    raise BuildError(f'{page_path}: page is not inside src/pages/.')
+
+
+def _discover_pages(root):
+    """Read all page sources once and return published pages plus their private/reference routes."""
+    root = Path(root)
+    src_dir = root / 'src'
+    pages_dir = src_dir / 'pages'
+    if src_dir.is_symlink() or pages_dir.is_symlink():
+        raise BuildError('src/ and src/pages/ must be real directories; symbolic links are not allowed.')
+    discovered, routes = [], {}
+    # Check every path component, not only *.html files: pathlib does not recurse into symlinked
+    # directories by default, so searching only for HTML files would silently miss those links.
+    for source_path in pages_dir.rglob('*'):
+        if source_path.is_symlink():
+            raise BuildError(f'{source_path.relative_to(root)}: symbolic links are not allowed inside src/pages/.')
     for page_path in sorted(pages_dir.rglob('*.html')):
         front, content = parse_front_matter(read_text(page_path))
+        page_rel = _page_route(page_path, pages_dir)
+        publish = _front_publish(front, page_path)
+        if page_rel in routes:
+            raise BuildError(f'src/pages contains two files for the same route {page_rel}: '
+                             f'{routes[page_rel]} and {page_path.relative_to(root)}.')
+        routes[page_rel] = page_path
+        discovered.append((page_path, page_rel, front, content, publish))
+    return discovered
+
+
+class _PublishedReferenceParser(HTMLParser):
+    """Collect navigational/canonical URLs and the JSON-LD blocks from one generated HTML page."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.urls = []
+        self.jsonld = []
+        self._in_jsonld = False
+        self._jsonld_parts = []
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag in ('a', 'link') and attrs.get('href'):
+            self.urls.append(attrs['href'])
+        if tag == 'meta' and (attrs.get('property') == 'og:url' or attrs.get('name') == 'twitter:url'):
+            if attrs.get('content'):
+                self.urls.append(attrs['content'])
+        if tag == 'script' and attrs.get('type', '').lower() == 'application/ld+json':
+            self._in_jsonld = True
+            self._jsonld_parts = []
+
+    def handle_data(self, data):
+        if self._in_jsonld:
+            self._jsonld_parts.append(data)
+
+    def handle_endtag(self, tag):
+        if tag == 'script' and self._in_jsonld:
+            self.jsonld.append(''.join(self._jsonld_parts))
+            self._jsonld_parts = []
+            self._in_jsonld = False
+
+
+def _same_site_route(value, site_url, page_rel='/'):
+    """Extract a normalized route from absolute, root-relative or page-relative URLs."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    value = value.strip()
+    base = urlsplit(site_url)
+    if not value.startswith('/') and not urlsplit(value).scheme and not urlsplit(value).netloc:
+        page_url = site_url.rstrip('/') + (page_rel if page_rel.startswith('/') else '/' + page_rel)
+        value = urljoin(page_url, value)
+    path = _same_site_path(urlsplit(value), base)
+    if path is None:
+        return None
+    return _normal_route(path)
+
+
+def _same_site_path(parts, base):
+    """The raw path of a split URL that points at this site, or None for another site or scheme."""
+    if parts.netloc:
+        # Protocol-relative links to this site are internal too; they must not bypass the exclusion check.
+        if parts.netloc.lower() != base.netloc.lower() or (parts.scheme and parts.scheme.lower() not in ('http', 'https')):
+            return None
+        return parts.path or '/'
+    if parts.scheme or not parts.path.startswith('/'):
+        return None
+    return parts.path
+
+
+def _normal_route(path):
+    """Decode and normalise a site path into the route of its page."""
+    path = posixpath.normpath(unquote(path))
+    if not path.startswith('/'):
+        path = '/' + path
+    # A direct index.html URL maps to the same route as its directory index page.
+    if path == '/index.html':
+        path = '/'
+    elif path.endswith('/index.html'):
+        path = path[:-len('index.html')]
+    if path != '/' and not path.endswith('/') and not Path(path).suffix:
+        path += '/'
+    return path or '/'
+
+
+def _jsonld_page_urls(value, key=None):
+    """Yield URL-valued JSON-LD strings that can identify pages or breadcrumb entries."""
+    if isinstance(value, dict):
+        for name, child in value.items():
+            if name in ('url', '@id', 'item', 'mainEntityOfPage', 'contentUrl', 'sameAs'):
+                yield from _jsonld_page_urls(child, name)
+            elif isinstance(child, (dict, list)):
+                yield from _jsonld_page_urls(child, name)
+    elif isinstance(value, list):
+        for child in value:
+            yield from _jsonld_page_urls(child, key)
+    elif isinstance(value, str) and key in ('url', '@id', 'item', 'mainEntityOfPage', 'contentUrl', 'sameAs'):
+        yield value
+
+
+def _excluded_reference_errors(pages_data, excluded_routes, site_url):
+    """A published page must never link to an excluded page or retain a structured-data reference to it."""
+    if not excluded_routes:
+        return []
+    errors, seen = [], set()
+    for page_rel, _front, out_path in pages_data:
+        parser = _PublishedReferenceParser()
+        parser.feed(read_text(out_path))
+        references = list(parser.urls)
+        for block in parser.jsonld:
+            try:
+                references.extend(_jsonld_page_urls(json.loads(block)))
+            except ValueError:
+                # The normal page composer/validator reports malformed JSON-LD; this check only handles valid data.
+                continue
+        for reference in references:
+            route = _same_site_route(reference, site_url, page_rel)
+            if route in excluded_routes:
+                finding = (page_rel, route)
+                if finding not in seen:
+                    seen.add(finding)
+                    errors.append((page_rel, f'published content references excluded page {route}; remove or update '
+                                             'the internal link, canonical/social URL or JSON-LD reference'))
+    return errors
+
+
+def _write_pages(writer, errors, root, discovered=None):
+    """Write only pages with `publish: true` (or no publish switch); retain excluded sources in src/."""
+    discovered = discovered if discovered is not None else _discover_pages(root)
+    excluded_routes = set()
+    for page_path, page_rel, front, content, publish in discovered:
+        if not publish:
+            excluded_routes.add(page_rel)
+            continue
         if 'title' not in front or 'description' not in front:
             errors.append((str(page_path.relative_to(root)), 'missing title or description'))
             continue
-        rel_parts = list(page_path.relative_to(pages_dir).parts)
-        if rel_parts == ['404.html']:
-            page_rel = '/404.html'
-        else:
-            if rel_parts[-1] == 'index.html':
-                rel_parts.pop()  # only the final file name: a folder such as "my-index.html-x" stays intact
-            page_rel = '/' + '/'.join(rel_parts)
-            if page_rel != '/':
-                page_rel += '/'
+        pages_dir = Path(root) / 'src' / 'pages'
         writer.emit(writer.out / page_path.relative_to(pages_dir), page_rel, front, content)
+    return excluded_routes
 
 
 # --------------------------------------------------------------------------- 6. sitemap, robots.txt and llms.txt
@@ -736,10 +1132,13 @@ def _page_summary(rel, html_text):
     return tuple(found)
 
 
-def render_llms_pages(pages, nav_urls, site_url):
+def render_llms_pages(pages, nav_urls, site_url, no_pages=UI['en']['llms_no_pages']):
     """The `{{llms_pages}}` list of llms.txt: `- [Title](URL): description`, the pages that are in the menu first (in
     the order of `nav`) and then the rest by URL. `pages` maps the route of each indexable page to its
-    `(title, description)`; a menu address with no indexable page is skipped."""
+    `(title, description)`; a menu address with no indexable page is skipped. With no indexable page (a starter
+    preview, where every page carries noindex) it says so, instead of leaving an empty section."""
+    if not pages:
+        return f'_{no_pages}_'
     first = [url for url in dict.fromkeys(nav_urls) if url in pages]
     rest = sorted((url for url in pages if url not in first), key=lambda url: (url != '/', url))
     return '\n'.join(f'- [{pages[url][0]}]({site_url}{url}): {pages[url][1]}' for url in first + rest)
@@ -748,6 +1147,7 @@ def render_llms_pages(pages, nav_urls, site_url):
 def render_llms(text, replacements=None):
     if replacements:
         text = _apply_markers(text, replacements)
+        text = re.sub(r'\n{3,}', '\n\n', text)  # an empty generated section leaves no gap
     m = re.search(r'\{\{[^}]+\}\}', text)
     if m:
         raise BuildError(f'marker {m.group(0)} in src/static/llms.txt has no value. Add "{m.group(0)[2:-2]}" to '
@@ -762,7 +1162,8 @@ def _write_site_files(out, pages_data, replacements, site):
     nav = site.config.get('nav') or []
     nav_urls = [e['url'] for entry in nav for e in [entry] + (entry.get('children') or [])]
     replacements = {**replacements, '{{llms_pages}}': render_llms_pages(
-        {rel: _page_summary(rel, read_text(paths[rel])) for rel in indexable}, nav_urls, site.site_url)}
+        {rel: _page_summary(rel, read_text(paths[rel])) for rel in indexable}, nav_urls, site.site_url,
+        site.ui['llms_no_pages'])}
     robots_path = out / 'robots.txt'
     if robots_path.exists():
         write_text(robots_path, _apply_markers(read_text(robots_path), replacements))
@@ -773,50 +1174,61 @@ def _write_site_files(out, pages_data, replacements, site):
 
 # --------------------------------------------------------------------------- 7. report and output folder
 
-REPORT_BANNER = 'Legible • Static site generator'
 
-
-class _Box:
-    """The framed console report: draws the rules, rows and centered lines of the box."""
-    COL = 50
-    LBL = 15
-    W = 2 + LBL + 2 + COL  # interior width
-
-    def hr(self): print('╠' + '═' * self.W + '╣')
-    def row(self, label, value): print(f'║  {label:<{self.LBL}}: {str(value):<{self.COL}}║')
-
-    def wrapped_row(self, label, value):
-        """Print a row whose value may span lines without changing the box width."""
-        lines = textwrap.wrap(str(value), width=self.COL, break_long_words=True, break_on_hyphens=False) or ['']
-        self.row(label, lines[0])
-        for line in lines[1:]:
-            print(f'║  {"":<{self.LBL}}  {line:<{self.COL}}║')
-
-    def centered(self, text): print(f'║{text.center(self.W)}║')
-    def empty(self): print(f'║{" " * self.W}║')
-
-    def lines(self, items):
-        """The findings of a section, wrapped to the box."""
-        for line in report_lines(items, self.W - 2):
-            print(f'║  {line:<{self.W - 2}}║')
+def _format_savings_percent(saved, before):
+    """Format savings without rounding a non-zero change to a misleading 0.0%."""
+    if not before or saved == 0:
+        return '0%'
+    percentage = saved / before * 100
+    if 0 < percentage < 0.05:
+        return '<0.1%'
+    if -0.05 < percentage < 0:
+        return '>-0.1%'
+    return f'{percentage:.1f}%'
 
 
 def _size_rows(box, name, before, after):
     """The Before / After / Saved rows of one line of the size breakdown."""
     saved = before - after
-    pct = f'{(saved/before*100):.1f}%' if before else '0%'
+    pct = _format_savings_percent(saved, before)
     box.row(f'{name} Before', f'{before:,} bytes')
     box.row(f'{name} After', f'{after:,} bytes')
     box.row(f'{name} Saved', f'{saved:,} bytes ({pct})')
 
 
-def _report_sizes(box, html_before, html_after, css_before, css_after):
+def _report_sizes(box, html_before, html_after, css_before, css_after, image_before=0, image_after=0):
     box.hr()
-    box.centered('SIZE BREAKDOWN')
+    box.centered('OPTIMISED CONTENT SIZE')
     box.hr()
     _size_rows(box, 'HTML', html_before, html_after)
     _size_rows(box, 'CSS', css_before, css_after)
-    _size_rows(box, 'TOTAL', html_before + css_before, html_after + css_after)
+    if image_before or image_after:
+        _size_rows(box, 'IMAGES', image_before, image_after)
+    _size_rows(box, 'CONTENT', html_before + css_before + image_before,
+               html_after + css_after + image_after)
+
+
+def _directory_size(directory):
+    """Return the bytes of every regular, non-symlink file in the published output tree."""
+    directory = Path(directory)
+    return sum(path.stat().st_size for path in directory.rglob('*')
+               if path.is_file() and not path.is_symlink())
+
+
+def _report_images(box, report):
+    if report is None or not report.files:
+        return
+    box.hr()
+    box.centered('IMAGE OPTIMIZATION (LOSSLESS)')
+    box.hr()
+    box.row('Eligible Images', str(report.files))
+    box.row('Optimized', str(report.optimized))
+    box.row('Unchanged', str(report.unchanged))
+    box.row('Skipped', str(report.skipped))
+    if report.skipped:
+        for item in report.results:
+            if item.status == 'skipped':
+                box.wrapped_row('Skip detail', f'{item.path}: {item.detail}')
 
 
 def _report_findings(box, success, errors, warnings, strict):
@@ -827,15 +1239,15 @@ def _report_findings(box, success, errors, warnings, strict):
         box.centered('⚠  Warnings (treated as errors)' if strict else '⚠  Warnings')
         box.lines(warnings)
     elif success:
-        box.centered('✓  No warnings')
+        box.centered('✓  No build warnings')
 
 
 def print_report(banner, success, errors, warnings, generated, total_bytes, out, minify,
                  git_branch, git_commit, build_time,
                  total_html_before, total_html_after, css_size_before, css_size_after, strict=False,
-                 git_commit_message='unknown'):
-    box = _Box()
-    print('╔' + '═' * box.W + '╗')
+                 git_commit_message='unknown', image_report=None, stream=None):
+    box = _Box(stream=stream)
+    box.top()
     box.empty()
     box.centered(banner)
     box.empty()
@@ -855,27 +1267,84 @@ def print_report(banner, success, errors, warnings, generated, total_bytes, out,
     box.row('Output Dir', str(out))
     box.row('Minify', str(minify))
     if success:
-        _report_sizes(box, total_html_before, total_html_after, css_size_before, css_size_after)
+        _report_images(box, image_report)
+        _report_sizes(box, total_html_before, total_html_after, css_size_before, css_size_after,
+                      image_report.before if image_report else 0, image_report.after if image_report else 0)
     box.hr()
     _report_findings(box, success, errors, warnings, strict)
     box.empty()
-    box.centered('Site ready for deployment' if success else 'Build aborted — fix errors above')
+    box.centered('Build completed successfully' if success else 'Build aborted — fix errors above')
     box.empty()
-    print('╚' + '═' * box.W + '╝')
+    box.bottom()
+
+_OUTPUT_ROOTS = frozenset({'dist', '.dev-dist'})
+
+
+def _abort_output(message):
+    raise BuildError(f'{message} Use dist/, .dev-dist/, a new dedicated folder, or an external output folder.',
+                     label='BUILD ABORTED')
+
+
+def _relative_or_none(path, root):
+    try:
+        return path.relative_to(root)
+    except ValueError:
+        return None
+
+
+def _refuse_existing_project_content(out, relative, root):
+    """Outside dist/ and .dev-dist/, no component of the output path may already exist in the project."""
+    if relative.parts[0] in _OUTPUT_ROOTS:
+        return
+    current = root
+    for part in relative.parts:
+        current = current / part
+        if current.exists() or current.is_symlink():
+            _abort_output(f'the output folder {out} overlaps existing project content ({current}).')
+
+
+def _check_lexical_output(lexical_out, relative, root):
+    """Checks on the path as the caller wrote it, before any symlink is resolved."""
+    if not relative.parts:
+        _abort_output(f'the output folder {lexical_out} is the project root and would be emptied.')
+    current = root
+    for part in relative.parts:
+        current = current / part
+        if current.is_symlink():
+            _abort_output(f'the output path {lexical_out} traverses a symbolic link ({current}).')
+    _refuse_existing_project_content(lexical_out, relative, root)
+
 
 def check_out_dir(out, root):
-    """Abort if the output folder would put the project at risk (the build empties it entirely)."""
-    out = Path(out).resolve()
+    """Refuse output paths that could erase project files or follow a destination symlink.
+
+    ``dist/`` and ``.dev-dist/`` are the only existing directories inside a project root that the
+    build may replace. A new, not-yet-existing dedicated folder (for example ``release-preview/``)
+    is also allowed. Existing documentation, tests, configuration, source and metadata directories
+    are never treated as disposable build output.
+    """
     root = Path(root).resolve()
-    protected = [root / 'src', root / 'legible']
-    at_risk = (
-        out == root or out in root.parents
-        or any(out == p or p in out.parents for p in protected)
-        or any((out / p.name).exists() for p in protected)
-    )
-    if at_risk:
-        raise BuildError(f'the output folder {out} is the project, src/, legible/ or contains one of them, '
-                         'and would be emptied. Use a folder of its own, such as dist/.', label='BUILD ABORTED')
+    lexical_out = Path(os.path.abspath(os.fspath(Path(out).expanduser())))
+
+    # Inspect the caller's path before resolving it: resolve() alone would hide a symlink at the
+    # destination and could make the build empty the directory to which that link points.
+    lexical_relative = _relative_or_none(lexical_out, root)
+    if lexical_relative is not None:
+        _check_lexical_output(lexical_out, lexical_relative, root)
+
+    resolved_out = lexical_out.resolve()
+    if resolved_out == root or resolved_out in root.parents:
+        _abort_output(f'the output folder {resolved_out} is the project root or one of its parent folders.')
+
+    # A symlinked parent can make an apparently external path resolve back into the project.
+    resolved_relative = _relative_or_none(resolved_out, root)
+    if resolved_relative is not None:
+        if not resolved_relative.parts:
+            _abort_output(f'the output folder {resolved_out} is the project root and would be emptied.')
+        _refuse_existing_project_content(resolved_out, resolved_relative, root)
+
+    if resolved_out.exists() and not resolved_out.is_dir():
+        _abort_output(f'the output path {resolved_out} exists and is not a directory.')
 
 
 def _read_required(root, rel_path):
@@ -883,29 +1352,47 @@ def _read_required(root, rel_path):
     try:
         return read_text(Path(root) / rel_path)
     except OSError as exc:
-        raise BuildError(f'could not read {rel_path}: {exc}')
+        raise BuildError(f'could not read {rel_path}: {exc}') from exc
 
 
-def _prepare_output(root, out, minify):
-    """Empty the output folder, copy src/static/ and write the (optionally minified) CSS.
-    Returns the size of the CSS before and after minifying."""
-    check_out_dir(out, root)
+def _static_symlink_error(path, root):
+    return BuildError(f'src/static contains a symbolic link ({path.relative_to(root)}); '
+                      'copy the asset into src/static/ instead of linking outside the project')
+
+
+def _check_static_tree(root, static_src):
+    """Validate the complete static tree before clearing the previous build. A bad symlink must never turn a
+    valid dist/ into a partial output just because it was discovered halfway through copying."""
+    if static_src.is_symlink():
+        raise BuildError('src/static/ must be a real directory; symbolic links are not allowed.')
+    if static_src.exists():
+        for source_path in static_src.rglob('*'):
+            if source_path.is_symlink():
+                raise _static_symlink_error(source_path, root)
+
+
+def _empty_output(out):
     if out.exists():
         for p in out.iterdir():
-            if p.is_dir():
-                shutil.rmtree(p)
-            else:
+            # Unlink symlinks themselves; never treat a symlink to a directory as a directory to clear.
+            if p.is_symlink() or not p.is_dir():
                 p.unlink()
-    out.mkdir(parents=True, exist_ok=True)
-    static_src = root / 'src' / 'static'
-    for p in static_src.rglob('*'):
-        if p.is_file():
-            target = out / p.relative_to(static_src)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            if p.suffix.lower() in TEXT_STATIC_SUFFIXES:
-                write_text(target, read_text(p))  # text files leave with LF even if the source has CRLF
             else:
-                target.write_bytes(p.read_bytes())
+                shutil.rmtree(p)
+    out.mkdir(parents=True, exist_ok=True)
+
+
+def _copy_static_file(p, target, image_report, relative):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if p.suffix.lower() in TEXT_STATIC_SUFFIXES:
+        write_text(target, read_text(p))  # text files leave with LF even if the source has CRLF
+    elif p.suffix.lower() in image_optimizer.IMAGE_SUFFIXES:
+        image_optimizer.optimize_static_file(p, target, image_report, relative.as_posix())
+    else:
+        target.write_bytes(p.read_bytes())
+
+
+def _write_css(root, out, minify):
     css_dst = out / 'css' / 'site.css'
     css_dst.parent.mkdir(parents=True, exist_ok=True)
     css_text = _read_required(root, 'src/css/site.css')
@@ -915,6 +1402,27 @@ def _prepare_output(root, out, minify):
     css_size_after = len(css_text.encode('utf-8'))
     write_text(css_dst, css_text)
     return css_size_before, css_size_after
+
+
+def _prepare_output(root, out, minify):
+    """Empty the output folder, copy src/static/ (optimising PNG/JPEG/WebP/SVG) and write CSS.
+
+    Source assets are read-only: only files in the destination tree are optimised. Returns CSS sizes and the
+    image optimisation report.
+    """
+    check_out_dir(out, root)
+    static_src = root / 'src' / 'static'
+    _check_static_tree(root, static_src)
+    _empty_output(out)
+    image_report = image_optimizer.ImageReport()
+    for p in static_src.rglob('*'):
+        if p.is_symlink():
+            raise _static_symlink_error(p, root)
+        if p.is_file():
+            relative = p.relative_to(static_src)
+            _copy_static_file(p, out / relative, image_report, relative)
+    css_size_before, css_size_after = _write_css(root, out, minify)
+    return css_size_before, css_size_after, image_report
 
 
 # --------------------------------------------------------------------------- 8. build() and the command line
@@ -927,44 +1435,94 @@ def _final_checks(out, no_validate, site, errors, warnings):
         warnings.extend(val_warnings)
 
 
-def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site_url_override=None):
+def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site_url_override=None,
+          diagnostics=None):
     """Build the project in `root` into `out_dir` (default `<root>/dist`). Returns True when it succeeded.
+
     The validator runs on the result unless `no_validate`; with `strict` a warning (the build's or the
-    validator's) fails the build, like `check_site.py --strict`."""
+    validator's) fails the build, like `check_site.py --strict`. The optional ``diagnostics`` collector is
+    reset and populated with structured errors, warnings and build metrics for pipeline callers; it does
+    not alter the historical boolean return or terminal report.
+    """
     root = Path(root)
+    out = Path(out_dir or root / 'dist')
+    if diagnostics is not None:
+        if not isinstance(diagnostics, BuildDiagnostics):
+            raise TypeError('diagnostics must be a BuildDiagnostics instance')
+        diagnostics.reset(out, minify)
     site = load_site(root, site_url_override)
     git_branch, git_commit = get_git_info(root)
     git_commit_message = get_git_commit_message(root)
     build_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-    out = Path(out_dir or root / 'dist')
-    css_size_before, css_size_after = _prepare_output(root, out, minify)
+    # Discover and validate publication switches before clearing the previous output. Excluded pages remain
+    # available in src/pages/ as reusable references but are absent from every public artifact.
+    discovered_pages = _discover_pages(root)
+
+    # Accessibility is a non-optional preflight. It runs before _prepare_output(), which clears the
+    # destination directory, and cannot be bypassed with --no-validate.
+    source_css = _read_required(root, 'src/css/site.css')
+    accessibility_report = accessibility.audit_stylesheet(source_css, source='src/css/site.css')
+    if not accessibility_report.passed:
+        print(accessibility.format_failures(accessibility_report, source='src/css/site.css'), file=sys.stderr)
+        if diagnostics is not None:
+            diagnostics.success = False
+            diagnostics.errors.extend(
+                ('src/css/site.css', issue.render() if hasattr(issue, 'render') else str(issue))
+                for issue in accessibility_report.errors
+            )
+        return False
+
+    css_size_before, css_size_after, image_report = _prepare_output(root, out, minify)
 
     layout = _read_required(root, 'src/layout.html')
     header = _read_required(root, 'src/partials/header.html')
     footer = _read_required(root, 'src/partials/footer.html')
     errors = []
-    warnings = []
+    warnings = [(f'src/static/{item.path}', f'image optimization skipped: {item.detail}')
+                for item in image_report.results if item.status == 'skipped']
     values = _site_values(site)
     if values.og_problem:
-        warnings.append(('src/static/images/og-image.png', values.og_problem))
-    replacements, html_replacements = _marker_tables(site, values.derived)
+        warnings.append(('src/static/images/og-image.jpg', values.og_problem))
+    if values.logo_problem and (Path(root) / 'src' / 'static' / 'images' / 'logo.svg').exists():
+        warnings.append(('src/static/images/logo.svg', values.logo_problem))
+    replacements, html_replacements = _marker_tables(site, values.derived, values.generated_html)
     layout, header, footer, entity_nodes = _shared_parts(
-        layout, header, footer, site.entity, replacements, html_replacements)
+        layout, header, footer, site.entity, replacements, html_replacements, values.structured)
+    # A main entity without a name (a Person written with {{legal_name}}, later emptied) is named after the site.
+    for node in entity_nodes:
+        if (isinstance(node, dict) and str(node.get('@id', '')).endswith('/#business')
+                and not str(node.get('name') or '').strip() and replacements.get('{{site_name}}')):
+            node['name'] = replacements['{{site_name}}']
+            warnings.append(('src/data/entity.json', 'the main node has no "name" (an empty {{legal_name}}?): '
+                             'the JSON-LD uses site_name. Set legal_name in site.json or write the name in entity.json'))
 
+    default_robots = ('noindex, follow' if site.project_mode == 'starter' else
+                      'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1')
     shared = dict(layout_text=layout, header_text=header, footer_text=footer, entity_nodes=entity_nodes,
-                  site_url=site.site_url, jsonld_replacements=replacements)
+                  site_url=site.site_url, jsonld_replacements=replacements, default_robots=default_robots)
     writer = _PageWriter(out, minify, shared, html_replacements, {k: _json_str(v) for k, v in replacements.items()})
-    _write_pages(writer, errors, root)
+    excluded_routes = _write_pages(writer, errors, root, discovered_pages)
+    errors.extend(_excluded_reference_errors(writer.pages_data, excluded_routes, site.site_url))
     _write_site_files(out, writer.pages_data, replacements, site)
     _final_checks(out, no_validate, site, errors, warnings)
     success = len(errors) == 0 and not (strict and warnings)
+    total_output_bytes = _directory_size(out) if out.is_dir() else 0
+    if diagnostics is not None:
+        diagnostics.success = success
+        diagnostics.errors.extend(errors)
+        diagnostics.warnings.extend(warnings)
+        diagnostics.generated = writer.generated
+        diagnostics.total_bytes = total_output_bytes
+        diagnostics.output_dir = str(out)
+        diagnostics.minify = minify
+        diagnostics.image_report = image_report
     print_report(
         banner=REPORT_BANNER,
         success=success,
         errors=errors,
         warnings=warnings,
         generated=writer.generated,
-        total_bytes=writer.total_bytes,
+        total_bytes=total_output_bytes,
         out=out,
         minify=minify,
         git_branch=git_branch,
@@ -976,6 +1534,7 @@ def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site
         css_size_before=css_size_before,
         css_size_after=css_size_after,
         strict=strict,
+        image_report=image_report,
     )
 
     return success
@@ -988,14 +1547,14 @@ Build src/ into dist/ and validate the result.
 
 options:
   -h, --help            show this help and exit
-  --all                 the whole pipeline: build, strict validation and pre-launch notice
+  --all                 the whole pipeline: build, strict validation and prepublication notice
                         (minifies and is strict unless CSS_MINIFY=FALSE / CHECK_STRICT=FALSE)
   --out FOLDER          write the site to FOLDER instead of dist/
   --minify true|false   minify the CSS (default: false; with --all: true)
   --no-validate         skip the validator (not allowed with --all)
   --strict              warnings also fail the build
 
-environment: SITE_URL, CSS_MINIFY, CHECK_STRICT'''
+environment: SITE_URL, PROJECT_MODE, CSS_MINIFY, CHECK_STRICT'''
 
 
 def _env_enabled(environ, name):
@@ -1068,11 +1627,15 @@ def parse_args(args, environ=None):
 
 
 def _prelaunch_notice(root, out):
-    """After `--all`: say, without failing, that example data is left (the list: check_site.py --prelaunch)."""
+    """After `--all`: print a non-blocking summary of prepublication tasks (details: check_site.py --prelaunch)."""
     found = check_site.prelaunch_findings(root, out)
     if found:
-        print(f'WARNING: not ready to publish: {len(found)} thing(s) still say "example". '
-              'List and what to do: python3 legible/check_site.py --prelaunch', file=sys.stderr)
+        summary = check_site.prelaunch_summary(found)
+        counts = summary['counts']
+        print(f'PRELAUNCH NOTICE: {summary["status"].lower()}; '
+              f'{counts["blocking"]} blocking, {counts["conditional"]} conditional, '
+              f'{counts["optional"]} optional task(s). '
+              'Details: python3 legible/check_site.py --prelaunch', file=sys.stderr)
 
 
 def run(root, argv, environ=None):

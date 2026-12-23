@@ -1,0 +1,43 @@
+/* edition: atlas
+   summary: Violet with map colours.
+*/
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-header: #FFFFFF;
+  --surface-2: #F5F1FA;
+  --line: #DDD9E0;
+  --edge: #8E829A;
+  --text: #2A1340;
+  --text-soft: #554266;
+  --text-muted: #726381;
+  --accent: #6A2C91;
+  --accent-hi: #552374;
+  --accent-text: #FFFFFF;
+  --info-soft: #2F5674;
+  --success: #22643F;
+  --warn: #7D4B10;
+  --glow-1: #F5F1FA;
+  --glow-2: #FFFFFF;
+  --bg-alt: #F5F1FA;
+  --nav-line: #DDD9E0;
+  --overlay-1: #2A134008;
+  --overlay-2: #2A134010;
+  --font-display: "Trebuchet MS", "Lucida Grande", "Lucida Sans Unicode", "DejaVu Sans", sans-serif;
+  --font-text: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  --font-label: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --header-h: 84px;
+  --deep: #4A1D66;
+  --on-deep: #FFFFFF;
+  --pop: #FFC38F;
+  --on-pop: #2A1340;
+  --paper: #FFFFFF;
+  --shade: #2A13402E;
+  --tint-a: #FFC38F;
+  --tint-b: #D6C4F4;
+  --tint-c: #AEE0D5;
+  --grid: #E1D8EC;
+}

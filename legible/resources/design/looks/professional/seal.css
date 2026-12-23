@@ -1,0 +1,39 @@
+/* edition: seal
+   summary: Burgundy margin, bookish letters.
+*/
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-header: #FFFFFF;
+  --surface-2: #F5EEEE;
+  --line: #DCD9D9;
+  --edge: #8A8182;
+  --text: #231213;
+  --text-soft: #4F4142;
+  --text-muted: #726768;
+  --accent: #7D1D24;
+  --accent-hi: #64171D;
+  --accent-text: #FFFFFF;
+  --info-soft: #2F5674;
+  --success: #22643F;
+  --warn: #7D4B10;
+  --glow-1: #F5EEEE;
+  --glow-2: #FFFFFF;
+  --bg-alt: #F5EEEE;
+  --nav-line: #DCD9D9;
+  --overlay-1: #23121308;
+  --overlay-2: #23121310;
+  --font-display: Baskerville, "Baskerville Old Face", "Libre Baskerville", Cambria, Georgia, serif;
+  --font-text: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --font-label: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --header-h: 84px;
+  --deep: #3F1216;
+  --on-deep: #FFFFFF;
+  --pop: #7D1D24;
+  --on-pop: #FFFFFF;
+  --paper: #FFFFFF;
+  --shade: #2312132E;
+}

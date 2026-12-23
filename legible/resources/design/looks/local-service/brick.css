@@ -1,0 +1,39 @@
+/* edition: brick
+   summary: Brick red with the installation in pale straw.
+*/
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-header: #FFFFFF;
+  --surface-2: #F6ECE7;
+  --line: #DED9D8;
+  --edge: #90817E;
+  --text: #2E120B;
+  --text-soft: #58413C;
+  --text-muted: #75635E;
+  --accent: #8E2F1B;
+  --accent-hi: #722616;
+  --accent-text: #FFFFFF;
+  --info-soft: #2F5674;
+  --success: #22643F;
+  --warn: #7D4B10;
+  --glow-1: #F6ECE7;
+  --glow-2: #FFFFFF;
+  --bg-alt: #F6ECE7;
+  --nav-line: #DED9D8;
+  --overlay-1: #2E120B08;
+  --overlay-2: #2E120B10;
+  --font-display: "Franklin Gothic Medium Cond", "Franklin Gothic Demi Cond", "HelveticaNeue-CondensedBold", "Arial Narrow", "Liberation Sans Narrow", Impact, sans-serif;
+  --font-text: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  --font-label: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --header-h: 84px;
+  --deep: #7A2615;
+  --on-deep: #FFFFFF;
+  --pop: #FFD98A;
+  --on-pop: #2E120B;
+  --paper: #FFFFFF;
+  --shade: #2E120B2E;
+}

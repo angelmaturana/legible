@@ -1,0 +1,39 @@
+/* edition: green
+   summary: Signal-green poster in black ink.
+*/
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-header: #FFFFFF;
+  --surface-2: #EDF5F0;
+  --line: #D7DAD8;
+  --edge: #808984;
+  --text: #06170E;
+  --text-soft: #38453E;
+  --text-muted: #656F6A;
+  --accent: #0A6B3C;
+  --accent-hi: #085630;
+  --accent-text: #FFFFFF;
+  --info-soft: #2F5674;
+  --success: #22643F;
+  --warn: #7D4B10;
+  --glow-1: #EDF5F0;
+  --glow-2: #FFFFFF;
+  --bg-alt: #EDF5F0;
+  --nav-line: #D7DAD8;
+  --overlay-1: #06170E08;
+  --overlay-2: #06170E10;
+  --font-display: "DIN Condensed", "Bahnschrift", "Arial Narrow", "Roboto Condensed", "Liberation Sans Narrow", Impact, sans-serif;
+  --font-text: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --font-label: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --header-h: 84px;
+  --deep: #06170E;
+  --on-deep: #FFFFFF;
+  --pop: #22D07C;
+  --on-pop: #06170E;
+  --paper: #FFFFFF;
+  --shade: #06170E2E;
+}

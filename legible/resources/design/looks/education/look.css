@@ -1,0 +1,55 @@
+/* look: education */
+body { background: var(--bg); }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 700; letter-spacing: -.03em; }
+.button { border-radius: 99px; }
+.dark-band { color: var(--on-deep); background: var(--deep); border: 0; border-radius: 0; }
+.dark-band .lead { color: var(--on-deep); }
+.dark-band .button.primary { color: var(--deep); background: var(--on-deep); border-color: var(--on-deep); }
+.ed-hero { display: grid; padding: 0; }
+.ed-say { padding: 48px 20px; }
+.ed-say > p:first-child { font-weight: 600; }
+.ed-hero h1 { margin: 16px 0 24px; font-size: clamp(2.9rem, 1.5rem + 3.7vw, 5rem); line-height: 1; }
+.ed-week { padding: 28px 12px 36px; background: linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 24px 24px, linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 24px 24px, var(--surface-2); }
+.ed-week table { width: 100%; padding: 8px; table-layout: fixed; border-collapse: separate; border-spacing: 4px; background: var(--bg); border: 2px solid var(--text); border-radius: 14px; }
+.ed-week caption { width: fit-content; margin-bottom: 14px; padding: 4px 10px; background: var(--bg); font: 700 1.125rem/1.2 var(--font-display); text-align: left; }
+.ed-week th { padding: 8px 0; font: 700 1rem/1.1 var(--font-display); }
+.ed-week tr > th:first-child { width: 40px; font-size: 1rem; }
+.ed-week tbody th { vertical-align: top; }
+.ed-week td { height: clamp(58px, 8.4svh, 84px); padding: 9px 8px; vertical-align: top; background: var(--surface-2); border-radius: 7px; font: 700 clamp(.875rem, .7rem + .6vw, 1.125rem)/1.15 var(--font-display); }
+.look .ed-a { color: var(--text); background: var(--tint-a); }
+.look .ed-b { color: var(--text); background: var(--tint-b); }
+.look .ed-c { color: var(--text); background: var(--tint-c); }
+.look .ed-d { color: var(--text); background: var(--bg); }
+.ed-subjects ul { display: flex; flex-wrap: wrap; gap: 2px; margin: 0; padding: 2px 0; list-style: none; background: var(--text); }
+/* The tiles share the whole width whatever their number: no empty cell with two, three or five subjects. */
+.ed-subjects li { flex: 1 1 40%; padding: 0 16px 28px; overflow: hidden; background: var(--bg); }
+.ed-subjects svg { display: block; width: 100%; height: clamp(160px, 20vw, 280px); overflow: visible; }
+.ed-subjects h2 { margin: 18px 0 8px; font-size: clamp(1.35rem, 1rem + 1.1vw, 2rem); overflow-wrap: anywhere; }
+.ed-subjects p { margin: 0; }
+.ed-thin, .ed-dash, .ed-line, .ed-over { fill: none; stroke: var(--text); stroke-width: 2.5; }
+.ed-dash { stroke-dasharray: 2 9; stroke-linecap: round; }
+.ed-line { stroke-width: 7; }
+.ed-dot { fill: var(--text); }
+.ed-over { stroke: var(--bg); }
+.ed-room { display: grid; gap: 40px; align-items: center; }
+.ed-room svg { display: block; width: 100%; height: auto; }
+.ed-plan { fill: none; stroke: var(--on-deep); stroke-width: 3; }
+.ed-plan .ed-fill { fill: var(--on-deep); }
+.ed-room .lk-lead { margin-top: 20px; }
+.ed-months { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 40px 0 44px; gap: 4px; }
+.ed-months li { padding: 18px 0; background: var(--surface-2); font: 700 clamp(1rem, .8rem + .7vw, 1.5rem)/1 var(--font-display); text-align: center; border-radius: 7px; }
+.lk .ed-months { margin: 40px 0 44px; }
+.ed-months .ed-on { color: var(--accent-text); background: var(--accent); }
+.look-education .lk-qa dt { font-weight: 700; font-size: 1.5rem; }
+.ed-end { display: grid; gap: 28px; }
+.ed-end h2 { font-size: clamp(3.2rem, 1.6rem + 6vw, 7.4rem); line-height: .96; }
+@media (min-width: 960px) {
+  .ed-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); min-height: min(calc(100svh - var(--header-h)), 900px); }
+  .ed-say { align-self: center; padding: 56px 4vw 56px max(20px, calc((100vw - 1200px) / 2)); }
+  .ed-week { display: grid; align-items: center; padding: 40px max(32px, calc((100vw - 1200px) / 2)) 40px 4vw; }
+  .ed-subjects li { flex-basis: 22%; padding: 0 2vw 40px; }
+  .ed-subjects ul:has(> li:nth-child(5)) li { flex-basis: 30%; }
+  .ed-room { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 6vw; }
+  .ed-months { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+  .ed-end { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 5vw; align-items: end; }
+}

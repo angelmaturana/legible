@@ -1,0 +1,39 @@
+/* edition: lime
+   summary: Lime ground and dark ink.
+*/
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-header: #FFFFFF;
+  --surface-2: #F1F4EA;
+  --line: #D9DBD8;
+  --edge: #82897F;
+  --text: #14200E;
+  --text-soft: #434D3E;
+  --text-muted: #646C60;
+  --accent: #416F00;
+  --accent-hi: #345900;
+  --accent-text: #FFFFFF;
+  --info-soft: #2F5674;
+  --success: #22643F;
+  --warn: #7D4B10;
+  --glow-1: #F1F4EA;
+  --glow-2: #FFFFFF;
+  --bg-alt: #F1F4EA;
+  --nav-line: #D9DBD8;
+  --overlay-1: #14200E08;
+  --overlay-2: #14200E10;
+  --font-display: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-text: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-label: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --header-h: 84px;
+  --deep: #16240F;
+  --on-deep: #FFFFFF;
+  --pop: #D7F25C;
+  --on-pop: #14200E;
+  --paper: #FFFFFF;
+  --shade: #14200E2E;
+}

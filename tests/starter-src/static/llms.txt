@@ -1,0 +1,13 @@
+# {{site_name}}
+
+> {{site_description}}
+
+{{llms_details}}
+## {{ui_llms_pages}}
+
+{{llms_pages}}
+
+## {{ui_llms_files}}
+
+- **sitemap.xml:** {{site_url}}/sitemap.xml
+- **robots.txt:** {{site_url}}/robots.txt

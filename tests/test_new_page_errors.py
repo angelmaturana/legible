@@ -190,5 +190,45 @@ class TestEscaping(unittest.TestCase):
             self.assertEqual(crumbs[-1]['name'], 'Pipes <i> & "taps"')
 
 
+class TestSymlinkWriteBoundaries(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = kit.project(tmp.name)
+        self.external = Path(tmp.name) / 'external-pages'
+        self.external.mkdir()
+        self.sentinel = self.external / 'keep.txt'
+        self.sentinel.write_text('keep me', encoding='utf-8')
+
+    def test_a_symlinked_section_cannot_redirect_a_new_page_outside_src_pages(self):
+        pages = self.root / 'src' / 'pages'
+        blog = pages / 'blog'
+        blog.rename(pages / 'blog-original')
+        try:
+            blog.symlink_to(self.external, target_is_directory=True)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f'symlinks are unavailable: {exc}')
+
+        code, stdout, stderr = kit.run(self.root, kit.article())
+        self.assertEqual(code, 1, stdout + stderr)
+        self.assertIn('symbolic link', stderr)
+        self.assertFalse((self.external / 'choose-a-plumber').exists())
+        self.assertEqual(self.sentinel.read_text(encoding='utf-8'), 'keep me')
+
+    def test_a_symlinked_pages_root_is_rejected(self):
+        pages = self.root / 'src' / 'pages'
+        pages.rename(self.root / 'src' / 'pages-original')
+        try:
+            pages.symlink_to(self.external, target_is_directory=True)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f'symlinks are unavailable: {exc}')
+
+        code, stdout, stderr = kit.run(self.root, kit.article())
+        self.assertEqual(code, 1, stdout + stderr)
+        self.assertIn('symbolic links are not allowed', stderr)
+        self.assertFalse((self.external / 'choose-a-plumber').exists())
+        self.assertEqual(self.sentinel.read_text(encoding='utf-8'), 'keep me')
+
+
 if __name__ == '__main__':
     unittest.main()

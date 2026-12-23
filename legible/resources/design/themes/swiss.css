@@ -1,0 +1,54 @@
+/* theme: swiss
+   summary: Rational and precise. Warm white paper, disciplined grid, strong black typography and a signal red accent.
+   for: architecture, design studios, engineering, consulting, culture, modern professional services
+   origin: Legible original design; palette, typography and component character created for this catalogue.
+   fonts: Arial, "Helvetica Neue", Helvetica, system-ui, sans-serif; body Arial, "Helvetica Neue", Helvetica, system-ui, sans-serif; labels ui-monospace, "SF Mono", Menlo, Consolas, monospace.
+*/
+:root {
+  color-scheme: light;
+  --bg: #F4F4F0;
+  --bg-header: #FFFFFF;
+  --surface-2: #E9EAE5;
+  --line: #D2D4CE;
+  --edge: #666B68;
+  --text: #171B1C;
+  --text-soft: #292F30;
+  --text-muted: #50595A;
+  --accent: #B3202A;
+  --accent-hi: #8E1720;
+  --accent-text: #FFFFFF;
+  --info-soft: #344B5C;
+  --success: #285C43;
+  --warn: #805000;
+  --glow-1: #E8E9E4;
+  --glow-2: #F4F4F0;
+  --bg-alt: #E9EAE5;
+  --nav-line: #D2D4CE;
+  --overlay-1: #171B1C08;
+  --overlay-2: #171B1C10;
+  --font-display: Arial, "Helvetica Neue", Helvetica, system-ui, sans-serif;
+  --font-text: Arial, "Helvetica Neue", Helvetica, system-ui, sans-serif;
+  --font-label: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --r-sm: 0px;
+  --r-md: 0px;
+  --r-lg: 0px;
+}
+
+/* ---- Character ---- */
+body { background: var(--bg); }
+h1, h2 { font-family: var(--font-display); font-weight: 800; letter-spacing: -.055em; }
+h1 { line-height: .98; }
+h3 { font-family: var(--font-display); font-weight: 700; letter-spacing: -.025em; }
+.eyebrow { gap: 12px; color: var(--accent); font: 700 .6875rem/1.2 var(--font-label); letter-spacing: .12em; text-transform: uppercase; }
+.eyebrow::before { content: "＋"; color: var(--text); }
+.hero .lead { color: var(--text-soft); font-family: var(--font-text); max-width: 44rem; }
+.section > h2 + .lead { padding-left: 12px; border-left: 3px solid var(--accent); }
+.card { background: transparent; border: 0; border-top: 2px solid var(--text); border-radius: 0; padding: 22px 0; }
+.card-number { color: var(--accent); font: 700 1rem/1 var(--font-label); }
+.dark-band { color: var(--text); background: var(--surface-2); border: 0; border-left: 6px solid var(--accent); border-radius: 0; }
+.dark-band .lead { color: var(--text-soft); }
+.button { border-radius: 0; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.button.secondary { border-color: var(--text); background: transparent; }
+.gallery-item img, .split-media img { border: 1px solid var(--text); border-radius: 0; }
+.footer-nav-title { color: var(--accent); font: 700 .6875rem/1.2 var(--font-label); letter-spacing: .12em; text-transform: uppercase; }
+.footer-contact-item { color: var(--accent); }

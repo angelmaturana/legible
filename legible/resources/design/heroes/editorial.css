@@ -1,0 +1,11 @@
+/* hero: editorial */
+.hero--editorial { display: grid; gap: 32px; }
+@media (min-width: 960px) { .hero--editorial { grid-template-columns: minmax(0, 2fr) minmax(14rem, 1fr); column-gap: clamp(32px, 5vw, 72px); align-items: end; } }
+.hero--editorial .hero-text { min-width: 0; }
+.hero--editorial h1 { font-size: clamp(2.5rem, 1.4rem + 5vw, 5rem); line-height: 1.02; }
+.hero-facts { margin: 0; border-top: 2px solid var(--text); }
+.hero-fact { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.hero-fact dt { color: var(--text-muted); font-size: .8125rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.hero-fact dd { margin: 4px 0 0; color: var(--text); }
+/* The heading is very large: a rule and more air keep the next section, above all a large statement, apart from it. */
+.hero--editorial + .section { margin-top: clamp(16px, 3vw, 32px); padding-top: clamp(48px, 7vw, 96px); border-top: 1px solid var(--line); }

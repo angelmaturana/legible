@@ -1,0 +1,204 @@
+"""Release-hardening tests for destructive output paths and source symlink boundaries.
+
+Run with: python3 -B -m unittest tests.test_release_safety
+"""
+import contextlib
+import io
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / 'legible'))
+sys.path.insert(0, str(HERE))
+import build  # noqa: E402
+import common  # noqa: E402
+import fixtures  # noqa: E402
+
+
+class TestBuildOutputSafety(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name) / 'project'
+        self.root.mkdir()
+
+    def assert_aborted_without_touching(self, output, sentinel):
+        with self.assertRaises(common.BuildError) as caught:
+            build.check_out_dir(output, self.root)
+        self.assertEqual(caught.exception.label, 'BUILD ABORTED')
+        self.assertTrue(sentinel.exists(), 'the protected file must remain untouched')
+        self.assertEqual(sentinel.read_text(encoding='utf-8'), 'keep me')
+
+    def test_existing_project_directories_are_not_disposable_output(self):
+        for name in ('src', 'legible', 'tests', 'docs', '.git'):
+            with self.subTest(name=name):
+                folder = self.root / name
+                folder.mkdir()
+                sentinel = folder / 'keep.txt'
+                sentinel.write_text('keep me', encoding='utf-8')
+                self.assert_aborted_without_touching(folder, sentinel)
+
+    def test_existing_custom_folder_inside_project_is_protected(self):
+        folder = self.root / 'release-output'
+        folder.mkdir()
+        sentinel = folder / 'keep.txt'
+        sentinel.write_text('keep me', encoding='utf-8')
+        self.assert_aborted_without_touching(folder, sentinel)
+
+    def test_new_dedicated_folder_inside_project_is_allowed(self):
+        build.check_out_dir(self.root / 'release-output', self.root)
+        self.assertFalse((self.root / 'release-output').exists())
+
+    def test_dist_and_dev_dist_are_allowed(self):
+        for name in ('dist', '.dev-dist'):
+            folder = self.root / name
+            folder.mkdir()
+            build.check_out_dir(folder, self.root)
+
+    def test_external_output_directory_is_allowed(self):
+        external = Path(self.temp.name) / 'external-output'
+        external.mkdir()
+        build.check_out_dir(external, self.root)
+
+    def test_output_symlink_is_rejected_without_touching_target(self):
+        external = Path(self.temp.name) / 'external'
+        external.mkdir()
+        sentinel = external / 'keep.txt'
+        sentinel.write_text('keep me', encoding='utf-8')
+        link = self.root / 'dist-link'
+        try:
+            link.symlink_to(external, target_is_directory=True)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f'symlinks are unavailable: {exc}')
+        self.assert_aborted_without_touching(link, sentinel)
+
+    def test_intermediate_symlink_is_rejected_without_touching_target(self):
+        dist = self.root / 'dist'
+        dist.mkdir()
+        external = Path(self.temp.name) / 'external'
+        external.mkdir()
+        sentinel = external / 'keep.txt'
+        sentinel.write_text('keep me', encoding='utf-8')
+        link = dist / 'redirect'
+        try:
+            link.symlink_to(external, target_is_directory=True)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f'symlinks are unavailable: {exc}')
+        self.assert_aborted_without_touching(link / 'nested', sentinel)
+
+    def test_an_output_parent_of_the_project_is_rejected(self):
+        with self.assertRaises(common.BuildError):
+            build.check_out_dir(self.root.parent, self.root)
+
+    def test_non_directory_output_file_is_rejected(self):
+        output = self.root.parent / 'output-file'
+        output.write_text('keep me', encoding='utf-8')
+        sentinel = output
+        with self.assertRaises(common.BuildError):
+            build.check_out_dir(output, self.root)
+        self.assertEqual(sentinel.read_text(encoding='utf-8'), 'keep me')
+
+    def test_cleanup_unlinks_symlink_entries_without_deleting_their_targets(self):
+        project = fixtures.make_clean_project(self.root)
+        dist = project / 'dist'
+        dist.mkdir()
+        external = Path(self.temp.name) / 'external-output'
+        external.mkdir()
+        sentinel = external / 'keep.txt'
+        sentinel.write_text('keep me', encoding='utf-8')
+        link = dist / 'redirect'
+        try:
+            link.symlink_to(external, target_is_directory=True)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f'symlinks are unavailable: {exc}')
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            result = build.build(project, out_dir=dist, no_validate=True)
+        self.assertTrue(result)
+        self.assertFalse(link.exists())
+        self.assertFalse(link.is_symlink())
+        self.assertEqual(sentinel.read_text(encoding='utf-8'), 'keep me')
+
+
+    def test_build_rejects_a_symlinked_static_source_directory(self):
+        project = fixtures.make_clean_project(self.root)
+        static = project / 'src' / 'static'
+        moved = project / 'src' / 'static-original'
+        dist = project / 'dist'
+        dist.mkdir()
+        old_output = dist / 'previous-build.txt'
+        old_output.write_text('previous build', encoding='utf-8')
+        static.rename(moved)
+        external = Path(self.temp.name) / 'external-static'
+        external.mkdir()
+        sentinel = external / 'keep.txt'
+        sentinel.write_text('keep me', encoding='utf-8')
+        try:
+            static.symlink_to(external, target_is_directory=True)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f'symlinks are unavailable: {exc}')
+        with self.assertRaises(common.BuildError):
+            build._prepare_output(project, dist, True)
+        self.assertEqual(sentinel.read_text(encoding='utf-8'), 'keep me')
+        self.assertEqual(old_output.read_text(encoding='utf-8'), 'previous build',
+                         'a source preflight failure must preserve the previous build')
+
+
+class TestPageSourceSymlinkSafety(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name) / 'project'
+        pages = self.root / 'src' / 'pages'
+        (pages / 'blog').mkdir(parents=True)
+        (pages / 'blog' / 'index.html').write_text('<main>Blog index</main>', encoding='utf-8')
+        self.external = Path(self.temp.name) / 'external-pages'
+        self.external.mkdir()
+        (self.external / 'keep.txt').write_text('keep me', encoding='utf-8')
+
+    def test_build_rejects_a_symlinked_pages_directory(self):
+        pages = self.root / 'src' / 'pages'
+        moved = self.root / 'src' / 'pages-original'
+        pages.rename(moved)
+        try:
+            pages.symlink_to(self.external, target_is_directory=True)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f'symlinks are unavailable: {exc}')
+        with self.assertRaises(common.BuildError):
+            build._discover_pages(self.root)
+        self.assertEqual((self.external / 'keep.txt').read_text(encoding='utf-8'), 'keep me')
+
+    def test_build_rejects_a_symlinked_page_directory(self):
+        pages = self.root / 'src' / 'pages'
+        blog = pages / 'blog'
+        blog.rename(pages / 'blog-original')
+        try:
+            blog.symlink_to(self.external, target_is_directory=True)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f'symlinks are unavailable: {exc}')
+        with self.assertRaises(common.BuildError):
+            build._discover_pages(self.root)
+        self.assertEqual((self.external / 'keep.txt').read_text(encoding='utf-8'), 'keep me')
+
+
+if __name__ == '__main__':
+    unittest.main()
+
+
+class TestDistributedScripts(unittest.TestCase):
+    """The documentation runs `./legible/build.sh`; Git must record it as executable."""
+
+    def test_build_sh_is_executable_in_the_git_index(self):
+        import shutil
+        import subprocess
+        repo = HERE.parent
+        if shutil.which('git') is None or not (repo / '.git').exists():
+            self.skipTest('not a Git checkout: file modes come from the archive')
+        result = subprocess.run(['git', 'ls-files', '-s', 'legible/build.sh'], cwd=repo,
+                                capture_output=True, text=True, check=False)
+        if result.returncode != 0 or not result.stdout:
+            self.skipTest('Git could not read the index')
+        self.assertTrue(result.stdout.startswith('100755 '),
+                        f'legible/build.sh must be committed with mode 100755, got: {result.stdout.split()[0]}')

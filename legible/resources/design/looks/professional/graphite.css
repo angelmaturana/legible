@@ -1,0 +1,39 @@
+/* edition: graphite
+   summary: Graphite margin, plain sans letters.
+*/
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-header: #FFFFFF;
+  --surface-2: #ECEFED;
+  --line: #DADBDA;
+  --edge: #848685;
+  --text: #171B19;
+  --text-soft: #454947;
+  --text-muted: #666967;
+  --accent: #2B5D4F;
+  --accent-hi: #224A3F;
+  --accent-text: #FFFFFF;
+  --info-soft: #2F5674;
+  --success: #22643F;
+  --warn: #7D4B10;
+  --glow-1: #ECEFED;
+  --glow-2: #FFFFFF;
+  --bg-alt: #ECEFED;
+  --nav-line: #DADBDA;
+  --overlay-1: #171B1908;
+  --overlay-2: #171B1910;
+  --font-display: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  --font-text: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  --font-label: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --header-h: 84px;
+  --deep: #1F2523;
+  --on-deep: #FFFFFF;
+  --pop: #CFDDD5;
+  --on-pop: #171B19;
+  --paper: #FFFFFF;
+  --shade: #171B192E;
+}

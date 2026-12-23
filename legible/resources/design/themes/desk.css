@@ -1,0 +1,54 @@
+/* theme: desk
+   summary: Modern minimal, light. Warm grey paper, cotton cards lit from the left, one coral-red signal, pill
+            controls, a dark board for the trust band.
+   for: professional services, consultants, agencies, clinics, small software products
+   origin: adapted from the "Coral" theme of Hallmark (MIT, https://github.com/Nutlope/hallmark)
+   fonts: General Sans -> a geometric sans of the device (Avenir Next on Apple, Segoe UI Variable on Windows,
+          Montserrat or URW Gothic on Linux) at 600 with -0.03em tracking; Geist Mono for figures -> ui-monospace
+*/
+:root {
+  color-scheme: light;
+  --bg: #F8F4F1;
+  --bg-header: #F8F4F1;
+  --surface-2: #FDFBF8;
+  --line: #D9D3CF;
+  --edge: #8A817C;
+  --text: #1D1614;
+  --text-soft: #312926;
+  --text-muted: #5C5450;
+  --accent: #B03A2E;
+  --accent-hi: #8F2A20;
+  --accent-text: #FDFBF8;
+  --info-soft: #5C5450;
+  --success: #8F2A20;
+  --warn: #8F2A20;
+  --glow-1: #F1ECE8;
+  --glow-2: #F8F4F1;
+  --bg-alt: #F1ECE8;
+  --nav-line: #D9D3CF;
+  --overlay-1: #1D161408;
+  --overlay-2: #1D16140F;
+  --coral: #EF8B7B;
+  --card-shadow: #1D16141F;
+  --font-display: "Avenir Next", Avenir, "Segoe UI Variable Display", Montserrat, "URW Gothic", "Inter Display", system-ui, sans-serif;
+  --font-text: "Avenir Next", Avenir, "Segoe UI Variable Text", "Segoe UI", Montserrat, Inter, system-ui, sans-serif;
+  --font-label: ui-monospace, "SF Mono", Menlo, Consolas, "JetBrains Mono", "DejaVu Sans Mono", monospace;
+  --r-sm: 999px;
+  --r-md: 8px;
+  --r-lg: 8px;
+}
+
+/* ---- Character ---- */
+h1, h2 { font-weight: 600; letter-spacing: -.03em; }
+h1 { line-height: 1.04; }
+h3 { font-weight: 600; letter-spacing: -.01em; }
+.eyebrow { gap: 0; color: var(--text-muted); font: 500 .9375rem/1.3 var(--font-text); letter-spacing: 0; text-transform: none; }
+.eyebrow::before { content: none; }
+.hero .lead { color: var(--text-soft); font-family: var(--font-text); font-size: clamp(1.0625rem, 1rem + .3vw, 1.25rem); }
+.section > h2 + .lead { padding-left: 0; border-left: 0; }
+.card { border-color: var(--line); box-shadow: 0 1px 0 var(--line), 6px 5px 10px -6px var(--card-shadow); }
+.card-number { font: 400 1rem/1 var(--font-label); letter-spacing: 0; color: var(--text-muted); }
+.dark-band { color: var(--bg); background: var(--text); border: 0; border-top: 4px solid var(--coral); }
+.dark-band .lead { color: var(--line); }
+.footer-nav-title { color: var(--text); font: 600 .9375rem/1.2 var(--font-text); letter-spacing: 0; text-transform: none; }
+.footer-contact-item { color: var(--accent); }

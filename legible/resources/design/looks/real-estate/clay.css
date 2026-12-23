@@ -1,0 +1,39 @@
+/* edition: clay
+   summary: Drawing on fired clay.
+*/
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-header: #FFFFFF;
+  --surface-2: #F6ECE6;
+  --line: #DEDAD8;
+  --edge: #91847F;
+  --text: #30170D;
+  --text-soft: #59453D;
+  --text-muted: #76665F;
+  --accent: #8F4022;
+  --accent-hi: #72331B;
+  --accent-text: #FFFFFF;
+  --info-soft: #2F5674;
+  --success: #22643F;
+  --warn: #7D4B10;
+  --glow-1: #F6ECE6;
+  --glow-2: #FFFFFF;
+  --bg-alt: #F6ECE6;
+  --nav-line: #DEDAD8;
+  --overlay-1: #30170D08;
+  --overlay-2: #30170D10;
+  --font-display: "Hoefler Text", Constantia, "Palatino Linotype", Palatino, Georgia, serif;
+  --font-text: "Gill Sans Nova", "Gill Sans", "Gill Sans MT", Calibri, "Trebuchet MS", sans-serif;
+  --font-label: "Gill Sans Nova", "Gill Sans", "Gill Sans MT", Calibri, "Trebuchet MS", sans-serif;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --header-h: 84px;
+  --deep: #7B3A22;
+  --on-deep: #FFFFFF;
+  --pop: #F3D2BC;
+  --on-pop: #30170D;
+  --paper: #FFFFFF;
+  --shade: #30170D2E;
+}

@@ -1,0 +1,41 @@
+/* edition: night
+   summary: Midnight blue with pale blue marks.
+*/
+:root {
+  color-scheme: dark;
+  --bg: #0E1630;
+  --bg-header: #0E1630;
+  --surface-2: #182243;
+  --line: #323950;
+  --edge: #73798B;
+  --text: #EEF1FA;
+  --text-soft: #C1C5D2;
+  --text-muted: #999EAD;
+  --accent: #9DBDFF;
+  --accent-hi: #B1CAFF;
+  --accent-text: #0E1630;
+  --info-soft: #A9C7E8;
+  --success: #8FD3A8;
+  --warn: #F0C26B;
+  --glow-1: #182243;
+  --glow-2: #0E1630;
+  --bg-alt: #182243;
+  --nav-line: #323950;
+  --overlay-1: #EEF1FA08;
+  --overlay-2: #EEF1FA10;
+  --font-display: Didot, "Bodoni 72", "Bodoni MT", "Playfair Display", Georgia, serif;
+  --font-text: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --font-label: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --header-h: 84px;
+  --deep: #EEF1FA;
+  --on-deep: #0E1630;
+  --pop: #9DBDFF;
+  --on-pop: #0E1630;
+  --paper: #182243;
+  --shade: #0000002E;
+  --film: #070B1A;
+  --film-text: #9DBDFF;
+}

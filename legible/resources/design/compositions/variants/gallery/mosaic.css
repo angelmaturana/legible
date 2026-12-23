@@ -1,0 +1,10 @@
+/* variant: mosaic
+   shape: media
+   summary: The first photograph across the whole width, the next ones side by side under it.
+*/
+@media (min-width: 768px) {
+  .gallery--mosaic .gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gallery--mosaic .gallery-item:first-child { grid-column: 1 / -1; }
+  .gallery--mosaic .gallery-item:first-child img { aspect-ratio: 21 / 9; }
+}
+.gallery--mosaic .gallery-item img { height: auto; aspect-ratio: 4 / 3; object-fit: cover; }

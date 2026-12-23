@@ -1,0 +1,39 @@
+/* edition: forest
+   summary: Drawing on deep green.
+*/
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-header: #FFFFFF;
+  --surface-2: #EBF0EB;
+  --line: #D9DCDB;
+  --edge: #7C8883;
+  --text: #10261D;
+  --text-soft: #40514A;
+  --text-muted: #5C6B65;
+  --accent: #1C5B45;
+  --accent-hi: #164937;
+  --accent-text: #FFFFFF;
+  --info-soft: #2F5674;
+  --success: #22643F;
+  --warn: #7D4B10;
+  --glow-1: #EBF0EB;
+  --glow-2: #FFFFFF;
+  --bg-alt: #EBF0EB;
+  --nav-line: #D9DCDB;
+  --overlay-1: #10261D08;
+  --overlay-2: #10261D10;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-text: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --font-label: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --header-h: 84px;
+  --deep: #12372A;
+  --on-deep: #FFFFFF;
+  --pop: #CFE2C0;
+  --on-pop: #10261D;
+  --paper: #FFFFFF;
+  --shade: #10261D2E;
+}

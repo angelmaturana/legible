@@ -1,0 +1,39 @@
+/* edition: draft
+   summary: White lines on blueprint blue.
+*/
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-header: #FFFFFF;
+  --surface-2: #EAEFF7;
+  --line: #D9DCE2;
+  --edge: #7B869A;
+  --text: #0F2347;
+  --text-soft: #3F4F6C;
+  --text-muted: #5C6982;
+  --accent: #1D4F9A;
+  --accent-hi: #173F7B;
+  --accent-text: #FFFFFF;
+  --info-soft: #2F5674;
+  --success: #22643F;
+  --warn: #7D4B10;
+  --glow-1: #EAEFF7;
+  --glow-2: #FFFFFF;
+  --bg-alt: #EAEFF7;
+  --nav-line: #D9DCE2;
+  --overlay-1: #0F234708;
+  --overlay-2: #0F234710;
+  --font-display: Futura, "Century Gothic", "Avenir Next", "Trebuchet MS", sans-serif;
+  --font-text: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  --font-label: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --header-h: 84px;
+  --deep: #17407E;
+  --on-deep: #FFFFFF;
+  --pop: #F6D55C;
+  --on-pop: #0F2347;
+  --paper: #FFFFFF;
+  --shade: #0F23472E;
+}

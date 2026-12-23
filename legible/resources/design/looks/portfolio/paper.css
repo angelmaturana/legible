@@ -1,0 +1,41 @@
+/* edition: paper
+   summary: White page, black film and a yellow note.
+*/
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-header: #FFFFFF;
+  --surface-2: #F1F1EF;
+  --line: #D9D9D9;
+  --edge: #878787;
+  --text: #131313;
+  --text-soft: #424242;
+  --text-muted: #686868;
+  --accent: #B3261E;
+  --accent-hi: #8F1E18;
+  --accent-text: #FFFFFF;
+  --info-soft: #2F5674;
+  --success: #22643F;
+  --warn: #7D4B10;
+  --glow-1: #F1F1EF;
+  --glow-2: #FFFFFF;
+  --bg-alt: #F1F1EF;
+  --nav-line: #D9D9D9;
+  --overlay-1: #13131308;
+  --overlay-2: #13131310;
+  --font-display: "Franklin Gothic Medium Cond", "Franklin Gothic Demi Cond", "HelveticaNeue-CondensedBold", "Arial Narrow", "Liberation Sans Narrow", Impact, sans-serif;
+  --font-text: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  --font-label: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --header-h: 84px;
+  --deep: #131313;
+  --on-deep: #FFFFFF;
+  --pop: #FFE14A;
+  --on-pop: #131313;
+  --paper: #FFFFFF;
+  --shade: #1313132E;
+  --film: #131313;
+  --film-text: #F0C04F;
+}

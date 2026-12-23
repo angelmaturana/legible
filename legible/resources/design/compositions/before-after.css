@@ -1,0 +1,6 @@
+.before-after-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); margin-top: 24px; }
+.before-after-item { min-width: 0; margin: 0; }
+.before-after-item img { width: 100%; object-fit: cover; border: 1px solid var(--line); border-radius: var(--r-md); }
+.before-after-item figcaption { display: grid; gap: 5px; padding-top: 10px; color: var(--text-soft); font-size: .9375rem; }
+.before-after-label { color: var(--accent); font: 700 .75rem/1.2 var(--font-label); letter-spacing: .08em; text-transform: uppercase; }
+@media (max-width: 640px) { .before-after-grid { grid-template-columns: 1fr; } }

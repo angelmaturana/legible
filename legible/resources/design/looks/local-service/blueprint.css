@@ -1,0 +1,39 @@
+/* edition: blueprint
+   summary: Deep blue drawing with the installation in yellow.
+*/
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-header: #FFFFFF;
+  --surface-2: #E9EFF5;
+  --line: #D8DCDF;
+  --edge: #798592;
+  --text: #0C2238;
+  --text-soft: #3D4E60;
+  --text-muted: #5A6978;
+  --accent: #14507F;
+  --accent-hi: #104066;
+  --accent-text: #FFFFFF;
+  --info-soft: #2F5674;
+  --success: #22643F;
+  --warn: #7D4B10;
+  --glow-1: #E9EFF5;
+  --glow-2: #FFFFFF;
+  --bg-alt: #E9EFF5;
+  --nav-line: #D8DCDF;
+  --overlay-1: #0C223808;
+  --overlay-2: #0C223810;
+  --font-display: "Avenir Next Condensed", "Helvetica Neue Condensed Bold", "Arial Narrow", "Roboto Condensed", "Liberation Sans Narrow", Impact, sans-serif;
+  --font-text: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --font-label: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --header-h: 84px;
+  --deep: #0F2F50;
+  --on-deep: #FFFFFF;
+  --pop: #FFC629;
+  --on-pop: #0C2238;
+  --paper: #FFFFFF;
+  --shade: #0C22382E;
+}

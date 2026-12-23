@@ -1,0 +1,93 @@
+---
+title: Cookie Policy | {{site_name}}
+description: Draft cookie and similar-technology information for {{site_name}}. Complete from the deployed site and its actual third-party services before publication.
+robots: noindex, follow
+updated: 2026-12-13
+publish: false
+legal_page: cookie-policy
+legal_review: pending
+---
+
+<script type="application/ld+json">
+{
+    "@context": "https://schema.org",
+    "@graph": [
+        {
+            "@type": "WebPage",
+            "@id": "{{page_url}}#webpage",
+            "url": "{{page_url}}",
+            "name": "{{page_title}}",
+            "description": "{{page_description}}",
+            "inLanguage": "{{in_language}}",
+            "isPartOf": {
+                "@id": "{{site_url}}/#website"
+            },
+            "about": {
+                "@id": "{{site_url}}/#business"
+            },
+            "dateModified": "{{page_updated}}",
+            "breadcrumb": {
+                "@id": "{{page_url}}#breadcrumb"
+            }
+        },
+        {
+            "@type": "BreadcrumbList",
+            "@id": "{{page_url}}#breadcrumb",
+            "itemListElement": [
+                {
+                    "@type": "ListItem",
+                    "position": 1,
+                    "name": "{{ui_home}}",
+                    "item": "{{site_url}}/"
+                },
+                {
+                    "@type": "ListItem",
+                    "position": 2,
+                    "name": "Cookie policy"
+                }
+            ]
+        }
+    ]
+}
+</script>
+
+<main id="main">
+        <!-- SAMPLE COPY: complete this inventory from the deployed site and actual storage/consent behaviour before publication. -->
+        <section class="inner-hero page-width">
+            <h1>Cookie Policy</h1>
+            <p class="lead">Draft information about cookies and similar technologies used by {{site_name}}. The actual behaviour must be checked in the deployed site and in every relevant user flow.</p>
+            <p class="page-note">This is a working template, not legal advice. A source-code scan cannot prove that no cookies, trackers or browser storage are used.</p>
+        </section>
+
+        <section class="section legal-section page-width" aria-labelledby="technologies-title">
+            <h2 id="technologies-title">1. Cookies and similar technologies</h2>
+            <p>[CONFIRM: describe the cookies, local storage, session storage, pixels, SDKs and similar technologies actually used. Include first-party and third-party technologies.]</p>
+        </section>
+
+        <section class="section legal-section page-width" aria-labelledby="inventory-title">
+            <h2 id="inventory-title">2. Inventory</h2>
+            <p>[CONFIRM: provide an accurate inventory. For each item record its name or key, provider, purpose, category, duration, whether it is necessary, and when it is loaded.]</p>
+            <p>[CONFIRM: remove this section's placeholder only after testing the deployed site and all embedded or externally loaded services.]</p>
+        </section>
+
+        <section class="section legal-section page-width" aria-labelledby="third-party-title">
+            <h2 id="third-party-title">3. Third-party services and embedded content</h2>
+            <p>[CONFIRM: review analytics, tag managers, maps, videos, social embeds, chat, advertising, forms, booking tools and other third-party resources. Distinguish a plain link from content that loads on the page.]</p>
+        </section>
+
+        <section class="section legal-section page-width" aria-labelledby="consent-title">
+            <h2 id="consent-title">4. Consent and user controls</h2>
+            <p>[CONFIRM: explain whether consent is required, how users can accept, reject or change optional technologies, and how the site prevents those technologies from loading before the required choice. Do not claim a consent mechanism exists unless it has been implemented and tested.]</p>
+        </section>
+
+        <section class="section legal-section page-width" aria-labelledby="manage-title">
+            <h2 id="manage-title">5. Browser controls</h2>
+            <p>[CONFIRM: provide accurate information about browser controls and the effects of blocking or deleting technologies used by this site.]</p>
+        </section>
+
+        <section class="section legal-section page-width" aria-labelledby="changes-title">
+            <h2 id="changes-title">6. Updates and contact</h2>
+            <p>[CONFIRM: identify who maintains the inventory, when it was last tested and how users can ask questions.]</p>
+            <p><strong>Last reviewed:</strong> {{page_updated}}</p>
+        </section>
+    </main>

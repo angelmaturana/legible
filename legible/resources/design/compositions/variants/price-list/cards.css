@@ -1,0 +1,6 @@
+/* variant: cards
+   shape: cards
+   summary: Each item in its own box, in as many columns as fit: for a few items with longer descriptions.
+*/
+.price-list--cards .price-list-items { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--gap); max-width: none; }
+.price-list--cards .price-list-item { padding: 20px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-md); }
