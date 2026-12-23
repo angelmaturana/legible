@@ -4,7 +4,7 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
-## [2.0.0] - 2026-12-16
+## [2.0.0] - 2026-12-23
 
 The design release: twelve themes, ten page blueprints and twenty section compositions, so that sites built with `legible` no longer all look the same, plus a lossless image optimiser, a central colour-accessibility audit, publication and legal-review reports, and the Legible product website as the bundled project. Python standard library only, no client-side JavaScript, no web fonts. A site built with 1.0.x needs the changes marked **Breaking** before it builds again; [Upgrading from 1.0.x](docs/COMPATIBILITY.md#upgrading-from-10x) lists them step by step. Version 1.1.0 was prepared but never released: its changes are part of this one.
 
