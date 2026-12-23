@@ -24,7 +24,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 700; letter-spacing:
 .po-mark { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; }
 .po-index { margin: 0; padding: 0; list-style: none; border-top: 2px solid var(--text); }
 .po-index li { display: grid; gap: 4px 32px; padding: 20px max(20px, calc((100% - 1200px) / 2)); border-bottom: 1px solid var(--edge); }
-.po-index li:hover { color: var(--accent-text); background: var(--accent); }
+.po-index li:hover { color: var(--accent-text); background: var(--accent); --link: var(--accent-text); }
 .po-index h3 { margin: 0; font-size: clamp(2.3rem, 1.2rem + 4.6vw, 5.6rem); line-height: .98; letter-spacing: -.025em; }
 .po-index p { margin: 0; }
 .po-note { display: grid; gap: 28px; }

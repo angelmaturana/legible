@@ -209,6 +209,7 @@ OPTIONAL_CONTRAST_RULES = tuple(
         ('text', 'tint-a', 'Timetable text'),
         ('text', 'tint-b', 'Timetable text'),
         ('text', 'tint-c', 'Timetable text'),
+        ('text', 'tint-d', 'Timetable text'),
         ('film-text', 'film', 'Captions on film'),
     )
 )

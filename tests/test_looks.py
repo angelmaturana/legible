@@ -94,6 +94,68 @@ class TestCatalogue(unittest.TestCase):
                 if figures.search(re.sub(r'<[^>]+>', ' ', text)) and 'data-sample' not in text:
                     self.assertIn(look, ('hospitality', 'product-showcase', 'events', 'real-estate'), line)
 
+    def test_every_sample_sentence_is_marked(self):
+        """A paragraph, an answer or a title that the owner has to write carries data-sample, or is inside an element
+        that does. Section headings, questions and the labels of a form are copy that can stay as it is."""
+        labels = {'{{site_name}}', 'Estimate', 'Work to do', 'Materials', 'Labour', 'Tax', 'Total', 'Approved by', '€',
+                  'Engagement letter', 'The client', 'Call and tell us', 'We answer the phone',
+                  'Before', 'With the product', 'What it does not do'}
+
+        class Unmarked(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.open, self.found = [], set()
+
+            def handle_starttag(self, tag, attrs):
+                if tag not in VOID:
+                    self.open.append((tag, 'data-sample' in dict(attrs)))
+
+            def handle_endtag(self, tag):
+                if tag not in VOID:
+                    self.open.pop()
+
+            def handle_data(self, data):
+                tags = {tag for tag, _ in self.open}
+                if data.strip() and not any(marked for _, marked in self.open) and not tags & {'a', 'svg'} \
+                        and tags & {'p', 'dd', 'h1', 'h3'}:
+                    self.found.add(data.strip())
+
+        for look, language, material, art, form in every_version():
+            if language == 'en':
+                page = Unmarked()
+                page.feed(looks.render(look, language, material, art, form=form))
+                self.assertEqual(page.found - labels, set(), look)
+
+    def test_links_follow_the_ground_they_sit_on(self):
+        """A rule that changes the ground of a text says the colour of its links and focus outline (`--link`)."""
+        for path in sorted((design.CATALOGUE / 'looks').rglob('*.css')):
+            if path.name not in ('look.css', 'frame.css') and not path.name.startswith('form-'):
+                continue
+            for selectors, declared in accessibility._css_rules(path.read_text(encoding='utf-8')):
+                selector = ', '.join(selectors)
+                if re.search(r'button|nav-link|\.ho-go|\.dark-band|^main:not\(\.look\)', selector):
+                    continue    # a control, or a ground whose links have a rule in frame.css
+                with self.subTest(file=f'{path.parent.name}/{path.name}', selector=selector):
+                    if 'color' in declared and 'background' in declared:
+                        ground = re.search(r'--(deep|pop)\)', declared['background'])
+                        self.assertEqual(declared.get('--link'), f'var(--on-{ground.group(1)})' if ground
+                                         else declared.get('--link') or 'missing')
+                    self.assertNotRegex(selector, r'\.(?!look\b|ls-)[\w-]+ (p|dd) a$', 'the ground sets --link instead')
+
+    def test_the_four_subjects_have_a_colour_of_their_own(self):
+        rules = looks.read_look('education')['rules']
+        for edition in looks.read_look('education')['editions']:
+            values = dict(looks.read_edition('education', edition)[0])
+            tints = [values[f'--tint-{letter}'] for letter in 'abcd']
+            self.assertEqual(len({*tints, values['--bg'], values['--surface-2']}), 6, edition)
+        for letter in 'abcd':
+            self.assertIn(f'.look .ed-{letter} {{ color: var(--text); background: var(--tint-{letter});', rules)
+
+    def test_the_ticket_is_one_column_on_a_phone(self):
+        rules = looks.read_look('events')['rules']
+        self.assertIn('@media (min-width: 600px) { .lk .ev-ticket dl { grid-template-columns: repeat(3', rules)
+        self.assertEqual(rules.count('.ev-ticket dl {'), 2)
+
     def test_every_edition_passes_the_contrast_audit(self):
         for look in looks.look_names():
             for edition, form in ((e, f) for e in looks.read_look(look)['editions'] for f in looks.read_look(look)['forms']):
@@ -281,6 +343,19 @@ class TestCommand(unittest.TestCase):
         self.page.write_text(text.replace('900 000 000', '961 234 567'), encoding='utf-8')
         self.assertFalse([item for item in check_site._prelaunch_pages(self.root)
                           if item[0].endswith('pages/index.html')])
+
+    def test_a_sample_sentence_left_behind_blocks_after_the_comments_are_gone(self):
+        self.set_site(language='es')
+        for look, sentence in (('product-showcase', 'Qué haces, con qué material y dónde lo haces.'),
+                               ('professional', 'Los documentos que preparáis y los trámites que hacéis por el cliente.')):
+            looks.apply_look(self.root, look, replace=True)
+            text = re.sub(r'\s*<!-- SAMPLE COPY.*?-->', '', self.page.read_text(encoding='utf-8'))
+            # Everything else is written: only the element with the forgotten sentence keeps its mark.
+            text = re.sub(r' data-sample(?: data-fill="\w+")?(?!>' + re.escape(sentence) + ')', '', text)
+            self.page.write_text(text.replace('900 000 000', '961 234 567'), encoding='utf-8')
+            found = [item[1] for item in check_site._prelaunch_pages(self.root) if item[0].endswith('pages/index.html')]
+            self.assertEqual(len(found), 1, found)
+            self.assertIn(sentence, found[0])
 
 
 class TestProposals(unittest.TestCase):

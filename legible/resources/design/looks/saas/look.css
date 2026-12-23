@@ -25,7 +25,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 650; letter-spacing:
 .lk.sa-week ul { margin-top: 44px; }
 .sa-week ul { display: grid; gap: 14px; }
 .sa-week li { padding: 24px 0; border-top: 2px solid var(--text); }
-.sa-week .sa-after { padding: 26px 24px 32px; color: var(--on-pop); background: var(--pop); border: 0; border-radius: 14px; }
+.sa-week .sa-after { padding: 26px 24px 32px; color: var(--on-pop); background: var(--pop); --link: var(--on-pop); border: 0; border-radius: 14px; }
 .sa-week h3 { font-size: 1.75rem; }
 .sa-week .sa-after h3 { font-size: clamp(2rem, 1.5rem + 1.6vw, 3rem); }
 .lk.sa-week li p { margin-top: 10px; font-size: 1.125rem; }
@@ -38,9 +38,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 650; letter-spacing:
 .lk.sa-sheet dl { margin-top: 40px; }
 .sa-sheet dl > div { padding: 18px 0; border-top: 1px solid var(--on-deep); }
 .sa-sheet dd { margin-top: 4px; font: 600 clamp(1.4rem, 1.2rem + .9vw, 2rem)/1.15 var(--font-display); letter-spacing: -.025em; }
-.sa-end { display: grid; gap: 28px; color: var(--on-pop); background: var(--pop); }
-.sa-end p a { color: var(--on-pop); }
-.sa-end :focus-visible { outline-color: var(--on-pop); }
+.sa-end { display: grid; gap: 28px; color: var(--on-pop); background: var(--pop); --link: var(--on-pop); }
 .sa-end h2 { font-size: clamp(2.9rem, 1.6rem + 4.6vw, 6rem); line-height: .96; }
 @media (max-width: 719px) {
   .sa-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }

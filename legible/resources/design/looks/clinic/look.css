@@ -8,7 +8,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; letter-spacing:
 .cl-hero { display: grid; gap: 36px; padding-top: 44px; padding-bottom: 0; overflow: hidden; }
 .cl-say > p:first-child { font-weight: 600; }
 .cl-hero h1 { margin: 16px 0 24px; font-size: clamp(2.7rem, 1.5rem + 4vw, 5rem); line-height: 1.04; }
-.cl-cross { display: grid; place-items: center; width: 118%; margin: 0 -9% -26%; aspect-ratio: 1; color: var(--on-deep); background: var(--deep); clip-path: polygon(32% 0, 68% 0, 68% 32%, 100% 32%, 100% 68%, 68% 68%, 68% 100%, 32% 100%, 32% 68%, 0 68%, 0 32%, 32% 32%); text-align: center; }
+.cl-cross { display: grid; place-items: center; width: 118%; margin: 0 -9% -26%; aspect-ratio: 1; color: var(--on-deep); background: var(--deep); --link: var(--on-deep); clip-path: polygon(32% 0, 68% 0, 68% 32%, 100% 32%, 100% 68%, 68% 68%, 68% 100%, 32% 100%, 32% 68%, 0 68%, 0 32%, 32% 32%); text-align: center; }
 .cl-cross b { display: block; margin: 8px 0; font: 500 clamp(2.4rem, 1.2rem + 4vw, 5rem)/1 var(--font-display); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cl-cross span { display: block; font-size: 1.125rem; }
 .cl-visit ol { display: grid; margin-top: 44px; }

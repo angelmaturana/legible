@@ -1,15 +1,12 @@
 /* form: counter
    summary: The piece on the left in a round window, on the dark ground; the maker speaks before the shelf.
 */
-.pd-hero { color: var(--on-deep); background: var(--deep); }
+.pd-hero { color: var(--on-deep); background: var(--deep); --link: var(--on-deep); }
 .pd-hero .button.primary { color: var(--deep); background: var(--on-deep); border-color: var(--on-deep); }
-.pd-hero :focus-visible { outline-color: var(--on-deep); }
 .pd-stage { aspect-ratio: 1; border-radius: 50%; }
-.pd-hands { color: var(--text); background: var(--bg); }
+.pd-hands { color: var(--text); background: var(--bg); --link: initial; }
 .pd-shelfs { background: var(--surface-2); }
-.pd-end { color: var(--on-deep); background: var(--deep); }
-.pd-end p a { color: var(--on-deep); }
-.pd-end :focus-visible { outline-color: var(--on-deep); }
+.pd-end { color: var(--on-deep); background: var(--deep); --link: var(--on-deep); }
 @media (min-width: 960px) {
   .pd-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); padding-block: 64px; }
   .pd-stage { order: -1; align-self: center; width: min(100%, 72svh, 620px); height: auto; aspect-ratio: 1; margin: 0; border-radius: 50%; }

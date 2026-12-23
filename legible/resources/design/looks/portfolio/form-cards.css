@@ -1,17 +1,14 @@
 /* form: cards
    summary: The name on the bright ground, who it is before the work, and the projects as a wall of cards.
 */
-.po-hero { color: var(--on-pop); background: var(--pop); }
+.po-hero { color: var(--on-pop); background: var(--pop); --link: var(--on-pop); }
 .po-hero .button.primary { color: var(--pop); background: var(--on-pop); border-color: var(--on-pop); }
-.po-hero :focus-visible { outline-color: var(--on-pop); }
-.po-note { color: var(--text); background: var(--bg); }
+.po-note { color: var(--text); background: var(--bg); --link: initial; }
 .po-index { display: flex; flex-wrap: wrap; gap: 2px; border: 0; padding: 2px 0; background: var(--text); }
 .po-index li { flex: 1 1 100%; align-content: space-between; min-height: 170px; padding: 24px 20px; border: 0; background: var(--bg); }
 .po-index h3 { font-size: clamp(2rem, 1.4rem + 2vw, 3.4rem); }
 .po-offer { background: var(--surface-2); }
-.po-end { color: var(--on-pop); background: var(--pop); }
-.po-end p a { color: var(--on-pop); }
-.po-end :focus-visible { outline-color: var(--on-pop); }
+.po-end { color: var(--on-pop); background: var(--pop); --link: var(--on-pop); }
 .lk .po-mail { border-color: var(--on-pop); }
 @media (min-width: 720px) {
   .po-index li { flex-basis: 40%; grid-template-columns: minmax(0, 1fr); min-height: 230px; padding: 30px max(20px, 2.4vw); }

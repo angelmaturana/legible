@@ -1,15 +1,14 @@
 /* form: reception
    summary: A dark front with the cross lit on the left, the specialities on paper and the visit on the deep ground.
 */
-.cl-hero { color: var(--on-deep); background: var(--deep); }
+.cl-hero { color: var(--on-deep); background: var(--deep); --link: var(--on-deep); }
 .cl-hero .button.primary { color: var(--deep); background: var(--on-deep); border-color: var(--on-deep); }
-.cl-hero :focus-visible { outline-color: var(--on-deep); }
-.cl-cross { color: var(--on-pop); background: var(--pop); }
-.cl-care { color: var(--text); background: var(--bg); }
+.cl-cross { color: var(--on-pop); background: var(--pop); --link: var(--on-pop); }
+.cl-care { color: var(--text); background: var(--bg); --link: initial; }
 .cl-care ul, .cl-care li { border-color: var(--edge); }
 .cl-care h3 { color: var(--accent); }
 .cl-team { background: var(--surface-2); }
-.cl-visit { color: var(--on-deep); background: var(--deep); }
+.cl-visit { color: var(--on-deep); background: var(--deep); --link: var(--on-deep); }
 .cl-visit b, .cl-visit p { color: var(--on-deep); }
 .cl-visit li { border-color: var(--on-deep); }
 .cl-visit li::before, .cl-visit li:last-child::after { background: var(--on-deep); }

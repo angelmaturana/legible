@@ -1,10 +1,9 @@
 /* form: register
    summary: The heading on the board, the week under it at full width, and the subjects as a list.
 */
-.ed-hero { color: var(--on-deep); background: var(--deep); }
+.ed-hero { color: var(--on-deep); background: var(--deep); --link: var(--on-deep); }
 .ed-hero .button.primary { color: var(--deep); background: var(--on-deep); border-color: var(--on-deep); }
-.ed-hero :focus-visible { outline-color: var(--on-deep); }
-.ed-week { color: var(--text); }
+.ed-week { color: var(--text); --link: initial; }
 .ed-week caption { background: none; }
 .ed-subjects ul { display: block; padding: 0; background: var(--bg); }
 .ed-subjects li { display: grid; grid-template-columns: 112px minmax(0, 1fr); column-gap: 24px; align-items: center; padding: 14px 20px; border-top: 2px solid var(--text); }
@@ -12,12 +11,10 @@
 .ed-subjects li:first-child svg { overflow: hidden; }
 .ed-subjects h2 { align-self: end; margin: 0 0 4px; }
 .ed-subjects p { align-self: start; }
-.ed-room { color: var(--text); background: var(--surface-2); }
+.ed-room { color: var(--text); background: var(--surface-2); --link: initial; }
 .ed-plan { stroke: var(--text); }
 .ed-plan .ed-fill { fill: var(--text); }
-.ed-end { color: var(--on-deep); background: var(--deep); }
-.ed-end :focus-visible { outline-color: var(--on-deep); }
-.ed-end p a { color: var(--on-deep); }
+.ed-end { color: var(--on-deep); background: var(--deep); --link: var(--on-deep); }
 @media (min-width: 960px) {
   .ed-hero { display: block; min-height: 0; }
   .ed-say { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 0 5vw; align-items: end; padding: 64px max(20px, calc((100% - 1200px) / 2)) 56px; }

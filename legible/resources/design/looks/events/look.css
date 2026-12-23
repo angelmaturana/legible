@@ -30,11 +30,12 @@ h1, h2, h3 { font-family: var(--font-display); font-stretch: condensed; font-wei
 .look-events .lk-qa { margin-top: 36px; }
 .lk.lk-wash .lk-qa { margin-top: 36px; }
 .look-events .lk-qa dt { font-weight: 800; font-size: 2rem; font-stretch: condensed; }
-.ev-ticket { display: grid; color: var(--on-deep); background: var(--deep); }
+.ev-ticket { display: grid; color: var(--on-deep); background: var(--deep); --link: var(--on-deep); }
 .ev-ticket > div { padding: clamp(24px, 4vw, 52px); }
 .ev-ticket h2 { font-size: clamp(3.4rem, 1.8rem + 5.6vw, 7rem); line-height: .9; }
 .ev-ticket h2 + p { margin-top: 10px; font-size: 1.25rem; }
-.lk .ev-ticket dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 36px; }
+.lk .ev-ticket dl { display: grid; gap: 16px; margin-top: 36px; }
+@media (min-width: 600px) { .lk .ev-ticket dl { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .ev-ticket dd { font: 800 clamp(1.25rem, 1rem + 1.2vw, 2.1rem)/1 var(--font-display); font-stretch: condensed; }
 .ev-stub { position: relative; border-top: 5px dotted var(--pop); }
 .ev-stub::before, .ev-stub::after { content: ""; position: absolute; top: -20px; left: -18px; width: 36px; height: 36px; background: var(--pop); border-radius: 50%; }
