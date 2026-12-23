@@ -8,7 +8,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 700; letter-spacing:
 .ed-hero { display: grid; padding: 0; }
 .ed-say { padding: 48px 20px; }
 .ed-say > p:first-child { font-weight: 600; }
-.ed-hero h1 { margin: 16px 0 24px; font-size: clamp(2.9rem, 1.5rem + 4.6vw, 5.6rem); line-height: 1; }
+.ed-hero h1 { margin: 16px 0 24px; font-size: clamp(2.9rem, 1.5rem + 3.7vw, 5rem); line-height: 1; }
 .ed-week { padding: 28px 12px 36px; background: linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 24px 24px, linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 24px 24px, var(--surface-2); }
 .ed-week table { width: 100%; padding: 8px; table-layout: fixed; border-collapse: separate; border-spacing: 4px; background: var(--bg); border: 2px solid var(--text); border-radius: 14px; }
 .ed-week caption { width: fit-content; margin-bottom: 14px; padding: 4px 10px; background: var(--bg); font: 700 1.125rem/1.2 var(--font-display); text-align: left; }

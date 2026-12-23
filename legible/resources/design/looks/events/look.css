@@ -20,6 +20,7 @@ h1, h2, h3 { font-family: var(--font-display); font-stretch: condensed; font-wei
 .ev-day b { font: 800 1.9rem/1 var(--font-display); font-stretch: condensed; font-variant-numeric: tabular-nums lining-nums; }
 .ev-day h3 { font-size: clamp(1.5rem, 1.3rem + 1vw, 1.9rem); line-height: 1; }
 .ev-day p { grid-column: 2; }
+@media (max-width: 359px) { .ev-day li { grid-template-columns: minmax(0, 1fr); } .ev-day p { grid-column: 1; } }
 @media (min-width: 600px) { .ev-day li { grid-template-columns: 11rem minmax(0, 1fr); } }
 .ev-star h3, .ev-star b { font-size: clamp(2.2rem, 1.6rem + 2.8vw, 4.4rem); }
 .ev-day .ev-star { padding-block: 30px; }
