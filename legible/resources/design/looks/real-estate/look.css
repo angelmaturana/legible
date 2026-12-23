@@ -6,7 +6,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 400; letter-spacing:
 .dark-band .lead { color: var(--on-deep); }
 .dark-band .button.primary { color: var(--deep); background: var(--on-deep); border-color: var(--on-deep); }
 .re-hero { display: grid; gap: 40px; padding-top: 48px; }
-.re-hero h1 { margin: 16px 0 24px; font-size: clamp(2.9rem, 1.5rem + 4.6vw, 5.7rem); line-height: 1; }
+.re-hero h1 { margin: 16px 0 24px; font-size: clamp(2.9rem, 1.6rem + 3.7vw, 5rem); line-height: 1; }
 .lk .re-photo { width: calc(100% + 40px); max-width: none; height: 330px; margin: -48px -20px 0; }
 .re-plan { display: block; width: 100%; height: auto; overflow: visible; }
 .re-thin { fill: none; stroke: var(--on-deep); stroke-width: 1.5; opacity: .8; }
@@ -19,6 +19,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 400; letter-spacing:
 .re-w3::after { width: 84%; }
 .re-w2::after { width: 34%; }
 .re-w1::after { width: 18%; }
+.lk.re-size .lk-lead { margin-top: 14px; }
 .re-size dt { font-size: 1.1875rem; }
 .re-size dd { font: 400 clamp(2.5rem, 1.6rem + 4vw, 5.4rem)/1 var(--font-display); font-variant-numeric: lining-nums; }
 .lk.re-homes ul { margin-top: 40px; }

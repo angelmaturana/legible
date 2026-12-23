@@ -1,0 +1,25 @@
+/* form: desk
+   summary: The words on the left and the screen running off the right edge of a dark ground; the plans come second.
+*/
+.sa-hero { color: var(--on-deep); background: var(--deep); overflow: hidden; }
+.sa-hero .button.primary { color: var(--on-pop); background: var(--pop); border-color: var(--pop); }
+.sa-hero :focus-visible { outline-color: var(--on-deep); }
+.sa-week .sa-after { color: var(--on-deep); background: var(--deep); }
+.sa-sheet { color: var(--text); background: var(--surface-2); }
+.sa-sheet dl > div { border-color: var(--edge); }
+.sa-plans { background: var(--bg); }
+.sa-week { border-top: 1px solid var(--line); }
+@media (min-width: 960px) {
+  .sa-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-rows: 1fr auto auto 1fr; gap: 28px 5vw; align-items: center; min-height: min(calc(100svh - var(--header-h)), 800px); padding-block: 64px; background: var(--deep); }
+  .sa-hero h1 { grid-column: 1; grid-row: 2; font-size: clamp(3rem, 1rem + 4.2vw, 5.4rem); }
+  .sa-say { grid-column: 1; grid-row: 3; }
+  .sa-window { grid-column: 2; grid-row: 1 / -1; width: calc(100% + max(20px, (100vw - 1200px) / 2) + 40px); }
+  .lk .sa-bar { justify-content: flex-start; }
+  .sa-task { padding: 14px 12px 16px; }
+  .sa-week ul { grid-template-columns: 1.5fr 1fr 1fr; }
+  .sa-week .sa-after { order: -1; }
+  .sa-sheet { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 5vw; }
+  .lk.sa-sheet dl { margin-top: 0; }
+  .sa-end { display: block; text-align: center; }
+  .sa-end .lk-lead { margin: 28px auto 0; }
+}

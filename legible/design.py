@@ -1333,7 +1333,7 @@ def build_design_plan(blueprint_slug, theme_slug=None, catalogue=CATALOGUE, acti
             'primary_goal': blueprint['primary_goal'],
         },
         'look': looks.plan_entry(blueprint['name'], ' '.join(str((config or {}).get('site_name') or '').split()),
-                                 material, catalogue) if theme_slug is None else None,
+                                 material, catalogue, schema_type) if theme_slug is None else None,
         'theme': {
             'name': selected_theme,
             'summary': theme_fields.get('summary', ''),
@@ -1424,9 +1424,11 @@ def format_design_plan(plan):
         f'Purpose: {blueprint["summary"]}',
         'Audience: ' + ', '.join(blueprint['for']),
         f'Goal: {blueprint["primary_goal"]}',
-        *([f'Look: {plan["look"]["name"]}, {plan["look"]["edition"]} edition — {plan["look"]["summary"]}',
+        *([f'Look: {plan["look"]["name"]}, {plan["look"]["edition"]} edition, {plan["look"]["form"]} form — '
+           f'{plan["look"]["summary"]}',
            f'    {plan["look"]["command"]}',
            '    Other editions: ' + ', '.join(plan['look']['editions'][1:])
+           + '; other forms (--form): ' + ', '.join(plan['look']['forms'][1:])
            + ('; drawings (--art): ' + ', '.join(plan['look']['art']) if plan['look']['art'] else ''),
            '    It is the whole home page. The theme, header, hero and compositions below are the alternative '
            'built from pieces.'] if plan.get('look') else []),
@@ -1532,6 +1534,15 @@ def _root_tokens(css):
     return dict((name, value.strip()) for name, value in DECL_RE.findall(found.group(1))) if found else {}
 
 
+def _logo_lines(name):
+    """A name over 20 characters goes on two lines of similar length: on one it would be too small to read."""
+    words = name.split()
+    if len(name) <= 20 or len(words) < 2:
+        return [name]
+    cuts = [(' '.join(words[:cut]), ' '.join(words[cut:])) for cut in range(1, len(words))]
+    return list(min(cuts, key=lambda pair: max(map(len, pair))))
+
+
 def provisional_logo(name, text_color, accent_color, font_stack):
     """A typographic SVG logo: the name in the theme's display font and text colour, over a short accent rule.
 
@@ -1542,16 +1553,21 @@ def provisional_logo(name, text_color, accent_color, font_stack):
     if not name:
         raise Problem('site.json has no site_name to write in the logo')
     size = 64
-    width = max(2, round(len(name) * size * 0.64))
-    height = round(size * 1.5)
+    lines = _logo_lines(name)
+    height = round(size * (1.5 if len(lines) == 1 else 2.55))
+    width = max(2, round(max(map(len, lines)) * size * 0.64))
+    if len(lines) == 2:
+        width = max(width, round(height * 4.75))     # the header stays as high as with one line
+    base = height - round(size * 1.5)
     font = html_escape(font_stack.replace('"', "'"), quote=True)
+    drawn = ''.join(f'<text x="0" y="{base + round(size * 0.95) - round(size * 1.05) * (len(lines) - 1 - number)}" '
+                    f'font-family="{font}" font-size="{size}" font-weight="700" '
+                    f'fill="{html_escape(text_color, quote=True)}">{html_escape(line)}</text>'
+                    for number, line in enumerate(lines))
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="100%" height="100%" '
             f'role="img" aria-label="{html_escape(name, quote=True)}" data-legible="{PROVISIONAL_LOGO}">'
-            f'<title>{html_escape(name)}</title>'
-            f'<text x="0" y="{round(size * 0.95)}" '
-            f'font-family="{font}" font-size="{size}" font-weight="700" fill="{html_escape(text_color, quote=True)}">'
-            f'{html_escape(name)}</text>'
-            f'<rect x="0" y="{round(size * 1.2)}" width="{round(size * 1.2)}" height="{round(size * 0.12)}" '
+            f'<title>{html_escape(name)}</title>{drawn}'
+            f'<rect x="0" y="{base + round(size * 1.2)}" width="{round(size * 1.2)}" height="{round(size * 0.12)}" '
             f'fill="{html_escape(accent_color, quote=True)}"/></svg>\n')
 
 
@@ -1769,6 +1785,7 @@ def show_list(catalogue=CATALOGUE):
         print(f'  {slug}: {look["summary"]}')
         for edition in look['editions']:
             print(f'      {edition}: {looks.read_edition(slug, edition, catalogue)[1]}')
+        print(f'      forms (--form): {", ".join(look["forms"])}')
         if look['art']:
             print(f'      drawings (--art): {", ".join(look["art"])}')
     print('\nThemes (python3 -B -I legible/design.py theme <name>):')
@@ -1810,6 +1827,7 @@ def parse_args(argv):
     look = sub.add_parser('look', help='give the home page the complete design of its blueprint, in one of its editions')
     look.add_argument('name')
     look.add_argument('--edition', help="colours and lettering (default: the one that the site's name draws)")
+    look.add_argument('--form', help="how the page is composed (default: the one that the site's name draws)")
     look.add_argument('--has', action='append', default=[], metavar='MATERIAL', choices=('photo',),
                       help='photo: the owner has photographs; without it the design uses its drawings')
     look.add_argument('--art', help='which drawing, in the looks that have several (design.py list shows them)')
@@ -1990,22 +2008,22 @@ def run(args):
                   'name in entity.json, if the site name is a brand ("Marta Vidal Photography").')
         return 0
     if args.command == 'theme':
+        colour = _theme_color(root)
         changed = apply_theme(root, args.name, replace_look=args.replace_look)
-        for path in changed:
-            print(f'  wrote {path.relative_to(root).as_posix()}')
+        _print_written(root, changed, colour)
         print(f'✓ Theme {args.name} applied. Check the brand assets against the new background, '
               'then run: python3 legible/check_site.py --readiness --minify --strict')
         return 0
     if args.command == 'look':
         import looks
+        colour = _theme_color(root)
         changed, edition, rewritten = looks.apply_look(root, args.name, args.edition, args.page, args.has, args.art,
-                                                       args.replace)
-        for path in changed:
-            print(f'  wrote {path.relative_to(root.resolve()).as_posix()}')
+                                                       args.replace, form=args.form)
+        _print_written(root, changed, colour)
         print(f'✓ Look {args.name} applied, {edition} edition.'
               + (' Replace the sample text, turn every data-sample value into a confirmed fact (or take its row out), '
                  'and delete the attribute and the SAMPLE COPY comment of each finished section.' if rewritten
-                 else ' The page already wore this look: its content is unchanged.')
+                 else ' The page already wore this look: what is written there stays, and samples that site.json answers are filled.')
               + ' Then run: python3 legible/check_site.py --readiness --minify --strict')
         return 0
     if args.command == 'header':
@@ -2051,6 +2069,21 @@ def run(args):
     for page in still:
         print(f'⚠ {page.relative_to(root).as_posix()} still uses its classes: remove that section too.')
     return 0
+
+
+def _theme_color(root):
+    try:
+        return json.loads((Path(root) / 'src/data/site.json').read_text(encoding='utf-8')).get('theme_color')
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def _print_written(root, changed, colour):
+    """List the files a theme or a look wrote, and say what changed in site.json: only its theme_color."""
+    root, new = Path(root).resolve(), _theme_color(root)
+    for path in changed:
+        rel = path.relative_to(root).as_posix()
+        print(f'  wrote {rel}' + (f' (theme_color: {colour} → {new})' if rel == 'src/data/site.json' and new != colour else ''))
 
 
 def main(argv=None):

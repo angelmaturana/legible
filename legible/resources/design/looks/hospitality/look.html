@@ -1,40 +1,74 @@
 <!-- look: hospitality
      summary: The printed menu is the cover: a paper card with the dishes and prices laid over the bar, then the week as a door sign.
+     types: CafeOrCoffeeShop=cup, Bakery=cup, IceCreamShop=cup, BarOrPub=glass, Winery=glass, Brewery=glass
+     art: table, cup, glass
      editions: oxblood, bottle, ink
      material: photo
+     forms: cover, spread
+     order: hero, practical-details, concept, questions, conversion
 -->
 <main id="main" class="look look-hospitality">
 <section class="lk ho-cover" id="hero" aria-labelledby="hero-title">
 <!-- photo -->
-<img class="ho-photo" src="/images/og-image.jpg" alt="[[Stand-in image: replace it with a photograph of the food or the bar|Imagen provisional: cámbiala por una foto de la comida o de la barra]]" width="1200" height="630" fetchpriority="high" decoding="async">
+<img class="ho-photo" src="/images/og-image.jpg" alt="[[Stand-in image: replace it with a photograph of the food or the bar|Imagen provisional: cámbiala por una foto de la comida o de la barra]]" width="1200" height="630" fetchpriority="high" decoding="async" data-sample>
 <!-- /photo -->
 <!-- no-photo -->
+<!-- art: table -->
 <svg class="ho-table" viewBox="0 0 900 900" aria-hidden="true" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="430" cy="470" r="250"/><circle cx="430" cy="470" r="238"/><circle cx="430" cy="470" r="168"/><path d="M118 210v140c0 34 14 52 34 56v300c0 20 24 20 24 0V406c20-4 34-22 34-56V210M148 210v136M180 210v136"/><path d="M742 706V210c-44 40-58 130-52 250h28v246c0 20 24 20 24 0z"/><circle cx="742" cy="66" r="104"/><circle cx="742" cy="66" r="94"/><path d="M300 470a130 130 0 0 1 130-130"/></g></svg>
+<!-- /art -->
+<!-- art: cup -->
+<svg class="ho-table" viewBox="0 0 900 900" aria-hidden="true" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="430" cy="470" r="262"/><circle cx="430" cy="470" r="250"/><circle cx="430" cy="470" r="152"/><circle cx="430" cy="470" r="134"/><path d="M553 380l62-46c22-16 50 20 28 38l-62 46M430 560c-58-30-86-72-72-112 14-38 58-34 72 2 14-36 58-40 72-2 14 40-14 82-72 112zM430 560v-54M388 470c10 22 24 36 42 44 18-8 32-22 42-44"/><path d="M196 664c-30 30-74 34-92 14s-14-60 18-90 66-38 84-20 16 70-10 96zM206 654l190-190"/><circle cx="742" cy="66" r="104"/><circle cx="742" cy="66" r="94"/><path d="M700 690l84-30 30 84-84 30zM712 780l70 12-12 70-70-12z"/></g></svg>
+<!-- /art -->
+<!-- art: glass -->
+<svg class="ho-table" viewBox="0 0 900 900" aria-hidden="true" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke="currentColor" stroke-width="2.5"><path d="M300 180c-34 130-24 240 90 262 114-22 124-132 90-262zM390 442v250M300 700c30-14 150-14 180 0M288 300h204M330 236c-6 26-8 44-8 64"/><path d="M620 120h64v150c0 40 46 60 46 130v300H574V400c0-70 46-90 46-130zM620 166h64M574 440h156v150H574zM604 480h96M604 510h96M604 540h60"/><path d="M40 700h820M40 716h820"/><circle cx="150" cy="672" r="27"/><circle cx="206" cy="672" r="27"/><circle cx="178" cy="624" r="27"/><circle cx="158" cy="664" r="7"/><circle cx="214" cy="664" r="7"/><circle cx="186" cy="616" r="7"/></g></svg>
+<!-- /art -->
 <!-- /no-photo -->
 <div class="ho-card"><div class="ho-frame">
 <p class="ho-name">{{site_name}}</p>
-<h1 id="hero-title">[[Seasonal cooking, served without hurry|Cocina de temporada, servida sin prisa]]</h1>
+<!-- art: table -->
+<h1 id="hero-title" data-sample>[[Seasonal cooking, served without hurry|Cocina de temporada, servida sin prisa]]</h1>
+<!-- /art -->
+<!-- art: cup -->
+<h1 id="hero-title" data-sample>[[Coffee with time to enjoy it|Café con tiempo para tomarlo]]</h1>
+<!-- /art -->
+<!-- art: glass -->
+<h1 id="hero-title" data-sample>[[The table before dinner, and after|El aperitivo, y lo que venga después]]</h1>
+<!-- /art -->
 <h2 class="ho-menu-title">[[The menu|La carta]]</h2>
 <ul class="ho-menu">
-<li><p class="ho-dish"><span>[[Tomato toast|Tostada de tomate]]</span><span data-sample>0,00 €</span></p><p>[[Sourdough bread, grated tomato and olive oil.|Pan de masa madre, tomate rallado y aceite de oliva.]]</p></li>
-<li><p class="ho-dish"><span>[[Soup of the day|Crema del día]]</span><span data-sample>0,00 €</span></p><p>[[Made each morning with what the market has.|Hecha cada mañana con lo que hay en el mercado.]]</p></li>
-<li><p class="ho-dish"><span>[[Fish of the day|Pescado del día]]</span><span data-sample>0,00 €</span></p><p>[[Grilled, with a garnish of vegetables.|A la plancha, con verduras de guarnición.]]</p></li>
-<li><p class="ho-dish"><span>[[House cake|Tarta de la casa]]</span><span data-sample>0,00 €</span></p><p>[[Ask what we baked today.|Pregunta cuál hemos hecho hoy.]]</p></li>
+<!-- art: table -->
+<li data-sample><p class="ho-dish"><span>[[Tomato toast|Tostada de tomate]]</span><span data-sample>0,00 €</span></p><p>[[Sourdough bread, grated tomato and olive oil.|Pan de masa madre, tomate rallado y aceite de oliva.]]</p></li>
+<li data-sample><p class="ho-dish"><span>[[Soup of the day|Crema del día]]</span><span data-sample>0,00 €</span></p><p>[[Made each morning with what the market has.|Hecha cada mañana con lo que hay en el mercado.]]</p></li>
+<li data-sample><p class="ho-dish"><span>[[Fish of the day|Pescado del día]]</span><span data-sample>0,00 €</span></p><p>[[Grilled, with a garnish of vegetables.|A la plancha, con verduras de guarnición.]]</p></li>
+<li data-sample><p class="ho-dish"><span>[[House cake|Tarta de la casa]]</span><span data-sample>0,00 €</span></p><p>[[Ask what we baked today.|Pregunta cuál hemos hecho hoy.]]</p></li>
+<!-- /art -->
+<!-- art: cup -->
+<li data-sample><p class="ho-dish"><span>[[Espresso|Espresso]]</span><span data-sample>0,00 €</span></p><p>[[The coffee of the day and where it comes from.|El café del día y de dónde viene.]]</p></li>
+<li data-sample><p class="ho-dish"><span>[[Coffee with milk|Café con leche]]</span><span data-sample>0,00 €</span></p><p>[[The kinds of milk you have.|Las leches que tenéis.]]</p></li>
+<li data-sample><p class="ho-dish"><span>[[Toast|Tostada]]</span><span data-sample>0,00 €</span></p><p>[[The bread, and what goes on it.|El pan y lo que lleva encima.]]</p></li>
+<li data-sample><p class="ho-dish"><span>[[Cake of the day|Bizcocho del día]]</span><span data-sample>0,00 €</span></p><p>[[Ask which one we baked today.|Pregunta cuál hemos hecho hoy.]]</p></li>
+<!-- /art -->
+<!-- art: glass -->
+<li data-sample><p class="ho-dish"><span>[[Vermouth|Vermut]]</span><span data-sample>0,00 €</span></p><p>[[The brand, and how you serve it.|La marca y cómo lo servís.]]</p></li>
+<li data-sample><p class="ho-dish"><span>[[Glass of wine|Copa de vino]]</span><span data-sample>0,00 €</span></p><p>[[The two or three on offer today.|Los dos o tres que hay hoy.]]</p></li>
+<li data-sample><p class="ho-dish"><span>[[Spanish omelette|Tortilla]]</span><span data-sample>0,00 €</span></p><p>[[With or without onion.|Con cebolla o sin cebolla.]]</p></li>
+<li data-sample><p class="ho-dish"><span>[[Dish of the day|Plato del día]]</span><span data-sample>0,00 €</span></p><p>[[Ask what there is today.|Pregunta qué hay hoy.]]</p></li>
+<!-- /art -->
 </ul>
-<p class="ho-note">[[Prices include tax.|Precios con IVA incluido.]]</p>
+<p class="ho-note" data-sample>[[Prices include tax.|Precios con IVA incluido.]]</p>
 <a class="ho-go" href="#conversion">[[How to find us|Cómo llegar]]</a>
 </div></div>
 </section>
 <section class="lk ho-say" id="concept" aria-labelledby="concept-title">
 <!-- photo -->
-<img src="/images/og-image.jpg" alt="[[Stand-in image: replace it with a photograph of a dish|Imagen provisional: cámbiala por una foto de un plato]]" width="1200" height="630" loading="lazy" decoding="async">
+<img src="/images/og-image.jpg" alt="[[Stand-in image: replace it with a photograph of a dish|Imagen provisional: cámbiala por una foto de un plato]]" width="1200" height="630" loading="lazy" decoding="async" data-sample>
 <!-- /photo -->
 <div><h2 id="concept-title">[[One sentence about what you do differently from the place next door|Una frase sobre lo que hacéis distinto del local de al lado]]</h2>
 <p class="lk-lead">[[And a line under it that a guest can check at the table.|Y una línea debajo que el cliente pueda comprobar en la mesa.]]</p></div>
 </section>
 <section class="lk lk-deep ho-door" id="practical-details" aria-labelledby="hours-title">
 <h2 id="hours-title">[[When we open|Cuándo abrimos]]</h2>
-<ul class="ho-week">
+<ul class="ho-week" data-sample data-fill="week">
 <li class="ho-shut"><b>[[Mon|L]]</b><span data-sample>[[Closed|Cerrado]]</span></li><li><b>[[Tue|M]]</b><span data-sample>0:00 – 0:00</span></li><li><b>[[Wed|X]]</b><span data-sample>0:00 – 0:00</span></li><li><b>[[Thu|J]]</b><span data-sample>0:00 – 0:00</span></li><li><b>[[Fri|V]]</b><span data-sample>0:00 – 0:00</span></li><li><b>[[Sat|S]]</b><span data-sample>0:00 – 0:00</span></li><li><b>[[Sun|D]]</b><span data-sample>0:00 – 0:00</span></li>
 </ul>
 <p data-sample>[[The terrace, the ways to pay and the languages you speak.|La terraza, las formas de pago y los idiomas que habláis.]]</p>
@@ -45,9 +79,9 @@
 </section>
 <section class="lk lk-deep ho-place" id="conversion" aria-labelledby="conversion-title">
 <!-- photo -->
-<img src="/images/og-image.jpg" alt="[[Stand-in image: replace it with a photograph of the room or the front|Imagen provisional: cámbiala por una foto del local o de la fachada]]" width="1200" height="630" loading="lazy" decoding="async">
+<img src="/images/og-image.jpg" alt="[[Stand-in image: replace it with a photograph of the room or the front|Imagen provisional: cámbiala por una foto del local o de la fachada]]" width="1200" height="630" loading="lazy" decoding="async" data-sample>
 <!-- /photo -->
-<h2 id="conversion-title" data-sample>[[Example Street, 12|Calle de ejemplo, 12]]</h2>
+<h2 id="conversion-title" data-sample data-fill="address">[[Example Street, 12|Calle de ejemplo, 12]]</h2>
 <p class="lk-lead" data-sample>[[The neighbourhood, the nearest stop and whether there is a step at the door.|El barrio, la parada más cercana y si hay escalón en la entrada.]]</p>
 </section>
 </main>

@@ -132,7 +132,7 @@ RULES = [
      '<a class="nav-link" href="/about/" aria-current="page">About</a>', 'E', '2 elements with aria-current', ()),
     ('R39', 'index.html', MAIN_END, '<p>{{ name }}</p>' + MAIN_END, 'E', 'unrendered {{...}} marker', ()),
     ('R40', 'index.html', MAIN_END, '<p>TODO</p>' + MAIN_END, 'W', 'contains TODO or [CONFIRM', ()),
-    ('R41', 'index.html', FILLER, '', 'W', 'thin content: 13 words in <main> (< 250)', ()),
+    ('R41', 'index.html', FILLER, '', 'W', 'thin content: 13 words in <main> (< 120)', ()),
 
     # --- JSON-LD that is not a JSON value (R44, R45); R42 and R43 are the E/W helpers, not messages
     ('R44', 'index.html', '<script type="application/ld+json">', '<script type="text/plain">', 'E',
@@ -336,7 +336,7 @@ SITE_RULES = [
                           'is missing): <script type="application/ld+json> { "@context": "https:'),
       ('E', 'index.html', 'expected 1 <h1>, found 0'),
       ('E', 'index.html', 'indexable page without JSON-LD'),
-      ('W', 'index.html', 'thin content: 0 words in <main> (< 250)'),
+      ('W', 'index.html', 'thin content: 0 words in <main> (< 120)'),
       ('W', 'about/index.html', 'no inbound contextual links from other pages (menu/footer only)'),
       ('W', 'legal/index.html', 'no inbound contextual links from other pages (menu/footer only)')]),
 ]

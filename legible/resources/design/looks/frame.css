@@ -7,6 +7,7 @@
 :where(.lk) ul, :where(.lk) ol, :where(.lk) dl, :where(.lk) dd { margin: 0; padding: 0; list-style: none; }
 .lk h2 { font-size: clamp(2.1rem, 1.5rem + 2.5vw, 3.75rem); line-height: 1.04; }
 .lk h3 { font-size: 1.35rem; line-height: 1.2; }
+.lk :is(h1, h2, h3, dd) { overflow-wrap: break-word; }
 .lk img { width: 100%; height: 100%; object-fit: cover; }
 .lk .actions { margin-top: 32px; }
 .lk .button { min-height: 54px; padding-inline: 28px; font-size: 1.0625rem; }
@@ -21,9 +22,34 @@
 .lk-pop p a, .lk-pop dd a { color: var(--on-pop); }
 .lk-deep :focus-visible { outline-color: var(--on-deep); }
 .lk-pop :focus-visible { outline-color: var(--on-pop); }
+.lk h3 a { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .16em; }
+.lk .lk-reach a { display: block; }
+.lk .lk-reach a + a { margin-top: 10px; }
+.lk-deep + .lk-deep { border-top: 1px solid var(--on-deep); }
+.lk-pop + .lk-pop { border-top: 1px solid var(--on-pop); }
+.lk-wash + .lk-wash { border-top: 1px solid var(--edge); }
 .lk-qa { display: grid; gap: 32px clamp(28px, 4vw, 64px); }
 .lk-qa dt { font: 600 1.35rem/1.2 var(--font-display); margin-bottom: 10px; text-wrap: balance; }
-@media (min-width: 960px) { .lk-qa { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 960px) {
+  .lk-qa { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lk-qa:has(> :nth-child(2):last-child), .lk-qa:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (min-width: 960px) {
   .nav-link:not(:hover, :focus-visible).active { color: var(--text); background: linear-gradient(var(--accent), var(--accent)) 50% calc(100% - 6px) / calc(100% - 28px) 2px no-repeat; }
+}
+/* The other pages of the site: the heading on the deep ground of the cover, and text at a readable width. */
+main:not(.look) > .inner-hero { width: 100%; margin-bottom: clamp(12px, 2vw, 28px); padding: 12px max(20px, calc((100% - 1200px) / 2)) clamp(32px, 4.5vw, 64px); color: var(--on-deep); background: var(--deep); }
+main:not(.look) > .inner-hero h1 { max-width: 18em; font-size: clamp(2.5rem, 1.5rem + 3.6vw, 4.75rem); line-height: 1.02; }
+main:not(.look) > .inner-hero :is(p, .lead, .eyebrow, time) { max-width: 40rem; color: var(--on-deep); }
+main:not(.look) > .inner-hero .breadcrumb { margin-bottom: 20px; font-size: 1rem; }
+main:not(.look) > .inner-hero .breadcrumb :is(ol, a, a:hover, a:focus-visible, svg, span, li, li::before) { color: var(--on-deep); }
+main:not(.look) > .inner-hero :focus-visible { outline-color: var(--on-deep); }
+main:not(.look) > .section { padding-block: clamp(28px, 3.4vw, 48px); }
+main:not(.look) > .section + .section { border-top: 1px solid var(--line); }
+main:not(.look) > .section > :is(p, ul, ol) { max-width: 42rem; font-size: 1.0625rem; line-height: 1.65; }
+main:not(.look) > .section > h2 { font-size: clamp(1.6rem, 1.3rem + 1.2vw, 2.4rem); line-height: 1.1; }
+@media (min-width: 960px) {
+  main:not(.look) > .section:not(:has(> :not(h2, p, ul, ol, .actions, .button))) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); column-gap: 48px; }
+  main:not(.look) > .section:not(:has(> :not(h2, p, ul, ol, .actions, .button))) > * { grid-column: 2; }
+  main:not(.look) > .section:not(:has(> :not(h2, p, ul, ol, .actions, .button))) > h2 { grid-column: 1; grid-row: 1 / span 40; }
 }

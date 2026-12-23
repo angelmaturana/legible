@@ -1,0 +1,24 @@
+/* form: reception
+   summary: A dark front with the cross lit on the left, the specialities on paper and the visit on the deep ground.
+*/
+.cl-hero { color: var(--on-deep); background: var(--deep); }
+.cl-hero .button.primary { color: var(--deep); background: var(--on-deep); border-color: var(--on-deep); }
+.cl-hero :focus-visible { outline-color: var(--on-deep); }
+.cl-cross { color: var(--on-pop); background: var(--pop); }
+.cl-care { color: var(--text); background: var(--bg); }
+.cl-care ul, .cl-care li { border-color: var(--edge); }
+.cl-care h3 { color: var(--accent); }
+.cl-team { background: var(--surface-2); }
+.cl-visit { color: var(--on-deep); background: var(--deep); }
+.cl-visit b, .cl-visit p { color: var(--on-deep); }
+.cl-visit li { border-color: var(--on-deep); }
+.cl-visit li::before, .cl-visit li:last-child::after { background: var(--on-deep); }
+#patient-questions.lk { background: var(--bg); }
+@media (min-width: 960px) {
+  .cl-hero { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 5vw; min-height: min(calc(100svh - var(--header-h)), 720px); }
+  .cl-cross { order: -1; width: 100%; margin: 48px 0; }
+  .cl-cross b { font-size: clamp(2rem, 3vw, 3.2rem); }
+  .cl-care { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 5vw; }
+  .lk.cl-care ul { display: block; margin-top: 0; }
+  .cl-care li { display: grid; grid-template-columns: 1.2fr 1fr; gap: 32px; align-items: baseline; }
+}

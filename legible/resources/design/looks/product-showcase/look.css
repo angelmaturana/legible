@@ -18,7 +18,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; letter-spacing:
 .pd-tag::before { content: ""; position: absolute; top: 14px; left: calc(50% - 8px); width: 16px; height: 16px; border: 3px solid var(--accent); border-radius: 50%; }
 .pd-tag > p { font: 500 1.6rem/1.1 var(--font-display); }
 .lk .pd-tag dl { margin-top: 12px; }
-.pd-tag dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); font-size: .9375rem; }
+.pd-tag dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 1rem; }
 .pd-tag dd { text-align: right; }
 .lk.pd-shelfs ul { margin-top: 24px; }
 .pd-shelfs ul { display: grid; gap: 36px; }

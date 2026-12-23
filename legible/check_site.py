@@ -13,6 +13,7 @@ Exit code: 0 = OK (or development-only --allow-not-ready), 1 = blocking/technica
 """
 import argparse
 import hashlib
+import html
 import json
 import os
 import re
@@ -43,6 +44,9 @@ DESC_MIN = 70
 DESC_MAX = 160
 ALT_MAX = 125
 MIN_WORDS_INDEXABLE = 250
+# The home page of a small business is a cover (what, where, when, how to get in touch), not an article: asking it for
+# 250 words would mean padding it. Every other indexable page keeps the full minimum.
+MIN_WORDS_HOME = 120
 MIN_CONTEXTUAL_INLINKS = 1  # inbound links from the <main> of other pages
 
 OG_IMAGE_MIN_WIDTH = 1200
@@ -629,8 +633,9 @@ def rules_leftovers(ctx):
 def rules_content(ctx):
     if ctx.indexable and not ctx.is404:
         words = len(norm(' '.join(ctx.p.main_text)).split())
-        if words < MIN_WORDS_INDEXABLE:
-            ctx.W(f'thin content: {words} words in <main> (< {MIN_WORDS_INDEXABLE})')
+        minimum = MIN_WORDS_HOME if ctx.rel_file == 'index.html' else MIN_WORDS_INDEXABLE
+        if words < minimum:
+            ctx.W(f'thin content: {words} words in <main> (< {minimum})')
 
 
 def walk_nodes(obj):
@@ -1402,12 +1407,29 @@ def _prelaunch_thin(root, config, out):
         if not built.is_file():
             continue
         words = len(norm(' '.join(parse_page(built).main_text)).split())
-        if words < MIN_WORDS_INDEXABLE:
+        minimum = MIN_WORDS_HOME if rel.as_posix() == 'index.html' else MIN_WORDS_INDEXABLE
+        if words < minimum:
             found.append((page.relative_to(root).as_posix(),
-                          f'thin content: {words} words in <main> (< {MIN_WORDS_INDEXABLE}); production will index '
+                          f'thin content: {words} words in <main> (< {minimum}); production will index '
                           'this page and the validator will warn',
                           'add useful, confirmed content, or set robots: noindex in its front matter'))
     return found
+
+
+# A photograph nobody has replaced yet: the social image used as a picture, or the alt text of a catalogue stand-in.
+_STAND_IN = re.compile(r'<img\b(?=[^<>]*(?:\bsrc="/images/og-image\.jpg"|\balt="(?:Stand-in image|Imagen provisional)))[^<>]*>')
+_SAMPLE_PHONE = re.compile(r'\b900 000 000\b')
+
+
+def _sample_names(source):
+    """' (for example "900 000 000", "Days and times")': what the marked samples say, so the author knows what to ask."""
+    texts = []
+    for text in re.findall(r'<[a-z][^<>]*\sdata-sample\b[^<>]*>([^<]+)', source):
+        text = ' '.join(html.unescape(text).split())
+        if text and text not in texts:
+            texts.append(text)
+    more = f' and {len(texts) - 5} more' if len(texts) > 5 else ''
+    return ': ' + ', '.join(f'"{text}"' for text in texts[:5]) + more if texts else ''
 
 
 def _prelaunch_pages(root, out=None):
@@ -1423,7 +1445,9 @@ def _prelaunch_pages(root, out=None):
     for page in sorted(pages_root.rglob('*.html')):
         source = read_text(page)
         sample_facts = len(re.findall(r'<[a-z][^<>]*\sdata-sample\b', source))
-        if '<!-- SAMPLE COPY' not in source and not sample_facts:
+        stand_ins = len(_STAND_IN.findall(source))
+        phone = _SAMPLE_PHONE.search(re.sub(r'<[a-z][^<>]*\sdata-sample\b[^<>]*>[^<]*', '', source))
+        if '<!-- SAMPLE COPY' not in source and not sample_facts and not stand_ins and not phone:
             continue
         rel = str(page.relative_to(root))
         output_rel = page.relative_to(pages_root)
@@ -1431,10 +1455,19 @@ def _prelaunch_pages(root, out=None):
         if output_ready and not public_page:
             found.append((rel, 'the page still contains sample copy but is excluded from the built output',
                           'keep it in source as a reusable reference or remove it when no longer needed'))
-        elif '<!-- SAMPLE COPY' not in source:
-            found.append((rel, f'{sample_facts} element(s) still marked data-sample: their value is a sample, not a fact',
+            continue
+        if sample_facts:
+            found.append((rel, f'{sample_facts} element(s) still marked data-sample: their value is a sample, not a fact'
+                               + _sample_names(source),
                           'write the confirmed fact and delete the attribute, or take the element out'))
-        else:
+        if stand_ins:
+            found.append((rel, f'{stand_ins} stand-in photograph(s): the social image, or an alt text that says it is '
+                               'provisional, shown as a picture of the business',
+                          'put a real photograph with its own alt text and dimensions, or take the picture out'))
+        if phone:
+            found.append((rel, 'the page shows the sample phone 900 000 000 as if it were real',
+                          'write the owner\'s number with a tel: link, or take the element out'))
+        if '<!-- SAMPLE COPY' in source:
             found.append((rel, 'the page still contains the <!-- SAMPLE COPY --> comment and is included in the built output',
                           'replace the sample text with real content and delete the comment, or exclude the page from publication'))
     return found

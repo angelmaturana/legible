@@ -54,7 +54,8 @@ def every_version():
         for language in ('en', 'es'):
             for material in ((), ('photo',)):
                 for art in looks.read_look(look)['art'] or [None]:
-                    yield look, language, material, art
+                    for form in looks.read_look(look)['forms']:
+                        yield look, language, material, art, form
 
 
 class TestCatalogue(unittest.TestCase):
@@ -65,9 +66,9 @@ class TestCatalogue(unittest.TestCase):
         self.assertEqual(looks.validate_looks(), looks.look_names())
 
     def test_every_version_is_a_well_formed_complete_page(self):
-        for look, language, material, art in every_version():
-            with self.subTest(look=look, language=language, material=material, art=art):
-                main = looks.render(look, language, material, art)
+        for look, language, material, art, form in every_version():
+            with self.subTest(look=look, language=language, material=material, art=art, form=form):
+                main = looks.render(look, language, material, art, form=form)
                 page = _Page()
                 page.feed(main)
                 self.assertEqual((page.errors, page.open), ([], []))
@@ -87,17 +88,17 @@ class TestCatalogue(unittest.TestCase):
     def test_sample_figures_are_marked(self):
         """A price, a phone, an hour or a figure that is only a sample must be inside a data-sample element."""
         figures = re.compile(r'\b0[0:.,–]*0\b|900 000 000')
-        for look, language, material, art in every_version():
-            for line in looks.render(look, language, material, art).splitlines():
+        for look, language, material, art, form in every_version():
+            for line in looks.render(look, language, material, art, form=form).splitlines():
                 text = re.sub(r'<svg.*?</svg>', '', line)
                 if figures.search(re.sub(r'<[^>]+>', ' ', text)) and 'data-sample' not in text:
                     self.assertIn(look, ('hospitality', 'product-showcase', 'events', 'real-estate'), line)
 
     def test_every_edition_passes_the_contrast_audit(self):
         for look in looks.look_names():
-            for edition in looks.read_look(look)['editions']:
-                with self.subTest(look=look, edition=edition):
-                    css = looks.look_css(BASE_CSS, look, edition)
+            for edition, form in ((e, f) for e in looks.read_look(look)['editions'] for f in looks.read_look(look)['forms']):
+                with self.subTest(look=look, edition=edition, form=form):
+                    css = looks.look_css(BASE_CSS, look, edition, form=form)
                     report = accessibility.audit_stylesheet(css)
                     self.assertTrue(report.passed, accessibility.format_failures(report))
                     self.assertEqual(looks.current_look(css), (look, edition))
@@ -110,7 +111,7 @@ class TestCatalogue(unittest.TestCase):
         for path in (design.CATALOGUE / 'looks').rglob('*.css'):
             css = path.read_text(encoding='utf-8')
             self.assertNotRegex(css, r'@import|url\(|@font-face', path.name)
-            if path.name in ('look.css', 'frame.css'):
+            if path.name in ('look.css', 'frame.css') or path.name.startswith('form-'):
                 self.assertNotRegex(css, r'#[0-9A-Fa-f]{3,8}\b(?![^{]*\{)', path.name)
 
     def test_no_theme_hides_the_button_of_its_band(self):
@@ -183,6 +184,78 @@ class TestCommand(unittest.TestCase):
         design.add_composition(self.root, 'faq', 'src/pages/index.html', after='concept')
         self.assertIn('Preguntas frecuentes', self.page.read_text(encoding='utf-8'))
 
+    def set_site(self, **values):
+        path = self.root / 'src' / 'data' / 'site.json'
+        path.write_text(json.dumps(dict(json.loads(path.read_text(encoding='utf-8')), **values)), encoding='utf-8')
+
+    def test_what_the_site_knows_is_written_with_its_links(self):
+        self.set_site(phone_e164='+34961234567', phone_display='961 234 567', contact_email='hola@fixture-site.dev',
+                      street_address='Calle Mayor, 3', language='es', opening_hours_closed=True,
+                      opening_hours=[{'days': ['Mo', 'Tu'], 'opens': '08:00', 'closes': '14:30'},
+                                     {'days': ['Mo'], 'opens': '17:00', 'closes': '00:30'}])
+        for look in looks.look_names():
+            with self.subTest(look=look):
+                looks.apply_look(self.root, look, replace=True)
+                text = self.page.read_text(encoding='utf-8')
+                self.assertNotIn('900 000 000', text)
+                self.assertNotIn('data-fill', text)
+                if look not in ('hospitality', 'events'):
+                    self.assertIn('<a href="tel:+{{phone_digits}}">', text)
+        looks.apply_look(self.root, 'hospitality', replace=True)
+        text = self.page.read_text(encoding='utf-8')
+        self.assertIn('>Calle Mayor, 3</h2>', text)
+        self.assertIn('<li><b>L</b><span>8:00 – 14:30<br>17:00 – 0:30</span></li>', text)
+        self.assertIn('<b>D</b><span>Cerrado</span>', text)
+
+    def test_a_fact_that_arrives_later_is_filled_without_touching_the_text(self):
+        self.set_site(phone_e164='')
+        looks.apply_look(self.root, 'local-service', replace=True)
+        text = self.page.read_text(encoding='utf-8')
+        self.assertIn('data-fill="phone">900 000 000', text)
+        self.page.write_text(text.replace('First service', 'Leaks'), encoding='utf-8')
+        self.set_site(phone_e164='+34961234567')
+        self.assertFalse(looks.apply_look(self.root, 'local-service')[2])
+        text = self.page.read_text(encoding='utf-8')
+        self.assertIn('Leaks', text)
+        self.assertNotIn('900 000 000', text)
+
+    def test_a_second_form_reorders_the_page_and_is_kept_by_another_edition(self):
+        for look in looks.look_names():
+            data = looks.read_look(look)
+            self.assertEqual(len(data['forms']), 2, look)
+            first, second = (re.findall(r'<section\b[^>]*\bid="([^"]+)"', looks.render(look, form=form))
+                             for form in data['forms'])
+            self.assertEqual(sorted(first), sorted(second))
+            self.assertNotEqual(first, second)
+        looks.apply_look(self.root, 'clinic', 'sage', replace=True, form='reception')
+        looks.apply_look(self.root, 'clinic', 'azure')
+        self.assertIn('look-clinic form-reception"', self.page.read_text(encoding='utf-8'))
+        self.assertIn('.cl-care { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr)',
+                      self.css.read_text(encoding='utf-8'))
+        self.assertEqual(self.run_design('look', 'clinic', '--form', 'nope').returncode, 1)
+
+    def test_the_drawing_suits_the_schema_type(self):
+        self.assertEqual(looks.art_for('hospitality', 'CafeOrCoffeeShop'), 'cup')
+        self.assertEqual(looks.art_for('local-service', ['LocalBusiness', 'Electrician']), 'electricity')
+        self.assertIsNone(looks.art_for('hospitality', 'Restaurant'))
+        for look in looks.look_names():
+            data = looks.read_look(look)
+            self.assertLessEqual(set(data['types'].values()), set(data['art']), look)
+
+    def test_a_stand_in_photograph_blocks_publication(self):
+        looks.apply_look(self.root, 'hospitality', replace=True, material=('photo',))
+        text = self.page.read_text(encoding='utf-8')
+        self.assertEqual(text.count('<img'), len(re.findall(r'<img[^>]* data-sample>', text)))
+        bare = re.sub(r'\s*<!-- SAMPLE COPY.*?-->| data-sample| data-fill="\w+"', '', text)
+        self.page.write_text(bare, encoding='utf-8')
+        found = [item[1] for item in check_site._prelaunch_pages(self.root) if item[0].endswith('pages/index.html')]
+        self.assertTrue(any('stand-in photograph' in message for message in found), found)
+
+    def test_the_change_of_theme_color_is_said(self):
+        self.set_site(theme_color='#F7F1DF')
+        done = self.run_design('look', 'clinic', '--replace')
+        self.assertIn('theme_color: #F7F1DF → #FFFFFF', done.stdout)
+
     def test_unknown_names_are_refused(self):
         for args in (('look', 'nope'), ('look', 'clinic', '--edition', 'nope'), ('look', 'clinic', '--art', 'nope')):
             self.assertEqual(self.run_design(*args, '--replace').returncode, 1, args)
@@ -200,7 +273,12 @@ class TestCommand(unittest.TestCase):
         self.page.write_text(text, encoding='utf-8')
         found = [item for item in check_site._prelaunch_pages(self.root) if item[0].endswith('index.html')]
         self.assertTrue(any('data-sample' in item[1] for item in found), found)
-        self.page.write_text(text.replace(' data-sample', ''), encoding='utf-8')
+        text = re.sub(r' data-sample| data-fill="\w+"', '', text)
+        self.page.write_text(text, encoding='utf-8')
+        found = [item[1] for item in check_site._prelaunch_pages(self.root) if item[0].endswith('pages/index.html')]
+        self.assertEqual(len(found), 1, found)
+        self.assertIn('900 000 000', found[0])
+        self.page.write_text(text.replace('900 000 000', '961 234 567'), encoding='utf-8')
         self.assertFalse([item for item in check_site._prelaunch_pages(self.root)
                           if item[0].endswith('pages/index.html')])
 

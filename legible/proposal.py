@@ -214,7 +214,7 @@ def build_options(blueprint, theme=None, material=(), omit=None, action=None, co
 
 
 LOOK_ROLES = (('A', 'the trade', 'the complete design of this kind of business'),
-              ('B', 'the trade, another character', 'the same design in another edition: other colours and lettering'),
+              ('B', 'the trade, another character', 'the same trade composed another way: other form, order, colours and lettering'),
               ('C', 'built from pieces', 'a theme, a header, a hero and sections of the catalogue, instead of the look'))
 
 
@@ -229,21 +229,24 @@ def build_look_options(blueprint, material=(), omit=None, action=None, config=No
     pieces = dict(result['options'][0])
     data = looks.read_look(blueprint, catalogue)
     has = tuple(item for item in material if item in data['material'])
+    art = art or looks.art_for(blueprint, schema_type, catalogue)
     options = []
-    for (label, role, meaning), edition in zip(LOOK_ROLES[:2], looks.edition_order(blueprint, seed, catalogue)):
-        main = looks.render(blueprint, 'en', has, art, catalogue)
+    for (label, role, meaning), edition, form in zip(LOOK_ROLES[:2], looks.edition_order(blueprint, seed, catalogue),
+                                                    looks.form_order(blueprint, seed, catalogue)):
+        main = looks.render(blueprint, 'en', has, art, catalogue, form=form)
         layout = layouts.page_layout(main, catalogue)
         name, summary = looks.theme_name(blueprint, edition), looks.read_edition(blueprint, edition, catalogue)[1]
         options.append({
             'label': label, 'role': role, 'meaning': meaning,
-            'look': {'name': blueprint, 'edition': edition, 'summary': data['summary'], 'material': list(has), 'art': art},
+            'look': {'name': blueprint, 'edition': edition, 'summary': data['summary'], 'material': list(has), 'art': art,
+                     'form': form},
             'theme': {'name': name, 'summary': summary},
             'header': {'name': layouts.DEFAULT_HEADER, 'summary': ''},
             'hero': {'name': layout['hero'], 'summary': data['summary'], 'requires': None},
             'forms': {},
             'signature': f'{layouts.DEFAULT_HEADER} | {layout["hero"]} | '
                          + ' '.join(section['shape'] for section in layout['sections']),
-            'commands': [f'python3 -B -I legible/design.py look {blueprint} --edition {edition}'
+            'commands': [f'python3 -B -I legible/design.py look {blueprint} --edition {edition} --form {form}'
                          + ''.join(f' --has {item}' for item in has) + (f' --art {art}' if art else '') + ' --replace'],
         })
     label, role, meaning = LOOK_ROLES[2]
@@ -251,7 +254,7 @@ def build_look_options(blueprint, material=(), omit=None, action=None, config=No
     options = options[:count]
     for item in options:
         item['differs_from'] = {
-            other['label']: (['theme'] if item.get('look') and other.get('look') else list(PIECES))
+            other['label']: (['theme', 'form'] if item.get('look') and other.get('look') else list(PIECES))
             for other in options if other is not item}
     return dict(result, options=options, notes=[])
 
@@ -264,7 +267,8 @@ def format_options(result):
         lines.append("The owner's theme is kept in every option; only the form varies.")
     for option in result['options']:
         lines += ['', f'Option {option["label"]}: {option["role"]} ({option["meaning"]})',
-                  *([f'  Look: {option["look"]["name"]}, {option["look"]["edition"]} edition — '
+                  *([f'  Look: {option["look"]["name"]}, {option["look"]["edition"]} edition, '
+                     f'{option["look"]["form"]} form — '
                      f'{option["look"]["summary"]}', f'  Edition: {option["theme"]["summary"]}',
                      f'  Command: {option["commands"][0]}'] if option.get('look') else [])]
         if option.get('look'):
@@ -312,9 +316,9 @@ PREVIEW_WORDS = {
         'roles': {'A': 'safest', 'B': 'most different', 'C': 'in between'},
         'option': 'Option {label}: {role}',
         'pieces': '{theme} theme · {header} header · {hero} hero',
-        'look': '{look} look · {edition} edition',
+        'look': '{look} look · {edition} edition · {form} form',
         'nav': ('Home', 'Contact'),
-        'look_roles': {'A': 'the design of the trade', 'B': 'the same design, another character', 'C': 'built from pieces'},
+        'look_roles': {'A': 'the design of the trade', 'B': 'the same trade, composed another way', 'C': 'built from pieces'},
         'photo': 'Sample photograph',
         'write': 'this section is written with the owner.',
         'open': 'Open option {label} on its own',
@@ -335,9 +339,9 @@ PREVIEW_WORDS = {
         'roles': {'A': 'la más segura', 'B': 'la más distinta', 'C': 'entre las dos'},
         'option': 'Opción {label}: {role}',
         'pieces': 'tema {theme} · cabecera {header} · hero {hero}',
-        'look': 'diseño {look} · edición {edition}',
+        'look': 'diseño {look} · edición {edition} · forma {form}',
         'nav': ('Inicio', 'Contacto'),
-        'look_roles': {'A': 'el diseño del oficio', 'B': 'el mismo diseño con otro carácter', 'C': 'montada con piezas'},
+        'look_roles': {'A': 'el diseño del oficio', 'B': 'el mismo oficio, compuesto de otra manera', 'C': 'montada con piezas'},
         'photo': 'Foto de muestra',
         'write': 'esta sección se escribe con el dueño.',
         'open': 'Abrir la opción {label} sola',
@@ -397,13 +401,14 @@ def _preview_page(option, result, name, language):
     main = '\n'.join(body)
     if option.get('look'):
         look = option['look']
-        rendered = looks.render(look['name'], language, look['material'], look['art'], notices=False)
+        rendered = looks.render(look['name'], language, look['material'], look['art'], notices=False,
+                                form=look['form'])
         main = re.sub(r'^<main\b[^>]*>|</main>$', '', rendered).strip()
-    main_class = f' class="look look-{option["look"]["name"]}"' if option.get('look') else ''
+    main_tag = looks.main_tag(look['name'], look['form']) if option.get('look') else '<main id="main">'
     main = re.sub(r'src="/images/[^"]+"', 'src="../assets/photo.svg"', main)
     main = re.sub(r'href="/[^"#]*"', 'href="#hero"', main)
     main = main.replace('{{site_name}}', _esc(name))
-    main = re.sub(r'\{\{[a-z_]+\}\}', 'pending', main)     # build markers resolve only in a real build
+    main = re.sub(r'\{\{[a-z_]+\}\}', words['pending'].lower(), main)     # build markers resolve only in a real build
     return f'''<!doctype html>
 <html lang="{_esc(language if words is not PREVIEW_WORDS['en'] else 'en')}">
 <head>
@@ -425,7 +430,7 @@ def _preview_page(option, result, name, language):
   </ul></nav>
 </div>
 </header>
-<main id="main"{main_class}>
+{main_tag}
 {main}
 </main>
 </body>
@@ -450,7 +455,8 @@ def _preview_photo(words):
 def _preview_css(option, base_css, result):
     css = base_css
     if option.get('look'):
-        css = looks.look_css(css, option['look']['name'], option['look']['edition'])
+        css = looks.look_css(css, option['look']['name'], option['look']['edition'],
+                             form=option['look']['form'])
         report = accessibility.audit_stylesheet(css, source=f'option {option["label"]}')
         if not report.passed:
             raise design.Problem(accessibility.format_failures(report, source=f'option {option["label"]}'))
@@ -478,7 +484,7 @@ def _index_page(result, name, language='en'):
         label = option['label'].lower()
         role = _role(option, words)
         look = option.get('look')
-        pieces = (words['look'].format(look=look['name'], edition=look['edition']) if look else
+        pieces = (words['look'].format(look=look['name'], edition=look['edition'], form=look['form']) if look else
                   words['pieces'].format(theme=option['theme']['name'], header=option['header']['name'],
                                          hero=option['hero']['name']))
         cards.append(f'''<section class="option" aria-labelledby="option-{label}">
@@ -486,7 +492,7 @@ def _index_page(result, name, language='en'):
 <p>{_esc(pieces)}</p>
 <p><code>{_esc(option["signature"])}</code></p>
 <p><a href="{label}/index.html">{_esc(words["open"].format(label=option["label"]))}</a></p>
-<div class="frame"><iframe src="{label}/index.html" title="{_esc(words["frame"].format(label=option["label"]))}" loading="lazy" tabindex="-1"></iframe></div>
+<div class="frame"><iframe src="{label}/index.html" title="{_esc(words["frame"].format(label=option["label"]))}" tabindex="-1"></iframe></div>
 </section>''')
     return f'''<!doctype html>
 <html lang="{lang}">
@@ -499,12 +505,12 @@ def _index_page(result, name, language='en'):
 body {{ margin: 0; padding: 24px; color: #1b1b1b; background: #f4f4f2; font: 16px/1.5 system-ui, sans-serif; }}
 h1 {{ margin: 0 0 4px; font-size: 1.5rem; }}
 .grid {{ display: flex; flex-wrap: wrap; gap: 24px; margin-top: 24px; }}
-.option {{ box-sizing: border-box; width: 454px; max-width: 100%; padding: 16px; background: #fff; border: 1px solid #c9c9c4; border-radius: 8px; }}
+.option {{ box-sizing: border-box; width: 418px; max-width: 100%; padding: 16px; background: #fff; border: 1px solid #c9c9c4; border-radius: 8px; }}
 .option h2 {{ margin: 0 0 4px; font-size: 1.125rem; }}
 .option p {{ margin: 0 0 8px; }}
 a {{ color: #0b4f9c; }}
-.frame {{ width: 420px; max-width: 100%; height: 700px; overflow: hidden; border: 1px solid #c9c9c4; border-radius: 4px; background: #fff; }}
-.frame iframe {{ width: 1280px; height: 2134px; border: 0; transform: scale(.328); transform-origin: 0 0; }}
+.frame {{ width: 384px; max-width: 100%; height: 640px; overflow: hidden; border: 1px solid #c9c9c4; border-radius: 4px; background: #fff; }}
+.frame iframe {{ width: 1280px; height: 2134px; border: 0; transform: scale(.3); transform-origin: 0 0; }}
 </style>
 </head>
 <body>

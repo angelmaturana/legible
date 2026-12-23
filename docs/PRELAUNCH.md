@@ -38,7 +38,7 @@ Optional findings do not change the readiness state. For example, a reusable exa
 
 | Level | Meaning | Examples |
 |---|---|---|
-| **BLOCKING** | Known sample or fictitious information would be public, required core identity remains a starter value, a public page contains sample copy, or the build output cannot be audited. | Example domain/name/description, configured sample contact data, public `SAMPLE COPY`, visible `TODO` or `[CONFIRM]`, missing `dist/`. |
+| **BLOCKING** | Known sample or fictitious information would be public, required core identity remains a starter value, a public page contains sample copy, or the build output cannot be audited. | Example domain/name/description, configured sample contact data, public `SAMPLE COPY`, a `data-sample` value or stand-in photograph of a look, visible `TODO` or `[CONFIRM]`, missing `dist/`. |
 | **CONDITIONAL** | A real owner decision is needed because applicability or the primary conversion method cannot be established from the available configuration. | Location or legal identity fields still contain sample values but are not emitted in public output; no email/phone is configured and the conversion route must be confirmed. |
 | **OPTIONAL** | A reusable resource exists in source but is not part of the public output. | `src/pages/example/` still contains its reusable sample content but `dist/example/index.html` is absent. |
 

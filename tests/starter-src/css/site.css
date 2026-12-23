@@ -559,7 +559,8 @@ span.footer-contact-item, span.footer-contact-item:hover { color: inherit; text-
 }
 
 /* ---- 10. Performance: skip rendering what is below the fold --------------- */
-.site-footer { content-visibility: auto; contain-intrinsic-size: auto 560px; }
+.site-footer { content-visibility: auto; contain-intrinsic-size: auto 480px; }
+@media (min-width: 960px) { .site-footer { contain-intrinsic-size: auto 260px; } }
 
 
 /* ---- 10. Design catalogue palettes --------------------------------------- */

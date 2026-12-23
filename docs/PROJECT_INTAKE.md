@@ -206,12 +206,12 @@ python3 -B -I legible/design.py options BLUEPRINT --name "BUSINESS NAME" [--them
 It prints three options and writes static previews to `intake/previews/` (git-ignored, never built): one page per option and `index.html`, which shows them side by side:
 
 - **A, the trade:** the blueprint's *look*, the complete design of that kind of business, in the edition its name draws (the plan itself);
-- **B, another character:** the same look in another edition, with other colours and lettering;
+- **B, composed another way:** the same look in its other form, with the sections in another order and another cover, and in another edition of colours and lettering;
 - **C, built from pieces:** a theme, a header layout, a hero layout and catalogue sections, for an owner who wants something plainer or a mixture.
 
-`design.py look BLUEPRINT --edition EDITION --replace` applies A or B. With `--pieces`, or with the owner's own `--theme`, the three options are built from pieces instead: A the blueprint's first choices, B the most different from A that still fits, C as far from both as the catalogue allows.
+`design.py look BLUEPRINT --edition EDITION --form FORM --replace` applies A or B. With `--pieces`, or with the owner's own `--theme`, the three options are built from pieces instead: A the blueprint's first choices, B the most different from A that still fits, C as far from both as the catalogue allows.
 
-Option A is always the plan. The business name decides the first edition of the look, and seeds B and C among pieces of near rank: the same business always gets the same options, two businesses of the same kind get different B and C, and `--seed 2` (any text) asks for another set. The options differ in at least two of those four pieces whenever the blueprint leaves room; otherwise the output says so. With the owner's own theme or palette (`--theme`), all three keep it and only the form varies.
+Option A is always the plan. The business name decides the first edition and form of the look, and seeds B and C among pieces of near rank: the same business always gets the same options, two businesses of the same kind get different B and C, and `--seed 2` (any text) asks for another set. The options differ in at least two of those four pieces whenever the blueprint leaves room; otherwise the output says so. With the owner's own theme or palette (`--theme`), all three keep it and only the form varies.
 
 Show the options: screenshots of the three previews at desktop and mobile width when you can take them, otherwise the path of `intake/previews/index.html` for the owner to open. The owner chooses A, B or C, or mixes pieces ("the header of A with the hero of C"). Apply the choice with the option's commands (`--format json` lists them: `theme`, `header`, `hero` after writing the hero text, and `add … --variant`). When the owner asked to proceed without questions, apply option A and label the look provisional. With `legible continue`, the owner can ask for the options again: `header`, `hero` and `variant` change the form of a written site without touching its words.
 

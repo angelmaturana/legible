@@ -357,7 +357,7 @@ Every page the base ships, and every page an adapted site adds by copying `examp
 | Language | `<html lang>` = `language`; `og:locale` and `inLanguage` agree with it |
 | JSON-LD | One `@graph` per page: the main node (`/#business`), `WebSite`, and a `WebPage` or `ContactPage` plus a `BreadcrumbList` for the page itself. URLs and dates come from `{{page_url}}`/`{{page_updated}}`. `@id`s are unique. No `FAQPage` in the base (the validator still checks one if a site adds it: its visible text must match the JSON-LD). No empty field is published |
 | Structure | One `h1`, no skipped heading levels, `<main id="main">`, a skip-to-content link, `alt` and `width`/`height` on every `<img>` |
-| Links | Internal links are absolute with a trailing slash; every published page outside the menu/footer gets at least one contextual inbound link from another page's `<main>`; Home and `contact/` carry at least 250 words |
+| Links | Internal links are absolute with a trailing slash; every published page outside the menu/footer gets at least one contextual inbound link from another page's `<main>`; `contact/` carries at least 250 words and Home at least 120 |
 | Crawling | `sitemap.xml` with `loc` and `lastmod`; `robots.txt` declares the sitemap; `404.html` is `noindex, follow` with no canonical |
 | Facts | No invented number, price, hour or address published as real |
 
@@ -368,7 +368,7 @@ Every page the base ships, and every page an adapted site adds by copying `examp
 | Area | Errors | Warnings |
 |---|---|---|
 | Metadata | missing `lang`, viewport, `title`, description or `robots`; non-HTTPS or mismatched canonical; `og:url` ≠ canonical; missing `og:image` file; the 404 with a canonical or `og:url` | title/description out of range; missing `og:*`/`twitter:*`; `og:title` ≠ `<title>`; missing `og:image:alt`; `og:image` under 1200 px wide or off the 1.91:1 ratio; unusual `lang`/`og:locale`/`twitter:card` |
-| Structure | not exactly one `h1`; empty heading | first heading not `h1`; skipped level; fewer than 250 words in `<main>` of an indexable page |
+| Structure | not exactly one `h1`; empty heading | first heading not `h1`; skipped level; fewer than 250 words in `<main>` of an indexable page (120 on the home page) |
 | Images | `<img>` without `alt` | `alt` over 125 characters; missing `width`/`height`; `<img>` without `src`/`srcset` |
 | Links | broken internal link, anchor or resource; missing trailing slash; malformed `mailto:`/`tel:`; empty `href`; internal link using `http://` | external `http://` link; relative link; `target="_blank"` without `rel="noopener"`/`"noreferrer"`; no contextual inbound link |
 | Leftovers | unresolved `{{marker}}` | `TODO` or `[CONFIRM` in visible text; a URL on `example.com`/`.org`/`.net` |
@@ -412,7 +412,7 @@ The audit classifies unique source-level tasks as **blocking**, **conditional** 
 | Replace the main entity with a template | `python3 -B -I legible/design.py entity <template> [--type SchemaType]` |
 | Add the legal drafts in a language | `python3 -B -I legible/design.py legal <language> [--informational]` (`en`, `es`) |
 | Write a provisional logo | `python3 -B -I legible/design.py logo` |
-| Give the home page the complete design of its trade | `python3 -B -I legible/design.py look <blueprint> [--edition E] [--has photo] [--art A] [--replace]` |
+| Give the home page the complete design of its trade | `python3 -B -I legible/design.py look <blueprint> [--edition E] [--form F] [--has photo] [--art A] [--replace]` |
 | Deal three visual options, with previews | `python3 -B -I legible/design.py options <blueprint> [--pieces] [--name NAME] [--seed TEXT] [--has photo\|facts]… [--preview] [--format json]` |
 | Change the header layout | `python3 -B -I legible/design.py header <bar\|centered\|masthead>` |
 | Change a page's hero layout | `python3 -B -I legible/design.py hero <stack\|split\|editorial\|band> [--page P] [--drop]` |

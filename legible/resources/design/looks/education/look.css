@@ -13,17 +13,16 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 700; letter-spacing:
 .ed-week table { width: 100%; padding: 8px; table-layout: fixed; border-collapse: separate; border-spacing: 4px; background: var(--bg); border: 2px solid var(--text); border-radius: 14px; }
 .ed-week caption { width: fit-content; margin-bottom: 14px; padding: 4px 10px; background: var(--bg); font: 700 1.125rem/1.2 var(--font-display); text-align: left; }
 .ed-week th { padding: 8px 0; font: 700 1rem/1.1 var(--font-display); }
-.ed-week tr > th:first-child { width: 40px; font-size: .875rem; }
+.ed-week tr > th:first-child { width: 40px; font-size: 1rem; }
 .ed-week tbody th { vertical-align: top; }
 .ed-week td { height: clamp(58px, 8.4svh, 84px); padding: 9px 8px; vertical-align: top; background: var(--surface-2); border-radius: 7px; font: 700 clamp(.875rem, .7rem + .6vw, 1.125rem)/1.15 var(--font-display); }
 .look .ed-a { color: var(--text); background: var(--tint-a); }
 .look .ed-b { color: var(--text); background: var(--tint-b); }
 .look .ed-c { color: var(--text); background: var(--tint-c); }
 .look .ed-d { color: var(--text); background: var(--bg); }
-.ed-subjects ul { display: grid; grid-template-columns: 1fr 1fr; margin: 0; padding: 0; list-style: none; border-block: 2px solid var(--text); }
-.ed-subjects li { padding: 0 16px 28px; overflow: hidden; }
-.ed-subjects li:nth-child(even) { border-left: 2px solid var(--text); }
-.ed-subjects li:nth-child(n+3) { border-top: 2px solid var(--text); }
+.ed-subjects ul { display: flex; flex-wrap: wrap; gap: 2px; margin: 0; padding: 2px 0; list-style: none; background: var(--text); }
+/* The tiles share the whole width whatever their number: no empty cell with two, three or five subjects. */
+.ed-subjects li { flex: 1 1 40%; padding: 0 16px 28px; overflow: hidden; background: var(--bg); }
 .ed-subjects svg { display: block; width: 100%; height: clamp(160px, 20vw, 280px); overflow: visible; }
 .ed-subjects h2 { margin: 18px 0 8px; font-size: clamp(1.35rem, 1rem + 1.1vw, 2rem); overflow-wrap: anywhere; }
 .ed-subjects p { margin: 0; }
@@ -48,10 +47,9 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 700; letter-spacing:
   .ed-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); min-height: min(calc(100svh - var(--header-h)), 900px); }
   .ed-say { align-self: center; padding: 56px 4vw 56px max(20px, calc((100vw - 1200px) / 2)); }
   .ed-week { display: grid; align-items: center; padding: 40px max(32px, calc((100vw - 1200px) / 2)) 40px 4vw; }
-  .ed-subjects ul { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .ed-subjects li { padding: 0 2vw 40px; }
-  .ed-subjects li:nth-child(n+2) { border-top: 0; border-left: 2px solid var(--text); }
+  .ed-subjects li { flex-basis: 22%; padding: 0 2vw 40px; }
+  .ed-subjects ul:has(> li:nth-child(5)) li { flex-basis: 30%; }
   .ed-room { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 6vw; }
   .ed-months { grid-template-columns: repeat(10, minmax(0, 1fr)); }
-  .ed-end { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 5vw; align-items: end; }
+  .ed-end { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 5vw; align-items: end; }
 }

@@ -1,0 +1,34 @@
+/* form: register
+   summary: The heading on the board, the week under it at full width, and the subjects as a list.
+*/
+.ed-hero { color: var(--on-deep); background: var(--deep); }
+.ed-hero .button.primary { color: var(--deep); background: var(--on-deep); border-color: var(--on-deep); }
+.ed-hero :focus-visible { outline-color: var(--on-deep); }
+.ed-week { color: var(--text); }
+.ed-week caption { background: none; }
+.ed-subjects ul { display: block; padding: 0; background: var(--bg); }
+.ed-subjects li { display: grid; grid-template-columns: 112px minmax(0, 1fr); column-gap: 24px; align-items: center; padding: 14px 20px; border-top: 2px solid var(--text); }
+.ed-subjects svg { grid-row: 1 / span 2; width: 112px; height: 104px; }
+.ed-subjects li:first-child svg { overflow: hidden; }
+.ed-subjects h2 { align-self: end; margin: 0 0 4px; }
+.ed-subjects p { align-self: start; }
+.ed-room { color: var(--text); background: var(--surface-2); }
+.ed-plan { stroke: var(--text); }
+.ed-plan .ed-fill { fill: var(--text); }
+.ed-end { color: var(--on-deep); background: var(--deep); }
+.ed-end :focus-visible { outline-color: var(--on-deep); }
+.ed-end p a { color: var(--on-deep); }
+@media (min-width: 960px) {
+  .ed-hero { display: block; min-height: 0; }
+  .ed-say { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 0 5vw; align-items: end; padding: 64px max(20px, calc((100% - 1200px) / 2)) 56px; }
+  .ed-say > p:first-child { grid-column: 1 / -1; }
+  .ed-say h1 { grid-row: 2 / span 2; margin-bottom: 0; }
+  .ed-say .actions { margin-top: 24px; }
+  .ed-week { display: block; padding: 40px max(20px, calc((100% - 1200px) / 2)) 48px; }
+  .ed-week td { height: 56px; }
+  .ed-subjects li { grid-template-columns: 180px minmax(0, 1.2fr) minmax(0, 1fr); padding: 18px max(20px, calc((100% - 1200px) / 2)); }
+  .ed-subjects svg { grid-row: 1; width: 150px; height: 130px; }
+  .ed-subjects h2, .ed-subjects p { align-self: center; margin: 0; }
+  .ed-subjects h2 { font-size: clamp(2rem, 1.2rem + 2.2vw, 3.4rem); }
+  .ed-room svg { order: 2; }
+}

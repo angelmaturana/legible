@@ -10,8 +10,10 @@ The design release: twelve themes, ten page blueprints and twenty section compos
 
 ### Changed
 
-- `design.py options` starts from the blueprint's look: A and B are two of its editions and C is built from pieces. `--pieces` (or an owner's `--theme`) gives the three options built from pieces, as before. `plan` prints the look and its command.
+- `design.py options` starts from the blueprint's look: A and B are its two forms, each in its own edition, and C is built from pieces. `--pieces` (or an owner's `--theme`) gives the three options built from pieces, as before. `plan` prints the look and its command.
 - Previews use a neutral stand-in photograph instead of the site's social image, a menu with real pages instead of sections, and sample copy in the site's language.
+- The home page needs 120 words instead of 250 to pass the thin-content check; every other page still needs 250.
+- A provisional logo with a name over 20 characters is set on two lines.
 - Catalogue refinements: feature items no longer carry numbers, which suggested an order; the `location` address is large type on a rule instead of a half-empty box; the `statement` sentence no longer outgrows the page title; `saas` and `events` do not close twice; clinic, events, product-showcase and professional start from themes of their own.
 - **Breaking:** the colour-accessibility audit now runs before every build, also with `--no-validate`, and stops it before `dist/` is touched when `src/css/site.css` lacks a required token or a required pair fails its WCAG ratio. The 1.0.x base stylesheet fails it: it has no `--whatsapp-icon`, and its `--info-soft` reads at 4.13:1 over the body glow. Add the missing tokens and fix the pairs the report names (see [Upgrading from 1.0.x](docs/COMPATIBILITY.md#upgrading-from-10x)).
 - **Breaking:** the social image is `src/static/images/og-image.jpg`. The build no longer reads `og-image.png`; without the JPEG it emits a warning and leaves `og:image:width`/`og:image:height` empty, which fails `--strict`, `build.py --all` and `build.sh`. Convert the image to a 1200×630 JPEG and point the layout's `og:image` and `twitter:image` and the `image` in `entity.json` at it.
@@ -46,6 +48,12 @@ The design release: twelve themes, ten page blueprints and twenty section compos
 
 ### Added
 
+- Two forms per look (`look --form`): the second changes the cover, the order of the sections and their grounds, so two businesses of one trade need not share a composition. The name draws the form and the edition.
+- A look fills the phone, email, address and opening hours from `site.json`, with `tel:` and `mailto:` links; running it again fills what was set later and keeps the text.
+- Drawings for cafés, bars and photographers, chosen from the Schema.org type (`--art cup`, `glass`, `film`).
+- Inner pages of a site with a look have a full-width heading on the look's deep ground and text at a readable width.
+- `--prelaunch` lists the sample values left in a look, blocks its stand-in photographs and reports the sample phone.
+- `theme` and `look` say when they change `theme_color`.
 - Looks: ten complete home-page designs, one per blueprint, each drawn from an object of the trade, with three editions of colour and lettering, drawings for sites without photographs, and sample text in English and Spanish (`design.py look`). They use system fonts only and add no script or image. Values that could be taken for facts carry `data-sample`, and `--prelaunch` blocks while any is left. The contrast audit checks the pairs a look adds.
 - Compositions and heroes are inserted with their sample text in Spanish on a Spanish site (`resources/design/samples/es.json`).
 - Visual options: option A is always the plan (the name seeds only B and C); every `add` command carries `--after` so the sections keep the plan's order above the conversion; previews show a short sample action in the site's language (English or Spanish) and mark the catalogue's English sample copy; `hero` with the layout the page already has is a no-op; a rule and more air separate an editorial hero from the next section.

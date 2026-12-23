@@ -447,7 +447,7 @@
   "warnings": [
    [
     "index.html",
-    "thin content: 13 words in <main> (< 250)"
+    "thin content: 13 words in <main> (< 120)"
    ]
   ]
  },
@@ -888,7 +888,7 @@
   "warnings": [
    [
     "index.html",
-    "thin content: 0 words in <main> (< 250)"
+    "thin content: 0 words in <main> (< 120)"
    ],
    [
     "about/index.html",

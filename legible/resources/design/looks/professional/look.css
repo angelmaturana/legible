@@ -10,7 +10,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; letter-spacing:
 .pr-row ul, .pr-row ol { list-style: none; }
 .pr-margin { padding: 26px 20px; color: var(--on-deep); background: var(--deep); }
 .pr-margin h2 { font-size: clamp(1.7rem, 1.4rem + 1vw, 2.3rem); line-height: 1.1; }
-.pr-margin dt { font-size: .9375rem; }
+.pr-margin dt { font-size: 1rem; }
 .pr-margin dd { font: 500 1.3rem/1.2 var(--font-display); }
 .pr-margin > div + div { margin-top: 16px; }
 .pr-row > .pr-body { padding: 40px 20px 56px; }
@@ -34,7 +34,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; letter-spacing:
 .pr-letter dt { color: var(--text-muted); }
 .pr-letter dd { font-size: 1.1875rem; }
 .pr-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; padding-top: 88px; }
-.pr-sign span { padding-top: 8px; border-top: 1px solid var(--text); font-size: .9375rem; }
+.pr-sign span { padding-top: 8px; border-top: 1px solid var(--text); font-size: 1rem; }
 .pr-people { display: grid; gap: 32px; }
 .pr-people h3 { font-size: clamp(1.8rem, 1.4rem + 1.6vw, 2.9rem); line-height: 1.08; }
 .pr-row .pr-people p { margin-top: 8px; }

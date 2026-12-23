@@ -2,16 +2,19 @@
      summary: An installer's drawing: the wall in section with the installation in copper, services in big type, and the written estimate as the promise.
      editions: blueprint, brick, slate
      material: photo
+     forms: cover, board
+     order: hero, practical-details, services, questions, process, conversion
+     types: Plumber=plumbing, HVACBusiness=plumbing, Electrician=electricity, GeneralContractor=building, RoofingContractor=building, HousePainter=building, HomeAndConstructionBusiness=building
      art: plumbing, electricity, building
 -->
 <main id="main" class="look look-local-service">
 <section class="lk lk-deep ls-hero" id="hero" aria-labelledby="hero-title">
 <div class="ls-top"><div><p class="ls-area" data-sample>[[The town and the area you cover|La localidad y la zona que cubres]]</p>
-<h1 id="hero-title">[[We fix it, and you know the price before we start|Lo arreglamos, y sabes el precio antes de empezar]]</h1></div>
-<div class="ls-call"><p class="lk-lead">[[We look at the fault, give you a written estimate and start only when you approve it.|Vemos la avería, te damos un presupuesto por escrito y no empezamos hasta que lo apruebas.]]</p>
-<p class="ls-plate"><span>[[Call and tell us|Llama y cuéntanos]]</span><b data-sample>900 000 000</b></p></div></div>
+<h1 id="hero-title" data-sample>[[We fix it, and you know the price before we start|Lo arreglamos, y sabes el precio antes de empezar]]</h1></div>
+<div class="ls-call"><p class="lk-lead" data-sample>[[We look at the fault, give you a written estimate and start only when you approve it.|Vemos la avería, te damos un presupuesto por escrito y no empezamos hasta que lo apruebas.]]</p>
+<p class="ls-plate"><span>[[Call and tell us|Llama y cuéntanos]]</span><b data-sample data-fill="phone">900 000 000</b></p></div></div>
 <!-- photo -->
-<img class="ls-photo" src="/images/og-image.jpg" alt="[[Stand-in image: replace it with a photograph of a finished job|Imagen provisional: cámbiala por una foto de un trabajo terminado]]" width="1200" height="630" fetchpriority="high" decoding="async">
+<img class="ls-photo" src="/images/og-image.jpg" alt="[[Stand-in image: replace it with a photograph of a finished job|Imagen provisional: cámbiala por una foto de un trabajo terminado]]" width="1200" height="630" fetchpriority="high" decoding="async" data-sample>
 <!-- /photo -->
 <!-- no-photo -->
 <!-- art: plumbing -->
@@ -34,7 +37,7 @@
 </section>
 <section class="lk lk-wash ls-price" id="process" aria-labelledby="process-title">
 <div><h2 id="process-title">[[The price, in writing|El precio, por escrito]]</h2>
-<ol><li><h3>[[You tell us what is wrong|Nos cuentas qué pasa]]</h3><p>[[Send a photo and the address, so we bring the right tools.|Manda una foto y la dirección, para llevar las herramientas adecuadas.]]</p></li>
+<ol data-sample><li><h3>[[You tell us what is wrong|Nos cuentas qué pasa]]</h3><p>[[Send a photo and the address, so we bring the right tools.|Manda una foto y la dirección, para llevar las herramientas adecuadas.]]</p></li>
 <li><h3>[[We give you the price|Te damos el precio]]</h3><p>[[Materials and labour on separate lines.|Materiales y mano de obra, en líneas separadas.]]</p></li>
 <li><h3>[[We leave it working|Lo dejamos funcionando]]</h3><p>[[We test it with you before we go.|Lo probamos contigo antes de irnos.]]</p></li></ol></div>
 <div class="ls-sheet" role="img" aria-label="[[A blank estimate with lines for materials, labour, tax and total|Un presupuesto en blanco con líneas para materiales, mano de obra, IVA y total]]"><p class="ls-sheet-title">[[Estimate|Presupuesto]]</p><p><span>[[Work to do|Trabajo]]</span></p><p><span>[[Materials|Materiales]]</span><span>€</span></p><p><span>[[Labour|Mano de obra]]</span><span>€</span></p><p><span>[[Tax|IVA]]</span><span>€</span></p><p class="ls-total"><span>Total</span><span>€</span></p><p class="ls-sign"><span>[[Approved by|Aprobado por]]</span></p></div>
@@ -49,6 +52,6 @@
 <section class="lk lk-deep ls-end" id="conversion" aria-labelledby="conversion-title">
 <h2 id="conversion-title">[[Tell us what has broken|Cuéntanos qué se ha roto]]</h2>
 <p class="lk-lead">[[A photo and the address are enough to start.|Con una foto y la dirección basta para empezar.]]</p>
-<p class="ls-number" data-sample><svg viewBox="0 0 1300 250" role="img" aria-label="900 000 000"><text x="0" y="238" textLength="1300" lengthAdjust="spacingAndGlyphs">900 000 000</text></svg></p>
+<p class="ls-number" data-sample data-fill="figure"><svg viewBox="0 0 1300 250" role="img" aria-label="900 000 000"><text x="0" y="238" textLength="1300" lengthAdjust="spacingAndGlyphs">900 000 000</text></svg></p>
 </section>
 </main>

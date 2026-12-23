@@ -57,6 +57,14 @@ class ProvisionalLogo(Starter):
         self.assertGreater(width / height, 1)
         self.assertIsNone(root.find(ns + 'text').get('textLength'), 'the system font is never stretched')
 
+    def test_a_long_name_goes_on_two_lines_and_keeps_the_header_height(self):
+        svg = design.provisional_logo('Abogados Lerma y Asociados', '#111111', '#222222', 'serif')
+        root = ET.fromstring(svg)
+        lines = [node.text for node in root.findall('{http://www.w3.org/2000/svg}text')]
+        self.assertEqual(lines, ['Abogados Lerma', 'y Asociados'])
+        width, height = (float(value) for value in root.get('viewBox').split()[2:])
+        self.assertGreater(width / height, 4.5)
+
     def test_an_empty_name_is_refused(self):
         self.set_site(site_name='  ')
         with self.assertRaises(design.Problem):

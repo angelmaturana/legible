@@ -37,6 +37,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; letter-spacing:
 .cl-end dl > div { padding: 18px 0; border-top: 1px solid var(--on-pop); }
 .cl-end dd { font: 500 clamp(1.6rem, 1.2rem + 1.5vw, 2.5rem)/1.1 var(--font-display); }
 .cl-end h2 { font-size: clamp(2.8rem, 1.4rem + 5vw, 6rem); line-height: 1; }
+@media (min-width: 600px) and (max-width: 959px) { .cl-cross { width: 62%; margin: 0 -20px -14% auto; } }
 @media (min-width: 960px) {
   .cl-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3vw; min-height: min(calc(100svh - var(--header-h)), 840px); padding-top: 0; }
   .cl-say { align-self: center; padding-block: 64px; }
@@ -47,5 +48,6 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; letter-spacing:
   .cl-visit li:last-child::after { content: ""; position: absolute; top: -3px; right: 0; width: 3px; height: 20px; background: var(--accent); }
   .cl-care ul { grid-template-columns: 1fr 1fr; column-gap: 5vw; }
   .cl-team ul { grid-template-columns: 1fr 1fr; gap: 5vw; }
-  .cl-end dl { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4vw; }
+  .cl-care ul:has(> :nth-child(3):last-child), .cl-team ul:has(> :nth-child(3):last-child), .cl-team ul:has(> :nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 4vw; }
+  .cl-end dl { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4vw; }
 }

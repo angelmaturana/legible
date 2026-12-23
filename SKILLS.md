@@ -490,7 +490,7 @@ El diseño generado por IA se agrupa en unos rasgos. Son legítimos *si el encar
 
 ### 11.1 Qué impone el validador
 
-Las reglas completas (errores y warnings por área) están en [`DOCUMENTATION.md` › Validator rules](DOCUMENTATION.md); los umbrales viven como constantes en `check_site.py` (`TITLE_MIN/MAX`, `DESC_MIN/MAX`, `MIN_WORDS_INDEXABLE`, `OG_IMAGE_MIN_WIDTH`, `OG_IMAGE_RATIO`). A día de hoy: title 20–60, description 70–160, ≥ 250 palabras en las páginas indexables, `og:image` ≥ 1200 px y ratio 1,91:1. **Si cambia una constante, cambia aquí solo esta línea.** Con `--all` los warnings también fallan.
+Las reglas completas (errores y warnings por área) están en [`DOCUMENTATION.md` › Validator rules](DOCUMENTATION.md); los umbrales viven como constantes en `check_site.py` (`TITLE_MIN/MAX`, `DESC_MIN/MAX`, `MIN_WORDS_INDEXABLE`, `MIN_WORDS_HOME`, `OG_IMAGE_MIN_WIDTH`, `OG_IMAGE_RATIO`). A día de hoy: title 20–60, description 70–160, ≥ 250 palabras en las páginas indexables (120 en la portada), `og:image` ≥ 1200 px y ratio 1,91:1. **Si cambia una constante, cambia aquí solo esta línea.** Con `--all` los warnings también fallan.
 
 ### 11.2 Datos estructurados (JSON-LD)
 
