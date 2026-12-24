@@ -33,6 +33,7 @@ from reporting import Box as _Box, REPORT_BANNER
 import accessibility
 import layouts
 import legal_review
+import page_load
 
 REPO = Path(__file__).resolve().parent.parent
 OUT_DEFAULT = REPO / 'dist'
@@ -1596,12 +1597,24 @@ def _prelaunch_base_residue(root, config, out):
     return found
 
 
+def _prelaunch_page_load(root, out, site_url_override=None):
+    """Heavy images, scripts and external hosts of the built site. A missing or wrong site_url is another finding's
+    job: here it only means that no host is the site's own."""
+    try:
+        site_url = resolve_site_url(load_site_config(root), site_url_override)
+    except BuildError:
+        site_url = ''
+    return page_load.findings(out, site_url)
+
+
 def prelaunch_severity(finding):
     """Classify a finding without changing the stable public (file, message, action) tuple shape."""
     file, message, _action = finding
     if 'excluded from the built output' in message:
         return 'optional'
     if message.startswith('thin content:'):
+        return 'conditional'
+    if message.startswith(page_load.PREFIXES):
         return 'conditional'
     if message.startswith('brand file size:') or 'is a provisional logo made by design.py logo' in message:
         return 'conditional'
@@ -1667,6 +1680,7 @@ def prelaunch_findings(root, out, site_url_override=None):
     found += _prelaunch_base_residue(root, load_site_config(root), out)
     found += _prelaunch_thin(root, load_site_config(root), out)
     found += _prelaunch_entity_name(out)
+    found += _prelaunch_page_load(root, out, site_url_override)
 
     # Generated occurrences are evidence for their source-level task, not additional tasks.
     for output_file, message, action, key in _prelaunch_output(out):

@@ -63,6 +63,14 @@ A sample value detected in generated public output is **blocking**, even when th
 - Optional location/legal values may be omitted or left empty when they do not apply. If a sample value is still rendered in public output, it is promoted to a blocking finding.
 - The audit does not require phone/email for every project. The primary conversion action may use another real route, but the owner must verify it.
 
+### Page load (conditional)
+
+The audit reads the built pages and stylesheet and lists what slows down a visit or contacts another company. None of it blocks: the owner may have a reason to keep it.
+
+- **Heavy image:** an image over 200 KB that a page or the stylesheet shows. The social image (`og-image.jpg`) does not count unless a page shows it. Legible does not resize photographs: save a smaller copy with an image tool.
+- **JavaScript:** a script file, a `<script>` written in the page, an `on...` attribute or a `javascript:` address. JSON-LD is data and does not count.
+- **External resource:** any other host the browser contacts when it opens the page: fonts, stylesheets, images, maps, videos, embedded pages. An ordinary link does not count: nothing is loaded until the visitor follows it.
+
 ### Optional resources
 
 The reusable `src/pages/example/` reference page ships with `publish: false`. The build keeps the original file in the source tree but does not copy it to `dist/`, sitemap, `llms.txt`, navigation or canonical metadata. This is the intended way to keep a reusable page layout without exposing it as public sample content. Change `publish` to `true` only after replacing all sample content. A published page that still links to an excluded route (including via menus, canonical/social metadata or JSON-LD page references) fails the build with an actionable error.
