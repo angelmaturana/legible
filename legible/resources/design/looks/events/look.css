@@ -5,7 +5,7 @@ h1, h2, h3 { font-family: var(--font-display); font-stretch: condensed; font-wei
 .dark-band { color: var(--on-deep); background: var(--deep); border: 0; border-radius: 0; }
 .dark-band .lead { color: var(--on-deep); }
 .dark-band .button.primary { color: var(--deep); background: var(--on-deep); border-color: var(--on-deep); }
-.ev-hero { display: grid; gap: 24px; padding-block: 36px 40px; }
+.ev-hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding-block: 36px 40px; }
 .ev-hero h1 { font-size: clamp(2.8rem, 1.6rem + 4.4vw, 5.8rem); line-height: .92; overflow-wrap: anywhere; }
 .long-name .ev-hero h1 { font-size: min(10vw, clamp(2.8rem, 1.6rem + 4.4vw, 5.8rem)); }
 .ev-line .lk-lead { margin-top: 16px; }
@@ -17,7 +17,7 @@ h1, h2, h3 { font-family: var(--font-display); font-stretch: condensed; font-wei
 .ev-photo img { display: block; width: 100%; height: clamp(260px, 46vw, 660px); object-fit: cover; }
 .lk.ev-day ol { margin-top: 36px; }
 .ev-day ol { border-top: 4px solid var(--on-deep); }
-.ev-day li { display: grid; grid-template-columns: 6.8rem minmax(0, 1fr); gap: 4px 20px; align-items: baseline; padding: 18px 0; border-bottom: 1px solid var(--on-deep); }
+.ev-day li { display: grid; grid-template-columns: min(6.8rem, 40%) minmax(0, 1fr); gap: 4px 20px; align-items: baseline; padding: 18px 0; border-bottom: 1px solid var(--on-deep); }
 .ev-day b { font: 800 1.9rem/1 var(--font-display); font-stretch: condensed; font-variant-numeric: tabular-nums lining-nums; }
 .ev-day h3 { font-size: clamp(1.5rem, 1.3rem + 1vw, 1.9rem); line-height: 1; }
 .ev-day p { grid-column: 2; }
@@ -31,7 +31,7 @@ h1, h2, h3 { font-family: var(--font-display); font-stretch: condensed; font-wei
 .look-events .lk-qa { margin-top: 36px; }
 .lk.lk-wash .lk-qa { margin-top: 36px; }
 .look-events .lk-qa dt { font-weight: 800; font-size: 2rem; font-stretch: condensed; }
-.ev-ticket { display: grid; color: var(--on-deep); background: var(--deep); --link: var(--on-deep); }
+.ev-ticket { display: grid; grid-template-columns: minmax(0, 1fr); color: var(--on-deep); background: var(--deep); --link: var(--on-deep); }
 .ev-ticket > div { padding: clamp(24px, 4vw, 52px); }
 .ev-ticket h2 { font-size: clamp(3.4rem, 1.8rem + 5.6vw, 7rem); line-height: .9; }
 .ev-ticket h2 + p { margin-top: 10px; font-size: 1.25rem; }
@@ -53,4 +53,9 @@ h1, h2, h3 { font-family: var(--font-display); font-stretch: condensed; font-wei
   .ev-stub { display: flex; flex-direction: column; justify-content: center; border-top: 0; border-left: 5px dotted var(--pop); }
   .ev-stub::before { top: -18px; left: -20px; }
   .ev-stub::after { top: auto; bottom: -18px; left: -20px; }
+}
+/* A low window, such as a small laptop: the button is seen without moving the page. */
+@media (min-width: 960px) and (max-height: 740px) {
+  .ev-hero { gap: 18px; padding-block: 24px 28px; }
+  .ev-date svg { height: 34svh; }
 }

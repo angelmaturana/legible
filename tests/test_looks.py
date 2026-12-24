@@ -250,6 +250,10 @@ class TestCommand(unittest.TestCase):
         self.assertIn('--replace', refused.stderr)
         self.assertEqual(before, (self.page.read_bytes(), self.css.read_bytes()))
 
+    def test_the_menu_look_offers_the_way_before_the_dishes(self):
+        text = looks.render('hospitality', 'es')
+        self.assertLess(text.index('class="ho-go"'), text.index('class="ho-menu"'))
+
     def test_a_name_with_a_long_word_is_marked_so_that_its_letters_are_smaller(self):
         self.assertNotIn('long-name', looks.main_tag('portfolio', name='Marta Vidal'))
         self.assertNotIn('long-name', looks.main_tag('portfolio', name='Ana-María Gil-Ruiz'))

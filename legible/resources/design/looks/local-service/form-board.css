@@ -2,7 +2,7 @@
    summary: The drawing first, as a frieze; the trade in big type on the bright ground, and the services as a board of tiles.
 */
 .ls-hero { color: var(--on-pop); background: var(--pop); --link: var(--on-pop); padding: 0 max(20px, calc((100% - 1200px) / 2)) clamp(44px, 5vw, 76px); }
-.ls-hero .ls-wall, .lk.ls-hero .ls-photo { order: -1; height: clamp(150px, 23vw, 330px); margin-top: 0; margin-bottom: clamp(32px, 4vw, 56px); background: var(--deep); }
+.ls-hero .ls-wall, .lk.ls-hero .ls-photo { order: -1; height: min(clamp(150px, 23vw, 330px), 20svh); margin-top: 0; margin-bottom: clamp(24px, 3vw, 44px); background: var(--deep); }
 .ls-hero h1 { max-width: 11em; font-size: clamp(2.7rem, 1.2rem + 6.7vw, 8rem); }
 .lk .ls-plate { margin-top: 20px; color: var(--on-deep); background: var(--deep); --link: var(--on-deep); }
 .lk .ls-plate:has(a:focus-visible) { outline-color: var(--on-pop); }
@@ -18,6 +18,9 @@
 .ls-number text { fill: var(--on-pop); }
 #questions.lk { background: var(--surface-2); }
 @media (min-width: 960px) {
+  /* The height of the window counts too: the phone is seen without moving the page. */
+  .ls-hero h1 { max-width: 14em; font-size: clamp(3.6rem, 13svh, 8rem); }
+  .ls-hero .ls-wall, .lk.ls-hero .ls-photo { height: min(23vw, 330px, 26svh); }
   .ls-top { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .ls-call { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 48px; align-items: end; }
   .ls-jobs ul { display: flex; flex-wrap: wrap; }

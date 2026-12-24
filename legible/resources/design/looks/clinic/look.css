@@ -51,3 +51,8 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; letter-spacing:
   .cl-care ul:has(> :nth-child(3):last-child), .cl-team ul:has(> :nth-child(3):last-child), .cl-team ul:has(> :nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 4vw; }
   .cl-end dl { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4vw; }
 }
+/* A low window, such as a small laptop: the button is seen without moving the page. */
+@media (min-width: 960px) and (max-height: 740px) {
+  .cl-hero { padding-top: 28px; }
+  .cl-hero h1 { margin: 10px 0 16px; font-size: 3.6rem; }
+}

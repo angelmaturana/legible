@@ -16,7 +16,7 @@ h1, h2, h3 { font-family: var(--font-display); font-stretch: condensed; font-wei
 .lk .ls-plate:has(a:focus-visible) { outline: 3px solid var(--on-deep); outline-offset: 4px; }
 .ls-number a { display: block; }
 .ls-plate span { display: block; font-weight: 600; }
-.ls-plate b { display: block; font: 700 clamp(2.1rem, 1.4rem + 2.3vw, 3.7rem)/1 var(--font-display); font-stretch: condensed; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ls-plate b { display: block; font: 700 min(11vw, clamp(2.1rem, 1.4rem + 2.3vw, 3.7rem))/1 var(--font-display); font-stretch: condensed; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ls-wall { display: block; width: calc(100% + 40px); height: clamp(176px, 32vw, 440px); margin: 44px -20px 0; }
 .ls-thin { fill: none; stroke: var(--on-deep); stroke-width: 1.5; opacity: .72; }
 .ls-run { fill: none; stroke: var(--pop); stroke-width: 11; stroke-linejoin: round; }
@@ -33,7 +33,7 @@ h1, h2, h3 { font-family: var(--font-display); font-stretch: condensed; font-wei
 .ls-price h3 { font-size: 1.75rem; }
 .ls-sheet { padding: clamp(24px, 3vw, 44px); background: var(--paper); color: var(--text); --link: initial; box-shadow: 0 1px 0 var(--edge), 0 26px 50px var(--shade); }
 .ls-sheet p { display: flex; align-items: flex-end; justify-content: space-between; min-height: 58px; padding-bottom: 8px; border-bottom: 1px solid var(--edge); }
-.ls-sheet .ls-sheet-title { min-height: 0; border-bottom: 2px solid var(--text); font: 700 clamp(2rem, 1rem + 6vw, 2.6rem)/1 var(--font-display); font-stretch: condensed; }
+.ls-sheet .ls-sheet-title { min-height: 0; border-bottom: 2px solid var(--text); font: 700 min(12vw, clamp(2rem, 1rem + 6vw, 2.6rem))/1 var(--font-display); font-stretch: condensed; }
 .ls-sheet .ls-total { border-bottom: 0; font: 700 2rem/1 var(--font-display); font-stretch: condensed; }
 .ls-sheet .ls-sign { width: 62%; min-height: 84px; font-size: 1rem; }
 .ls-facts { padding-block: 0; }

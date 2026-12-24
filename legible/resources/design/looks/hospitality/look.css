@@ -24,7 +24,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; letter-spacing:
 .ho-dish span:last-child { white-space: nowrap; }
 .ho-menu .ho-dish + p { margin-top: 3px; line-height: 1.4; }
 .ho-note { padding: 18px 0 16px; font-size: 1rem; }
-.ho-go { display: block; margin-top: auto; padding: 15px; color: var(--accent-text); background: var(--accent); font-size: 1.125rem; }
+.ho-go { display: block; margin-top: 22px; padding: 15px; color: var(--accent-text); background: var(--accent); font-size: 1.125rem; }
 .ho-go:hover { background: var(--accent-hi); }
 .ho-say { padding: 56px 0 0; text-align: center; }
 .ho-say img { height: 360px; }

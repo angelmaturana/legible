@@ -5,7 +5,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 700; letter-spacing:
 .dark-band { color: var(--on-deep); background: var(--deep); border: 0; border-radius: 0; }
 .dark-band .lead { color: var(--on-deep); }
 .dark-band .button.primary { color: var(--deep); background: var(--on-deep); border-color: var(--on-deep); }
-.ed-hero { display: grid; padding: 0; }
+.ed-hero { display: grid; grid-template-columns: minmax(0, 1fr); padding: 0; }
 .ed-say { padding: 48px 20px; }
 .ed-say > p:first-child { font-weight: 600; }
 .ed-hero h1 { margin: 16px 0 24px; font-size: clamp(2.9rem, 1.5rem + 3.7vw, 5rem); line-height: 1; }
@@ -59,4 +59,9 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 700; letter-spacing:
   .ed-room { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 6vw; }
   .ed-months { grid-template-columns: repeat(10, minmax(0, 1fr)); }
   .ed-end { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 5vw; align-items: end; }
+}
+/* A low window, such as a small laptop: the button is seen without moving the page. */
+@media (min-width: 960px) and (max-height: 740px) {
+  .ed-say { padding-block: 32px; }
+  .ed-hero h1 { font-size: clamp(2.9rem, 4.6vw, 4rem); }
 }
