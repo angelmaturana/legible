@@ -13,6 +13,15 @@ Garden, Coral and Sticker themes. All other Legible themes, all page blueprints,
 the preview pages and the Python tooling in legible/design.py are original. Legible's implementation uses
 system fonts instead of web fonts, no JavaScript and no motion.
 
+UI UX Pro Max
+https://github.com/nextlevelbuilder/ui-ux-pro-max-skill
+MIT License.
+
+Some working habits asked of the assistant in AGENTS.md (review at more widths, a voice for the business, a record of
+design decisions) were inspired by this collection of skills. No code, data, palette or text was copied from it.
+
+The licence below is Hallmark's:
+
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
 documentation files (the "Software"), to deal in the Software without restriction, including without limitation
 the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and

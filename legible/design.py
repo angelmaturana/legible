@@ -1831,6 +1831,8 @@ def parse_args(argv):
     look.add_argument('--has', action='append', default=[], metavar='MATERIAL', choices=('photo',),
                       help='photo: the owner has photographs; without it the design uses its drawings')
     look.add_argument('--art', help='which drawing, in the looks that have several (design.py list shows them)')
+    look.add_argument('--brand', metavar='COLOUR',
+                      help='the brand colour, as "#RRGGBB", worn by the edition (kept on later runs; none takes it off)')
     look.add_argument('--page', default='src/pages/index.html', help='the page (default: src/pages/index.html)')
     look.add_argument('--replace', action='store_true', help='replace a <main> whose content is not sample copy')
     h = sub.add_parser('header', help='apply a header layout (bar is the default)')
@@ -2018,8 +2020,9 @@ def run(args):
         import looks
         colour = _theme_color(root)
         changed, edition, rewritten = looks.apply_look(root, args.name, args.edition, args.page, args.has, args.art,
-                                                       args.replace, form=args.form)
+                                                       args.replace, form=args.form, brand=args.brand)
         _print_written(root, changed, colour)
+        _print_brand(root)
         print(f'✓ Look {args.name} applied, {edition} edition.'
               + (' Replace the sample text, turn every data-sample value into a confirmed fact (or take its row out), '
                  'and delete the attribute and the SAMPLE COPY comment of each finished section.' if rewritten
@@ -2076,6 +2079,23 @@ def _theme_color(root):
         return json.loads((Path(root) / 'src/data/site.json').read_text(encoding='utf-8')).get('theme_color')
     except (OSError, ValueError, AttributeError):
         return None
+
+
+def _print_brand(root):
+    """Say which colour the links of a look take for the brand colour, and whether the exact one is seen on the page."""
+    import looks
+    css = (Path(root) / 'src/css/site.css').read_text(encoding='utf-8')
+    brand = looks.current_brand(css)
+    if not brand:
+        return
+    values = dict(looks.edition_tokens(*looks.current_look(css), brand))
+    if values['--accent'] == brand:
+        print(f'  brand colour {brand}: links and buttons use it as it is')
+        return
+    seen = values['--pop'] == brand and looks.shows_pop(looks.current_look(css)[0])
+    print(f'  brand colour {brand}: links and buttons use {values["--accent"]}, because text in {brand} would be hard '
+          'to read; ' + ('the exact colour is kept for the grounds with dark text that the form has' if seen else
+                         'this look has no ground for the exact colour, so show the owner the result first'))
 
 
 def _print_written(root, changed, colour):

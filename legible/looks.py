@@ -14,6 +14,7 @@ recognisable before anything is read. It lives in `resources/design/looks/<bluep
 
 An edition and a form are drawn from the site's name, so two bars get a different site, not the same one in another
 colour. The first form of a look is look.css itself; `order:` in look.html gives the section order of the second.
+`ground: pop` there says that the pop colour is the ground of a hero, which matters to a brand colour (brand_colour.py).
 
 and `looks/frame.css` holds what every look shares. The template has parts that depend on the material:
 `<!-- photo -->...<!-- /photo -->` and `<!-- no-photo -->...<!-- /no-photo -->` (a look must be complete without a
@@ -33,6 +34,7 @@ from pathlib import Path
 
 LEGIBLE = Path(__file__).resolve().parent
 import accessibility  # noqa: E402
+import brand_colour  # noqa: E402
 import business  # noqa: E402
 import design  # noqa: E402
 import layouts  # noqa: E402
@@ -40,6 +42,7 @@ import layouts  # noqa: E402
 PREFIX = 'look-'
 MAIN = re.compile(r'<main\b[^>]*>.*?</main>', re.S)
 BILINGUAL = re.compile(r'\[\[([^|\]]*)\|([^\]]*)\]\]')
+BRAND = re.compile(r'^/\* brand: (#[0-9A-F]{6}) \*/$', re.M)
 ART = re.compile(r'<!-- art: ([a-z-]+) -->\n(.*?)<!-- /art -->\n', re.S)
 MATERIAL = ('photo',)
 SECTION = re.compile(r'(?:<!-- photo -->\n)?<section\b.*?</section>\n(?:<!-- /photo -->\n)?', re.S)
@@ -82,7 +85,7 @@ def read_look(look, catalogue=design.CATALOGUE):
             'art': _words(fields.get('art')),
             'types': dict(item.split('=', 1) for item in _words(fields.get('types'))),
             'forms': _words(fields.get('forms')) or ['cover'],
-            'order': _words(fields.get('order'))}
+            'order': _words(fields.get('order')), 'main_pop': fields.get('ground') == 'pop'}
 
 
 def form_css(look, form, catalogue=design.CATALOGUE):
@@ -148,11 +151,43 @@ def current_look(css):
     return None
 
 
-def look_css(css, look, edition, catalogue=design.CATALOGUE, form=None):
-    """`css` wearing the look. A look brings its own header, so a header-layout block is taken out."""
+def read_brand(value):
+    """`value` as #RRGGBB in capitals. A colour that is almost white is refused: it would leave nothing to see."""
+    value = str(value).strip().upper()
+    if not brand_colour.HEX.fullmatch(value):
+        raise design.Problem(f'--brand takes one colour as "#RRGGBB" (not "{value}"), or none to take it off')
+    if brand_colour.is_light(value, brand_colour.WHITISH):
+        raise design.Problem(f'{value} is almost white, so a page cannot wear it: give the other colour of the brand')
+    return value
+
+
+def current_brand(css):
+    """The brand colour (#RRGGBB) that the look of a stylesheet wears, or None."""
+    start = css.find(design.THEME_OPEN) if current_look(css) else -1
+    found = BRAND.search(css, start, css.find(design.THEME_CLOSE, start)) if start >= 0 else None
+    return found.group(1) if found else None
+
+
+def edition_tokens(look, edition, brand=None, catalogue=design.CATALOGUE):
+    """The declarations of an edition, wearing the brand colour when there is one."""
     decls, _ = read_edition(look, edition, catalogue)
+    if not brand:
+        return decls
+    return list(brand_colour.wear(dict(decls), brand, read_look(look, catalogue)['main_pop']).items())
+
+
+def shows_pop(look, catalogue=design.CATALOGUE):
+    """Whether a look has any ground of the pop colour: a section with the shared class, or one of its own rules."""
+    return ('lk-pop' in read_look(look, catalogue)['template']
+            or 'var(--pop)' in _file(look, 'look.css', catalogue))
+
+
+def look_css(css, look, edition, catalogue=design.CATALOGUE, form=None, brand=None):
+    """`css` wearing the look. A look brings its own header, so a header-layout block is taken out."""
+    decls = edition_tokens(look, edition, brand, catalogue)
     css = design.header_css(css, layouts.DEFAULT_HEADER, '')
-    rules = '\n'.join(part for part in (read_look(look, catalogue)['rules'], form_css(look, form, catalogue)) if part)
+    rules = '\n'.join(part for part in (
+        f'/* brand: {brand} */' if brand else '', read_look(look, catalogue)['rules'], form_css(look, form, catalogue)) if part)
     return design.themed_css(css, theme_name(look, edition), decls, rules)
 
 
@@ -277,13 +312,14 @@ def _entity_type(root):
 
 
 def apply_look(root, look, edition=None, page='src/pages/index.html', material=(), art=None, replace=False,
-               catalogue=design.CATALOGUE, form=None):
+               catalogue=design.CATALOGUE, form=None, brand=None):
     """Give the home page of the project at `root` a look. Returns (written paths, edition, whether its content is new).
 
     On a page that already wears the look only the edition and the form change, what is written there stays, and the
     samples that site.json can answer by now are filled in. Otherwise the
     page's <main> is replaced: its front matter and its JSON-LD are kept, and a page with content that is not sample
-    copy is only replaced with `replace`."""
+    copy is only replaced with `replace`. `brand` (#RRGGBB) recolours the edition; without it the site keeps the brand
+    colour it already wears, if any, and 'none' takes it off."""
     root = Path(root).resolve()
     paths = {'css': root / 'src/css/site.css', 'site': root / 'src/data/site.json', 'layout': root / 'src/layout.html'}
     candidate = Path(page) if Path(page).is_absolute() else root / page
@@ -299,7 +335,11 @@ def apply_look(root, look, edition=None, page='src/pages/index.html', material=(
     edition = edition or edition_order(look, seed, catalogue)[0]
     if art is None:
         art = art_for(look, _entity_type(root), catalogue)
-    decls, _ = read_edition(look, edition, catalogue)
+    if brand is None:
+        brand = current_brand(css)
+    else:
+        brand = None if brand.strip().lower() == 'none' else read_brand(brand)
+    decls = edition_tokens(look, edition, brand, catalogue)
 
     mains = list(MAIN.finditer(text))
     if len(mains) != 1:
@@ -320,7 +360,7 @@ def apply_look(root, look, edition=None, page='src/pages/index.html', material=(
     main = re.sub(r'^<main\b[^>]*>', main_tag(look, form, catalogue), fill_facts(main, config))
     updated = text[:mains[0].start()] + main + text[mains[0].end():]
     themed = design.themed_changes(root, theme_name(look, edition), dict(decls),
-                                   look_css(css, look, edition, catalogue, form))
+                                   look_css(css, look, edition, catalogue, form, brand))
     changes = themed + ([(candidate, updated)] if updated != text else [])
     design._write_transaction(changes)
     return [path for path, _ in changes], edition, rewritten

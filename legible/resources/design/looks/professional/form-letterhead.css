@@ -26,5 +26,6 @@
   .pr-letter { max-width: none; }
   .pr-margin h2 { font-size: clamp(2.2rem, 1.6rem + 1.8vw, 3.4rem); }
   .pr-end { display: block; }
+  .lk .pr-tel { font-size: clamp(2.4rem, 1.8rem + 2.4vw, 4rem); }
   .pr-end div { margin-top: 28px; }
 }
