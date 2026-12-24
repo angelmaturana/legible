@@ -38,6 +38,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 700; letter-spacing:
 .po-end h2 { max-width: 14em; font-size: clamp(2.2rem, 1.4rem + 3vw, 4.2rem); }
 .lk .po-mail { margin-top: 32px; padding-top: 24px; border-top: 2px solid var(--text); font: 700 clamp(1.9rem, 1rem + 4.4vw, 5.2rem)/1.04 var(--font-display); letter-spacing: -.04em; overflow-wrap: anywhere; }
 .lk .po-mail a { display: block; }
+.long-mail .po-mail a[href^="mailto"] { font-size: min(5.2vw, 3.75rem); }
 .lk .po-mail a + a { margin-top: 14px; }
 @media (min-width: 960px) {
   .po-hero { grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 4vw; align-items: end; padding-block: 72px 56px; }

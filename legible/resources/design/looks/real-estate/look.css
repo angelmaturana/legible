@@ -7,7 +7,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 400; letter-spacing:
 .dark-band .button.primary { color: var(--deep); background: var(--on-deep); border-color: var(--on-deep); }
 .re-hero { display: grid; gap: 40px; padding-top: 48px; }
 .re-hero h1 { margin: 16px 0 24px; font-size: clamp(2.9rem, 1.6rem + 3.7vw, 5rem); line-height: 1; }
-.lk .re-photo { width: calc(100% + 40px); max-width: none; height: 330px; margin: -48px -20px 0; }
+.lk .re-photo { width: calc(100% + 40px); max-width: none; height: min(330px, 21svh); margin: -48px -20px 0; }
 .re-plan { display: block; width: 100%; height: auto; overflow: visible; }
 .re-thin { fill: none; stroke: var(--on-deep); stroke-width: 1.5; opacity: .8; }
 .re-wall { fill: none; stroke: var(--on-deep); stroke-width: 11; }
@@ -38,8 +38,9 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 400; letter-spacing:
 .lk .re-tel { margin-top: 24px; font: 400 min(9.8vw, clamp(2.4rem, 1.8rem + 2.4vw, 4rem))/1 var(--font-display); font-variant-numeric: lining-nums; }
 @media (min-width: 960px) {
   .re-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 4vw; align-items: center; min-height: min(calc(100svh - var(--header-h)), 880px); padding-block: 48px; }
-  .re-hero { overflow-x: clip; }
-  .lk .re-photo { grid-column: 1 / -1; width: 100vw; height: clamp(300px, 31vw, 470px); margin: -48px calc(50% - 50vw) 12px; }
+  /* With a photograph: it goes beside the text, so that the button is seen at once, and the plan goes under both. */
+  .lk .re-photo { grid-column: 2; grid-row: 1; width: 100%; height: min(60svh, 560px); margin: 0; }
+  .re-photo ~ .re-plan { grid-column: 1 / -1; height: min(64svh, 520px); }
   .re-homes:not(:has(img)) li { display: grid; grid-template-columns: 1.2fr 1.4fr 1.4fr; gap: 24px; align-items: baseline; }
   .lk .re-homes:not(:has(img)) p { margin: 0; }
   .re-homes:has(img) ul { grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 0; }

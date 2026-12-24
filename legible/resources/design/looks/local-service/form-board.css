@@ -20,7 +20,7 @@
 @media (min-width: 960px) {
   /* The height of the window counts too: the phone is seen without moving the page. */
   .ls-hero h1 { max-width: 14em; font-size: clamp(3.6rem, 13svh, 8rem); }
-  .ls-hero .ls-wall, .lk.ls-hero .ls-photo { height: min(23vw, 330px, 26svh); }
+  .ls-hero .ls-wall, .lk.ls-hero .ls-photo { height: min(23vw, 330px, 22svh); }
   .ls-top { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .ls-call { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 48px; align-items: end; }
   .ls-jobs ul { display: flex; flex-wrap: wrap; }

@@ -7,8 +7,8 @@
 .ho-ask { background: var(--surface-2); }
 @media (min-width: 960px) {
   .ho-cover { display: block; min-height: 0; padding: 0 5vw 0; }
-  .ho-cover .ho-photo { position: static; width: calc(100% + 10vw); height: min(62svh, 620px); margin-inline: -5vw; }
-  .ho-table { position: static; width: 100%; height: min(46svh, 440px); }
+  .ho-cover .ho-photo { position: static; width: calc(100% + 10vw); height: min(42svh, 520px); margin-inline: -5vw; }
+  .ho-table { position: static; width: 100%; height: min(42svh, 440px); }
   .ho-card { max-width: 1120px; margin: -96px auto -72px; }
   .ho-frame { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-rows: auto auto auto 1fr; column-gap: 72px; padding: 48px 56px 44px; }
   .ho-frame > * { grid-column: 1; }

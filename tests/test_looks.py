@@ -263,6 +263,26 @@ class TestCommand(unittest.TestCase):
             with self.subTest(look=look, form=form):
                 self.assertIn('.long-name ', looks.look_css(css, look, looks.read_look(look)['editions'][0], form=form))
 
+    def test_a_long_email_is_marked_so_that_it_stays_on_one_line(self):
+        self.assertNotIn('long-mail', looks.main_tag('portfolio', email='hola@vidal.example'))
+        self.assertIn(' long-name long-mail"', looks.main_tag('portfolio', name='Arquitectura Vidal',
+                                                              email='estudio@arquitecturavidal.example'))
+        site = self.root / 'src' / 'data' / 'site.json'
+        config = json.loads(site.read_text(encoding='utf-8'))
+        site.write_text(json.dumps({**config, 'contact_email': 'estudio@arquitecturavidal.example'}), encoding='utf-8')
+        for look in ('portfolio', 'education', 'saas'):
+            with self.subTest(look=look):
+                done = self.run_design('look', look, '--replace')
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertRegex(self.page.read_text(encoding='utf-8'), '<main [^>]*long-mail')
+                self.assertIn('.long-mail ', self.css.read_text(encoding='utf-8'))
+
+    def test_the_photograph_of_a_home_goes_beside_the_text_and_not_over_it(self):
+        """Over the text it pushed the button of the cover out of the first screen."""
+        css = looks.read_look('real-estate')['rules']
+        wide = css[css.index('@media (min-width: 960px)'):]
+        self.assertRegex(wide, r'\.re-photo \{ grid-column: 2; grid-row: 1;')
+
     def test_a_look_keeps_the_head_and_a_second_edition_keeps_the_content(self):
         head = self.page.read_text(encoding='utf-8').split('<main')[0]
         done = self.run_design('look', 'clinic', '--edition', 'sage', '--replace')

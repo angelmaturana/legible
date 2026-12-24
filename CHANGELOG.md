@@ -21,7 +21,9 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 - `hospitality` and `real-estate`: with a photograph, the page no longer moves sideways where the scrollbar takes up room, as on Windows.
 - Starter stylesheet: a very long email in the footer breaks instead of making the page wider on a phone, and on a touch screen a button does not keep the colour of the pointer after it is tapped. An existing site can copy those rules from `src/css/site.css`.
 - The phone or the main button of the cover is seen without moving the page, also in a low window such as a small laptop: the `board` form of `local-service`, `hospitality`, `clinic`, `events` and `education`.
-- With the text of the browser at 200 % on a phone, `education`, `events`, `local-service`, `portfolio`, `real-estate` and `saas` no longer become wider than the screen.
+- With the text of the browser at 200 % on a phone, `education`, `events`, `local-service`, `portfolio`, `professional`, `real-estate` and `saas` no longer become wider than the screen, also with long words of the business ("Torrecaballeros").
+- The same button is seen at once with photographs too: in `real-estate` the photograph goes beside the text and the plan under both, and in `hospitality` it is lower. In `events`, a long name leaves room for it.
+- `portfolio`, `education` and `saas`: an ordinary email is no longer split in the middle in the closing section: `design.py look` marks a long one and its letters are smaller. Run `design.py look <name>` again to update a site that already wears one; its text stays.
 
 ## [2.0.1] - 2026-12-24
 

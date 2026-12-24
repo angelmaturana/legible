@@ -33,7 +33,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; letter-spacing:
 .pr-letter dl > div { display: grid; gap: 2px 28px; padding: 16px 0; border-bottom: 1px solid var(--line); }
 .pr-letter dt { color: var(--text-muted); }
 .pr-letter dd { font-size: 1.1875rem; }
-.pr-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; padding-top: 88px; }
+.pr-sign { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: 32px; padding-top: 88px; }
 .pr-sign span { padding-top: 8px; border-top: 1px solid var(--text); font-size: 1rem; }
 .pr-people { display: grid; gap: 32px; }
 .pr-people h3 { font-size: clamp(1.8rem, 1.4rem + 1.6vw, 2.9rem); line-height: 1.08; }
