@@ -4,6 +4,10 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-24
+
+The owner's brand colour in the looks, and covers whose main button is seen on opening the page.
+
 ### Added
 
 - `design.py look <name> --brand "#RRGGBB"` gives a look the owner's brand colour. Links, buttons and grounds take it, moved only as far as contrast needs; a light colour is kept, exact, for the grounds with dark text. Later runs keep it and `--brand none` takes it off. Without the option the looks do not change.
@@ -252,7 +256,8 @@ First development milestone, never tagged (labelled `1.0.0` in earlier copies of
 2. Prefix a breaking change with `**Breaking:**` and say what a site must change.
 3. To release, follow "Releasing a version" in [`CONTRIBUTING.md`](CONTRIBUTING.md#releasing-a-version).
 
-[Unreleased]: https://github.com/angelmaturana/legible/compare/v2.0.1...HEAD
+[Unreleased]: https://github.com/angelmaturana/legible/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/angelmaturana/legible/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/angelmaturana/legible/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/angelmaturana/legible/compare/v1.0.2...v2.0.0
 [1.0.2]: https://github.com/angelmaturana/legible/compare/v1.0.1...v1.0.2
