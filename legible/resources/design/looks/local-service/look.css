@@ -58,3 +58,12 @@ h1, h2, h3 { font-family: var(--font-display); font-stretch: condensed; font-wei
   .ls-facts dl > div { padding: 44px 32px 44px 0; border-top: 0; }
   .ls-facts dl > div + div { padding-left: 32px; border-left: 2px solid var(--on-pop); }
 }
+/* A small phone: the same. */
+@media (max-width: 359px) {
+  .look .ls-hero h1 { margin-top: 8px; font-size: 2.05rem; }
+  .ls-hero { padding-top: 24px; }
+  .ls-top { gap: 10px; }
+  .lk .ls-plate { margin-top: 12px; padding-block: 10px 8px; }
+  .look.form-board .ls-hero { padding-top: 0; }
+  .form-board .ls-hero .ls-wall, .form-board .lk.ls-hero .ls-photo { height: 7svh; margin-bottom: 12px; }
+}

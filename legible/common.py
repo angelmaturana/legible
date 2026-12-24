@@ -13,7 +13,7 @@ from pathlib import Path
 
 # The version of legible: the single source of the number. A release changes it here and in the heading of
 # CHANGELOG.md in the same commit (a test checks that they agree); the Git tag is `v` + this value.
-__version__ = '2.0.1'
+__version__ = '2.1.0'
 
 # Reserved non-public origin used only while the real project has no deployment domain.
 # The starter build also marks pages noindex; publication requires a real HTTPS URL and production mode.

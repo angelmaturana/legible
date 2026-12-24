@@ -11,6 +11,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 650; letter-spacing:
 .sa-window img { height: auto; }
 .sa-app { color: var(--text); }
 .lk .sa-bar { display: flex; justify-content: space-between; gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+.sa-bar span { flex: none; }
 .sa-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--surface-2); }
 .sa-board > div { padding: 14px 8px 28px; }
 .sa-board > div + div { border-left: 1px solid var(--line); }
@@ -57,3 +58,10 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 650; letter-spacing:
   .sa-sheet dl { display: grid; grid-template-columns: 1fr 1fr; column-gap: 5vw; }
   .sa-end { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 6vw; align-items: end; }
 }
+/* A low window, such as a small laptop: the button is seen without moving the page. */
+@media (min-width: 960px) and (max-height: 740px) {
+  .look.form-desk .sa-hero { padding-block: 32px; }
+  .look.form-desk .sa-hero h1 { font-size: clamp(2.6rem, 8.4svh, 4rem); }
+}
+/* A small phone: the same. */
+@media (max-width: 359px) { .sa-hero { padding-top: 28px; } .sa-hero h1 { font-size: 2.4rem; } }

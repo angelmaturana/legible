@@ -41,6 +41,8 @@ import layouts  # noqa: E402
 
 PREFIX = 'look-'
 LONG_WORD = 9     # letters: from here on, a word of the name does not fit in the largest headings
+LONG_NAME, LONGEST_NAME = 22, 40     # letters of the whole name: it takes two lines in those headings, or many
+LONG_MAIL = 20    # letters: from here on, an email does not fit on one line in the size of a closing heading
 MAIN = re.compile(r'<main\b[^>]*>.*?</main>', re.S)
 BILINGUAL = re.compile(r'\[\[([^|\]]*)\|([^\]]*)\]\]')
 BRAND = re.compile(r'^/\* brand: (#[0-9A-F]{6}) \*/$', re.M)
@@ -298,12 +300,18 @@ def _written_sections(main):
     return count - min(count, main.count('<!-- SAMPLE COPY'))
 
 
-def main_tag(look, form=None, catalogue=design.CATALOGUE, name=''):
-    """The <main> of a look. `long-name` marks a business name with a long word, which three looks set in huge letters:
-    their rules make it smaller, so that it is not cut in the middle."""
+def main_tag(look, form=None, catalogue=design.CATALOGUE, name='', email=''):
+    """The <main> of a look. `long-name` marks a business name with a long word or of many letters, which three looks set
+    in huge letters: their rules make it smaller, so that it is not cut in the middle and leaves room for the button;
+    `longest-name` marks one of 40 letters or more. `long-mail` does the same for the email that some
+    looks write large at the end."""
     first = read_look(look, catalogue)['forms'][0]
-    long_name = ' long-name' if max(map(len, re.split(r'[\s-]+', name))) >= LONG_WORD else ''
-    return f'<main id="main" class="look look-{look}{"" if form in (None, first) else f" form-{form}"}{long_name}">'
+    long_word = max(map(len, re.split(r'[\s-]+', name))) >= LONG_WORD
+    long_name = ' long-name' if long_word or len(name) >= LONG_NAME else ''
+    long_name += ' longest-name' if len(name) >= LONGEST_NAME else ''
+    long_mail = ' long-mail' if len(email) >= LONG_MAIL else ''
+    return (f'<main id="main" class="look look-{look}{"" if form in (None, first) else f" form-{form}"}'
+            f'{long_name}{long_mail}">')
 
 
 def _entity_type(root):
@@ -361,7 +369,8 @@ def apply_look(root, look, edition=None, page='src/pages/index.html', material=(
     else:
         form = form or (worn_form.group(1) if worn_form else read_look(look, catalogue)['forms'][0])
         main = mains[0].group(0)
-    main = re.sub(r'^<main\b[^>]*>', main_tag(look, form, catalogue, seed), fill_facts(main, config))
+    tag = main_tag(look, form, catalogue, seed, str(config.get('contact_email') or '').strip())
+    main = re.sub(r'^<main\b[^>]*>', tag, fill_facts(main, config))
     updated = text[:mains[0].start()] + main + text[mains[0].end():]
     themed = design.themed_changes(root, theme_name(look, edition), dict(decls),
                                    look_css(css, look, edition, catalogue, form, brand))

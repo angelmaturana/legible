@@ -11,7 +11,7 @@
   .pd-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); padding-block: 64px; }
   .pd-stage { order: -1; align-self: center; width: min(100%, 72svh, 620px); height: auto; aspect-ratio: 1; margin: 0; border-radius: 50%; }
   .pd-tag { left: auto; right: max(20px, calc((100% - 1200px) / 2)); bottom: 48px; transform: rotate(3deg); }
-  .pd-say { padding-bottom: 150px; }
+  .pd-say { padding-bottom: 230px; }
   .pd-end { text-align: left; }
   .pd-end .lk-lead { margin-inline: 0; }
 }

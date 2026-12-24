@@ -40,6 +40,14 @@ These are deliberate changes to the bundled starter and the recommended release 
 
 Optional, not required to build: apply a theme with `python3 -B -I legible/design.py theme NAME`, mark drafts with `publish: false`, and run `check_site.py --legal-review` before publishing legal pages.
 
+## Updating a site that wears a look
+
+Copy the new `legible/` folder over the old one, keep your `src/`, and run `python3 -B -I legible/design.py look NAME` with the name of the look the page already wears. The styles are renewed and everything you wrote stays: the text, the edition, the form and the brand colour. It also means that a change in the **order** of a look does not reach a page that is already written; move the block by hand:
+
+- **`hospitality`, from 2.0.1 or earlier.** "How to find us" now goes under the heading, before the menu, so that it is seen without moving the page. In `src/pages/index.html`, cut the line `<a class="ho-go" href="#conversion">…</a>`, which is under the prices, and paste it right after the line of the `<h1>`. Nothing else changes. Do not use `--replace` for this: it writes the sample text again over yours.
+
+Then run `python3 legible/check_site.py --readiness --minify --strict` and look at the page.
+
 ## Catalogue and feature coverage
 
 The engine-owned catalogue currently contains:

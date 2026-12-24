@@ -61,7 +61,9 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 700; letter-spacing:
   .ed-end { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 5vw; align-items: end; }
 }
 /* A low window, such as a small laptop: the button is seen without moving the page. */
-@media (min-width: 960px) and (max-height: 740px) {
+@media (min-width: 960px) and (max-height: 860px) {
   .ed-say { padding-block: 32px; }
-  .ed-hero h1 { font-size: clamp(2.9rem, 4.6vw, 4rem); }
+  .ed-hero h1 { font-size: clamp(2.6rem, min(4.6vw, 7.6svh), 4rem); }
 }
+/* A small phone: the same. */
+@media (max-width: 359px) { .ed-say { padding-block: 18px; } .ed-hero h1 { margin: 8px 0 12px; font-size: 2rem; } .ed-hero .actions { margin-top: 16px; } }

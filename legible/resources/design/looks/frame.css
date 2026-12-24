@@ -8,6 +8,13 @@
 .lk h2 { font-size: clamp(2.1rem, 1.5rem + 2.5vw, 3.75rem); line-height: 1.04; }
 .lk h3 { font-size: 1.35rem; line-height: 1.2; }
 .lk :is(h1, h2, h3, dt, dd) { overflow-wrap: break-word; }
+/* On a phone with large text, a word longer than the screen breaks instead of making the page wider. Labels and
+   tables keep the width of their words: `anywhere` would divide them also with ordinary text. */
+@media (max-width: 599px) {
+  .look, .lk :is(h1, h2, h3, dd) { overflow-wrap: anywhere; }
+  .look dt { overflow-wrap: break-word; }
+  .look table { overflow-wrap: normal; }
+}
 .lk img { width: 100%; height: 100%; object-fit: cover; }
 .lk .actions { margin-top: 32px; }
 .lk .button { min-height: 54px; padding-inline: 28px; font-size: 1.0625rem; }
@@ -26,6 +33,7 @@
 .lk-pop .button.primary { color: var(--pop); background: var(--on-pop); border-color: var(--on-pop); }
 .lk h3 a { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .16em; }
 .lk .lk-reach a { display: block; }
+.long-mail .lk-reach a[href^="mailto"] { font-size: min(5.2vw, 1.15rem + .3vw); }
 .lk .lk-reach a + a { margin-top: 10px; }
 .lk-deep + .lk-deep { border-top: 1px solid var(--on-deep); }
 .lk-pop + .lk-pop { border-top: 1px solid var(--on-pop); }

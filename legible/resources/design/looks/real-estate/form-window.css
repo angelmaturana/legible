@@ -11,7 +11,9 @@
 @media (min-width: 960px) {
   .re-hero { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 5vw; min-height: 0; padding-block: 56px; }
   .re-plan { order: -1; }
-  .lk .re-photo { order: -2; margin-top: -56px; }
+  .lk .re-photo { grid-column: 1; }
+  .re-photo ~ .re-say { grid-column: 2; grid-row: 1; }
+  .re-photo ~ .re-plan { order: 0; }
   .re-homes:not(:has(img)) h3 { font-size: 2.4rem; }
   .re-size { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 0 5vw; align-items: start; }
   .lk.re-size dl { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }

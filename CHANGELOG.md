@@ -4,24 +4,30 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-24
+
+The owner's brand colour in the looks, and covers whose main button is seen on opening the page.
+
 ### Added
 
 - `design.py look <name> --brand "#RRGGBB"` gives a look the owner's brand colour. Links, buttons and grounds take it, moved only as far as contrast needs; a light colour is kept, exact, for the grounds with dark text. Later runs keep it and `--brand none` takes it off. Without the option the looks do not change.
 
 ### Changed
 
-- The guide for assistants asks for a review at 320, 390, 768, 1024 and 1440 px with the longest real data, for a voice taken from how the owner speaks, and for a "Decisions" section at the end of `intake/interview.md`, read first on `legible continue`.
+- The guide for assistants asks for a review at 320, 390, 768, 1024 and 1440 px, and in a low laptop window (1366×625), with the longest real data, for a voice taken from how the owner speaks, and for a "Decisions" section at the end of `intake/interview.md`, read first on `legible continue`.
 - It also asks for a check with difficult data (a very long email, a single service, facts not given), for the owner's corrections to be kept in "Decisions" with their reason, and for each design option to come with when it is right and what it gives up.
-- `hospitality`: "How to find us" goes under the name of the house, before the menu. A site that already wears the look keeps its order.
+- `hospitality`: "How to find us" goes under the name of the house, before the menu. A site that already wears the look keeps its order; "Updating a site that wears a look" in `docs/COMPATIBILITY.md` says how to move it.
 
 ### Fixed
 
 - A long phone number, such as one with its prefix, no longer makes the page wider than the screen in the `professional` and `real-estate` looks: its size follows its column. Run `design.py look <name>` again to update a site that already wears one; its text stays.
-- `portfolio`, `events` and `hospitality`: a business name with a long word ("Arquitectura Vidal") is no longer split in the middle in the cover: `design.py look` marks it and its letters are smaller. Short names do not change. Run `design.py look <name>` again to update a site that already wears one; its text stays.
+- `portfolio`, `events` and `hospitality`: a business name with a long word ("Arquitectura Vidal") is no longer split in the middle in the cover: `design.py look` marks it and its letters are smaller, and smaller still from 40 letters. Short names do not change. Run `design.py look <name>` again to update a site that already wears one; its text stays.
 - `hospitality` and `real-estate`: with a photograph, the page no longer moves sideways where the scrollbar takes up room, as on Windows.
 - Starter stylesheet: a very long email in the footer breaks instead of making the page wider on a phone, and on a touch screen a button does not keep the colour of the pointer after it is tapped. An existing site can copy those rules from `src/css/site.css`.
-- The phone or the main button of the cover is seen without moving the page, also in a low window such as a small laptop: the `board` form of `local-service`, `hospitality`, `clinic`, `events` and `education`.
-- With the text of the browser at 200 % on a phone, `education`, `events`, `local-service`, `portfolio`, `real-estate` and `saas` no longer become wider than the screen.
+- The phone or the main button of the cover is seen without moving the page in the ten looks, with and without photographs. Checked from 375×667 to 1920×950, low laptop windows (1366×625, 1024×640) included, with headings of up to 65 letters, leads of up to 144 and names of up to 57; at 320×568 with those same texts. A longer heading or lead can still push it down. In `real-estate` the photograph goes beside the text and the plan under both.
+- With the text of the browser at 200 % on a phone, the looks no longer become wider than the screen, at 390 and at 320 px, also with long words of the business ("Torrecaballeros"). A word of about 20 letters in a label can still do it.
+- `portfolio`, `education` and `saas`: an ordinary email is no longer split in the middle in the closing section: `design.py look` marks a long one and its letters are smaller. Run `design.py look <name>` again to update a site that already wears one; its text stays.
+- `product-showcase`: the tag of the piece no longer covers the text beside it.
 
 ## [2.0.1] - 2026-12-24
 
@@ -250,7 +256,8 @@ First development milestone, never tagged (labelled `1.0.0` in earlier copies of
 2. Prefix a breaking change with `**Breaking:**` and say what a site must change.
 3. To release, follow "Releasing a version" in [`CONTRIBUTING.md`](CONTRIBUTING.md#releasing-a-version).
 
-[Unreleased]: https://github.com/angelmaturana/legible/compare/v2.0.1...HEAD
+[Unreleased]: https://github.com/angelmaturana/legible/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/angelmaturana/legible/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/angelmaturana/legible/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/angelmaturana/legible/compare/v1.0.2...v2.0.0
 [1.0.2]: https://github.com/angelmaturana/legible/compare/v1.0.1...v1.0.2

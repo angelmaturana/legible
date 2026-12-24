@@ -54,5 +54,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; letter-spacing:
 /* A low window, such as a small laptop: the button is seen without moving the page. */
 @media (min-width: 960px) and (max-height: 740px) {
   .cl-hero { padding-top: 28px; }
-  .cl-hero h1 { margin: 10px 0 16px; font-size: 3.6rem; }
+  .cl-hero h1 { margin: 10px 0 16px; font-size: clamp(2.6rem, 8svh, 3.6rem); }
 }
+/* A small phone: the same. */
+@media (max-width: 359px) { .cl-hero { padding-top: 24px; } .cl-hero h1 { margin: 10px 0 16px; font-size: 2.2rem; } .cl-hero .actions { margin-top: 20px; } }
