@@ -1,16 +1,13 @@
 /* form: window
    summary: The agency's window: the plan framed on the left, the homes right under it and the measurements at the end.
 */
-.re-hero { color: var(--text); background: var(--surface-2); }
+.re-hero { color: var(--text); background: var(--surface-2); --link: initial; }
 .re-hero .button.primary { color: var(--accent-text); background: var(--accent); border-color: var(--accent); }
-.re-hero :focus-visible { outline-color: var(--accent); }
 .re-plan { padding: clamp(16px, 3vw, 48px); box-sizing: border-box; background: var(--deep); overflow: hidden; }
 .re-homes { background: var(--bg); }
-.re-size { color: var(--on-pop); background: var(--pop); }
+.re-size { color: var(--on-pop); background: var(--pop); --link: var(--on-pop); }
 .re-size dl > div::after { border-color: var(--on-pop); background: linear-gradient(var(--on-pop), var(--on-pop)) 0 50% / 100% 2px no-repeat; }
-.re-end { color: var(--on-deep); background: var(--deep); }
-.re-end p a { color: var(--on-deep); }
-.re-end :focus-visible { outline-color: var(--on-deep); }
+.re-end { color: var(--on-deep); background: var(--deep); --link: var(--on-deep); }
 @media (min-width: 960px) {
   .re-hero { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 5vw; min-height: 0; padding-block: 56px; }
   .re-plan { order: -1; }

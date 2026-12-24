@@ -1,16 +1,15 @@
 /* form: marquee
    summary: The lit sign: the date in colour on the dark ground, the names first and the programme on paper.
 */
-.ev-hero { color: var(--on-deep); background: var(--deep); }
+.ev-hero { color: var(--on-deep); background: var(--deep); --link: var(--on-deep); }
 .ev-date { order: -1; }
 .ev-date text { fill: var(--pop); }
 .ev-foot { border-color: var(--pop); }
 .ev-hero .button.primary { color: var(--on-pop); background: var(--pop); border-color: var(--pop); }
-.ev-hero :focus-visible { outline-color: var(--on-deep); }
-.ev-who { color: var(--on-pop); background: var(--pop); }
+.ev-who { color: var(--on-pop); background: var(--pop); --link: var(--on-pop); }
 .ev-who li:nth-child(even) { color: inherit; }
 .ev-who li { padding: 10px 0; border-top: 3px solid var(--on-pop); font-size: clamp(2.4rem, 1rem + 5vw, 5.6rem); }
-.ev-day { color: var(--text); background: var(--bg); }
+.ev-day { color: var(--text); background: var(--bg); --link: initial; }
 .ev-day ol, .ev-day li { border-color: var(--text); }
 .ev-end { background: var(--surface-2); }
 .ev-stub { border-color: var(--surface-2); }

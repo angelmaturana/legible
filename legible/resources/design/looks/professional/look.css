@@ -8,7 +8,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; letter-spacing:
 .pr-row { display: grid; }
 .pr-row h1, .pr-row h2, .pr-row h3, .pr-row p, .pr-row dl, .pr-row dd, .pr-row ul, .pr-row ol { margin: 0; }
 .pr-row ul, .pr-row ol { list-style: none; }
-.pr-margin { padding: 26px 20px; color: var(--on-deep); background: var(--deep); }
+.pr-margin { padding: 26px 20px; color: var(--on-deep); background: var(--deep); --link: var(--on-deep); }
 .pr-margin h2 { font-size: clamp(1.7rem, 1.4rem + 1vw, 2.3rem); line-height: 1.1; }
 .pr-margin dt { font-size: 1rem; }
 .pr-margin dd { font: 500 1.3rem/1.2 var(--font-display); }

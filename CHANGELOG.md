@@ -4,6 +4,18 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-24
+
+Fixes for the looks found by building new sites with 2.0.0.
+
+### Fixed
+
+- Every sample sentence of the looks carries `data-sample`, so `--prelaunch` names one left behind even when the `SAMPLE COPY` comment of its section is gone. Before, some paragraphs and titles were protected only by the comment. A home page written with 2.0.0 is not marked again.
+- Links and the focus outline inside a look follow the ground they sit on. A link in the ticket of `events`, and in other sections whose ground differs from the one around them or changes with the form, took the colour of its own background and could not be read. Run `design.py look <name>` again to update a site that already wears a look; its text stays.
+- `events`: on a phone the facts of the ticket go in one column, so a long venue is not divided.
+- `education`: long course names fit the cells of the timetable on a phone, and the fourth subject has a colour of its own.
+- `portfolio`: the phone and the email of the contact section go on lines of their own; with both, they were joined in one.
+
 ## [2.0.0] - 2026-12-23
 
 The design release: twelve themes, ten page blueprints and twenty section compositions, so that sites built with `legible` no longer all look the same, plus a lossless image optimiser, a central colour-accessibility audit, publication and legal-review reports, and the Legible product website as the bundled project. Python standard library only, no client-side JavaScript, no web fonts. A site built with 1.0.x needs the changes marked **Breaking** before it builds again; [Upgrading from 1.0.x](docs/COMPATIBILITY.md#upgrading-from-10x) lists them step by step. Version 1.1.0 was prepared but never released: its changes are part of this one.
@@ -219,7 +231,8 @@ First development milestone, never tagged (labelled `1.0.0` in earlier copies of
 2. Prefix a breaking change with `**Breaking:**` and say what a site must change.
 3. To release, follow "Releasing a version" in [`CONTRIBUTING.md`](CONTRIBUTING.md#releasing-a-version).
 
-[Unreleased]: https://github.com/angelmaturana/legible/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/angelmaturana/legible/compare/v2.0.1...HEAD
+[2.0.1]: https://github.com/angelmaturana/legible/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/angelmaturana/legible/compare/v1.0.2...v2.0.0
 [1.0.2]: https://github.com/angelmaturana/legible/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/angelmaturana/legible/compare/v1.0.0...v1.0.1

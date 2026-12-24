@@ -1,7 +1,7 @@
 /* form: spread
    summary: The menu open as a double page under the table: the house on the left, the dishes on the right.
 */
-.ho-door { color: var(--accent); background: var(--surface-2); }
+.ho-door { color: var(--accent); background: var(--surface-2); --link: initial; }
 .lk .ho-week li, .ho-week { border-color: var(--accent); }
 .ho-say { color: var(--accent); }
 .ho-ask { background: var(--surface-2); }

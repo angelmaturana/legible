@@ -24,7 +24,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 700; letter-spacing:
 .po-mark { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; }
 .po-index { margin: 0; padding: 0; list-style: none; border-top: 2px solid var(--text); }
 .po-index li { display: grid; gap: 4px 32px; padding: 20px max(20px, calc((100% - 1200px) / 2)); border-bottom: 1px solid var(--edge); }
-.po-index li:hover { color: var(--accent-text); background: var(--accent); }
+.po-index li:hover { color: var(--accent-text); background: var(--accent); --link: var(--accent-text); }
 .po-index h3 { margin: 0; font-size: clamp(2.3rem, 1.2rem + 4.6vw, 5.6rem); line-height: .98; letter-spacing: -.025em; }
 .po-index p { margin: 0; }
 .po-note { display: grid; gap: 28px; }
@@ -36,6 +36,8 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 700; letter-spacing:
 .po-offer p { color: var(--text-soft); }
 .po-end h2 { max-width: 14em; font-size: clamp(2.2rem, 1.4rem + 3vw, 4.2rem); }
 .lk .po-mail { margin-top: 32px; padding-top: 24px; border-top: 2px solid var(--text); font: 700 clamp(1.9rem, 1rem + 4.4vw, 5.2rem)/1.04 var(--font-display); letter-spacing: -.04em; overflow-wrap: anywhere; }
+.lk .po-mail a { display: block; }
+.lk .po-mail a + a { margin-top: 14px; }
 @media (min-width: 960px) {
   .po-hero { grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 4vw; align-items: end; padding-block: 72px 56px; }
   .po-sheet { grid-template-columns: repeat(4, minmax(0, 1fr)); }

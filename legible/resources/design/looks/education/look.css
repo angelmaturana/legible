@@ -15,11 +15,18 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 700; letter-spacing:
 .ed-week th { padding: 8px 0; font: 700 1rem/1.1 var(--font-display); }
 .ed-week tr > th:first-child { width: 40px; font-size: 1rem; }
 .ed-week tbody th { vertical-align: top; }
-.ed-week td { height: clamp(58px, 8.4svh, 84px); padding: 9px 8px; vertical-align: top; background: var(--surface-2); border-radius: 7px; font: 700 clamp(.875rem, .7rem + .6vw, 1.125rem)/1.15 var(--font-display); }
-.look .ed-a { color: var(--text); background: var(--tint-a); }
-.look .ed-b { color: var(--text); background: var(--tint-b); }
-.look .ed-c { color: var(--text); background: var(--tint-c); }
-.look .ed-d { color: var(--text); background: var(--bg); }
+.ed-week td { height: clamp(58px, 8.4svh, 84px); padding: 9px 8px; vertical-align: top; background: var(--surface-2); border-radius: 7px; font: 700 clamp(.875rem, .7rem + .6vw, 1.125rem)/1.15 var(--font-display); hyphens: auto; overflow-wrap: anywhere; }
+/* Four days on a phone: the cells give their margins to the words; only a word longer than its cell is divided. */
+@media (max-width: 599px) {
+  .ed-week { padding-inline: 8px; }
+  .ed-week table { padding: 4px; border-spacing: 2px; }
+  .ed-week tr > th:first-child { width: 28px; }
+  .ed-week td { padding: 8px 3px; font-size: .8125rem; letter-spacing: -.02em; }
+}
+.look .ed-a { color: var(--text); background: var(--tint-a); --link: var(--text); }
+.look .ed-b { color: var(--text); background: var(--tint-b); --link: var(--text); }
+.look .ed-c { color: var(--text); background: var(--tint-c); --link: var(--text); }
+.look .ed-d { color: var(--text); background: var(--tint-d); --link: var(--text); }
 .ed-subjects ul { display: flex; flex-wrap: wrap; gap: 2px; margin: 0; padding: 2px 0; list-style: none; background: var(--text); }
 /* The tiles share the whole width whatever their number: no empty cell with two, three or five subjects. */
 .ed-subjects li { flex: 1 1 40%; padding: 0 16px 28px; overflow: hidden; background: var(--bg); }
@@ -39,7 +46,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 700; letter-spacing:
 .ed-months { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 40px 0 44px; gap: 4px; }
 .ed-months li { padding: 18px 0; background: var(--surface-2); font: 700 clamp(1rem, .8rem + .7vw, 1.5rem)/1 var(--font-display); text-align: center; border-radius: 7px; }
 .lk .ed-months { margin: 40px 0 44px; }
-.ed-months .ed-on { color: var(--accent-text); background: var(--accent); }
+.ed-months .ed-on { color: var(--accent-text); background: var(--accent); --link: var(--accent-text); }
 .look-education .lk-qa dt { font-weight: 700; font-size: 1.5rem; }
 .ed-end { display: grid; gap: 28px; }
 .ed-end h2 { font-size: clamp(3.2rem, 1.6rem + 6vw, 7.4rem); line-height: .96; }

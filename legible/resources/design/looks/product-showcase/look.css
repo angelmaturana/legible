@@ -14,7 +14,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; letter-spacing:
 .pd-form .pd-lit { fill: var(--glaze-lit); }
 .pd-form .pd-in { fill: var(--glaze-in); }
 .pd-shelf { fill: var(--deep); }
-.pd-tag { position: relative; width: min(270px, 76%); margin-top: -104px; padding: 46px 20px 16px; color: var(--text); background: var(--paper); clip-path: polygon(18% 0, 82% 0, 100% 34px, 100% 100%, 0 100%, 0 34px); transform: rotate(-4deg); }
+.pd-tag { position: relative; width: min(270px, 76%); margin-top: -104px; padding: 46px 20px 16px; color: var(--text); background: var(--paper); --link: initial; clip-path: polygon(18% 0, 82% 0, 100% 34px, 100% 100%, 0 100%, 0 34px); transform: rotate(-4deg); }
 .pd-tag::before { content: ""; position: absolute; top: 14px; left: calc(50% - 8px); width: 16px; height: 16px; border: 3px solid var(--accent); border-radius: 50%; }
 .pd-tag > p { font: 500 1.6rem/1.1 var(--font-display); }
 .lk .pd-tag dl { margin-top: 12px; }

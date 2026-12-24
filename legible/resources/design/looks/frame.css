@@ -14,14 +14,16 @@
 .lk-lead { font-size: clamp(1.125rem, 1.05rem + .4vw, 1.375rem); line-height: 1.5; max-width: 38rem; text-wrap: pretty; }
 .lk .lk-reach { margin-top: 24px; font: 600 clamp(1.5rem, 1.2rem + 1.4vw, 2.25rem)/1.15 var(--font-display); overflow-wrap: anywhere; }
 .lk-wash { background: var(--surface-2); }
-.lk-deep { color: var(--on-deep); background: var(--deep); }
-.lk-pop { color: var(--on-pop); background: var(--pop); }
+.lk-deep { color: var(--on-deep); background: var(--deep); --link: var(--on-deep); }
+.lk-pop { color: var(--on-pop); background: var(--pop); --link: var(--on-pop); }
+.look .dark-band { --link: var(--on-deep); }
+/* Links and the focus outline follow the nearest ground. A rule that changes the ground of a text sets --link with it:
+   the colour of that ground, or `initial` for the ordinary link colours on a light one. */
+.look :is(p, dd, summary) a:where(:not(.button)), .look li > a:not([class]) { color: var(--link, var(--accent)); }
+.look :is(p, dd, summary) a:where(:not(.button)):hover, .look li > a:not([class]):hover { color: var(--link, var(--text)); }
+.look :focus-visible { outline-color: var(--link, var(--accent)); }
 .lk-deep .button.primary { color: var(--deep); background: var(--on-deep); border-color: var(--on-deep); }
 .lk-pop .button.primary { color: var(--pop); background: var(--on-pop); border-color: var(--on-pop); }
-.lk-deep p a, .lk-deep dd a { color: var(--on-deep); }
-.lk-pop p a, .lk-pop dd a { color: var(--on-pop); }
-.lk-deep :focus-visible { outline-color: var(--on-deep); }
-.lk-pop :focus-visible { outline-color: var(--on-pop); }
 .lk h3 a { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .16em; }
 .lk .lk-reach a { display: block; }
 .lk .lk-reach a + a { margin-top: 10px; }

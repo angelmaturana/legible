@@ -7,10 +7,10 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; letter-spacing:
 .dark-band .button.primary { color: var(--deep); background: var(--on-deep); border-color: var(--on-deep); }
 .nav-link { border-radius: 0; }
 .look-hospitality { color: var(--accent); }
-.ho-cover { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); padding: 0 14px; background: var(--deep); color: var(--on-deep); }
+.ho-cover { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); padding: 0 14px; background: var(--deep); color: var(--on-deep); --link: var(--on-deep); }
 .ho-cover .ho-photo { width: calc(100% + 28px); max-width: none; height: 54svh; max-height: 470px; margin-inline: -14px; }
 .ho-table { display: block; width: 100%; height: 330px; opacity: .8; }
-.ho-card { position: relative; z-index: 1; padding: 10px; margin: -84px 0 -56px; color: var(--accent); background: var(--bg); text-align: center; box-shadow: 0 24px 50px var(--shade); }
+.ho-card { position: relative; z-index: 1; padding: 10px; margin: -84px 0 -56px; color: var(--accent); background: var(--bg); --link: initial; text-align: center; box-shadow: 0 24px 50px var(--shade); }
 .ho-frame { display: flex; flex-direction: column; height: 100%; padding: 32px 18px 22px; border: 3px double var(--accent); }
 .ho-name { font: 500 clamp(3rem, 5vw, 4.9rem)/.92 var(--font-display); letter-spacing: -.02em; text-wrap: balance; overflow-wrap: anywhere; }
 .ho-card h1 { max-width: 16em; margin: 18px auto 0; font-size: 1.5rem; font-style: italic; line-height: 1.2; letter-spacing: 0; }
@@ -45,7 +45,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; letter-spacing:
 .ho-place:has(> img) { padding-top: 0; }
 .lk.ho-place > img { width: 100vw; max-width: none; height: clamp(260px, 36vw, 520px); margin: 0 calc(50% - 50vw) clamp(40px, 5vw, 72px); }
 .ho-door + .ho-place { border-top: 0; }
-.ho-door + .ho-place:not(:has(> img)) { color: var(--accent); background: var(--surface-2); }
+.ho-door + .ho-place:not(:has(> img)) { color: var(--accent); background: var(--surface-2); --link: initial; }
 .ho-place h2 { font-size: clamp(2.8rem, 1rem + 7.6vw, 7.6rem); line-height: 1; }
 .ho-place .lk-lead { margin-top: 18px; }
 @media (max-width: 1023px) {

@@ -1,11 +1,10 @@
 /* form: desk
    summary: The words on the left and the screen running off the right edge of a dark ground; the plans come second.
 */
-.sa-hero { color: var(--on-deep); background: var(--deep); overflow: hidden; }
+.sa-hero { color: var(--on-deep); background: var(--deep); --link: var(--on-deep); overflow: hidden; }
 .sa-hero .button.primary { color: var(--on-pop); background: var(--pop); border-color: var(--pop); }
-.sa-hero :focus-visible { outline-color: var(--on-deep); }
-.sa-week .sa-after { color: var(--on-deep); background: var(--deep); }
-.sa-sheet { color: var(--text); background: var(--surface-2); }
+.sa-week .sa-after { color: var(--on-deep); background: var(--deep); --link: var(--on-deep); }
+.sa-sheet { color: var(--text); background: var(--surface-2); --link: initial; }
 .sa-sheet dl > div { border-color: var(--edge); }
 .sa-plans { background: var(--bg); }
 .sa-week { border-top: 1px solid var(--line); }
