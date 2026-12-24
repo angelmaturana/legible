@@ -34,6 +34,9 @@ class TestParserBranches(unittest.TestCase):
         p = parse('<img src="/a.png" srcset="/b.png 1x, /c.png 2x,, ">')
         self.assertEqual(p.resources, [('/a.png', 'img'), ('/b.png', 'img'), ('/c.png', 'img')])
         self.assertEqual(parse('<source srcset="/d.webp">').resources, [('/d.webp', 'img')])
+        # A comma inside an address does not split it; one after a width does, with or without a space.
+        p = parse('<source srcset="/a.jpg?v=1,2 1x,/b.jpg 2x,\n /c.jpg 3x">')
+        self.assertEqual([url for url, _kind in p.resources], ['/a.jpg?v=1,2', '/b.jpg', '/c.jpg'])
 
     def test_badly_nested_end_tag_closes_up_to_the_tag(self):
         p = parse('<div><span><b>x</div><p>y</p>')

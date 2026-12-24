@@ -68,8 +68,8 @@ A sample value detected in generated public output is **blocking**, even when th
 The audit reads the built pages and stylesheet and lists what slows down a visit or contacts another company. None of it blocks: the owner may have a reason to keep it.
 
 - **Heavy image:** an image over 200 KB that a page or the stylesheet shows. The social image (`og-image.jpg`) does not count unless a page shows it. Legible does not resize photographs: save a smaller copy with an image tool.
-- **JavaScript:** a script file, a `<script>` written in the page, an `on...` attribute or a `javascript:` address. JSON-LD is data and does not count.
-- **External resource:** any other host the browser contacts when it opens the page: fonts, stylesheets, images, maps, videos, embedded pages. An ordinary link does not count: nothing is loaded until the visitor follows it.
+- **JavaScript:** a script file, a `<script>` written in the page, an `on...` attribute or a `javascript:` address. A `<script>` that holds data (JSON-LD, `importmap`) does not count.
+- **External resource:** any other host the browser contacts when it opens the page: fonts, stylesheets, scripts, images, maps, videos, embedded pages. An ordinary link does not count: nothing is loaded until the visitor follows it.
 
 ### Optional resources
 

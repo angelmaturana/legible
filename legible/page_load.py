@@ -10,7 +10,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
 
-from common import read_text
+from common import read_text, srcset_urls
 
 IMAGE_MAX_KB = 200  # the limit AGENTS.md gives for a photograph
 
@@ -25,8 +25,8 @@ _LINK_RELS = frozenset(('stylesheet', 'preconnect', 'dns-prefetch', 'preload', '
 _SRC_TAGS = frozenset(('img', 'source', 'iframe', 'video', 'audio', 'track', 'embed', 'input'))
 _IMAGE_TAGS = frozenset(('img', 'source', 'image', 'input'))
 _IMAGE_SUFFIXES = frozenset(('.jpg', '.jpeg', '.png', '.webp', '.avif', '.gif', '.svg'))
-# <script> types that hold data, not code.
-_DATA_SCRIPT = re.compile(r'(?:application|text)/(?:[\w.-]+\+)?json\Z', re.I)
+# The <script> types that a browser runs. Any other one (JSON-LD, importmap, a template) holds data, not code.
+_CODE_SCRIPT = re.compile(r'(?:module|(?:application|text)/(?:x-)?(?:java|ecma|j|live)script[\d.]*\s*(?:;.*)?)?\Z', re.I | re.S)
 _CSS_COMMENT = re.compile(r'/\*.*?\*/', re.S)
 _CSS_URL = re.compile(r'url\(\s*(?:"([^"]*)"|\'([^\']*)\'|([^)\'"\s]*))\s*\)|@import\s*(?:"([^"]*)"|\'([^\']*)\')', re.I)
 
@@ -34,8 +34,6 @@ _CSS_URL = re.compile(r'url\(\s*(?:"([^"]*)"|\'([^\']*)\'|([^)\'"\s]*))\s*\)|@im
 _CSS_IMAGE_SET = re.compile(r'image-set\(((?:[^()"\']|"[^"]*"|\'[^\']*\'|\([^()]*\))*)\)', re.I)
 _CSS_NESTED = re.compile(r'\([^()]*\)')
 _CSS_STRING = re.compile(r'"([^"]*)"|\'([^\']*)\'')
-# One srcset candidate: an address (it may hold commas, not end in one) and its optional width or density.
-_SRCSET = re.compile(r'[\s,]*(\S*[^\s,])(?:,|\s[^,]*(?:,|\Z)|\Z)')
 
 
 def css_urls(css):
@@ -71,7 +69,7 @@ class _Loads(HTMLParser):
         elif tag in _SRC_TAGS:
             self._add(attrs.get('src'), image=tag in _IMAGE_TAGS)
             self._add(attrs.get('poster'), image=True)
-            for candidate in _SRCSET.findall(attrs.get('srcset', '')):
+            for candidate in srcset_urls(attrs.get('srcset')):
                 self._add(candidate, image=True)
         self._attributes(attrs)
         self._in_style = tag == 'style'
@@ -81,10 +79,11 @@ class _Loads(HTMLParser):
             self.urls.append((url.strip(), image))
 
     def _script(self, attrs):
-        if _DATA_SCRIPT.match(attrs.get('type', '').strip()):
+        if not _CODE_SCRIPT.match(attrs.get('type', '').strip()):
             return
         if attrs.get('src'):
             self.scripts.append(attrs['src'].strip())
+            self._add(attrs['src'])  # the host of an external script is an external resource too
         else:
             self.inline.add('a <script> written in the page')
 
@@ -150,18 +149,21 @@ class _Site:
         self.note(SCRIPT, src if not host or host == self.own_host else f'a script from {host}', rel)
 
 
+    def html(self, text, rel):
+        page = _Loads()
+        page.feed(text)
+        for src in page.scripts:
+            self.script(src, rel)
+        for what in sorted(page.inline):
+            self.note(SCRIPT, what, rel)
+        for url, image in page.urls:
+            self.url(url, image, rel)
+
+
 def _collect(out, site_url):
     site = _Site(out, site_url)
     for path in sorted(out.rglob('*.html')):
-        rel = path.relative_to(out).as_posix()
-        page = _Loads()
-        page.feed(read_text(path))
-        for src in page.scripts:
-            site.script(src, rel)
-        for what in sorted(page.inline):
-            site.note(SCRIPT, what, rel)
-        for url, image in page.urls:
-            site.url(url, image, rel)
+        site.html(read_text(path), path.relative_to(out).as_posix())
     for path in sorted(out.rglob('*.css')):
         rel = path.relative_to(out).as_posix()
         for url in css_urls(read_text(path)):
@@ -174,8 +176,20 @@ def _files(files):
     return ', '.join(files[:3]) + more
 
 
-def _source(files):
-    """Where to look in src/: the page or the stylesheet when it is only there, src/ when it is in several."""
+def _shared_sources(root, site_url):
+    """What the layout and the partials put in every page: the same keys as `_Site.where`, with their source file."""
+    shared = _Site(root, site_url)
+    for path in [root / 'src' / 'layout.html', *sorted((root / 'src' / 'partials').glob('*.html'))]:
+        if path.is_file():
+            shared.html(read_text(path).replace('{{site_url}}', site_url), path.relative_to(root).as_posix())
+    return shared.where
+
+
+def _source(files, shared):
+    """Where to look in src/: the layout or the partial that has it, the page or the stylesheet when it is only
+    there, src/ when it is in several."""
+    if shared:
+        return shared[0]
     if len(files) > 1:
         return 'src/'
     return ('src/' if files[0].endswith('.css') else 'src/pages/') + files[0]
@@ -195,21 +209,23 @@ def _heavy_image(out, path, files):
             'photograph), and update width and height if they change')
 
 
-def findings(out, site_url):
-    """`(file, message, action)` for each heavy image, script and external host of the built site in `out`."""
+def findings(root, out, site_url):
+    """`(file, message, action)` for each heavy image, script and external host of the site of `root` built in `out`."""
     out = Path(out)
+    shared = _shared_sources(Path(root), site_url)
     found = []
     for (prefix, what), files in _collect(out, site_url).where.items():
+        source = _source(files, shared.get((prefix, what)))
         if prefix == HEAVY_IMAGE:
             heavy = _heavy_image(out, what, files)
             if heavy:
                 found.append(heavy)
         elif prefix == SCRIPT:
-            found.append((_source(files), f'{SCRIPT} {what}, in {_files(files)}',
+            found.append((source, f'{SCRIPT} {what}, in {_files(files)}',
                           'take it out: a Legible site works without JavaScript. Keep it only if the owner asked for '
                           'it and knows what it does'))
         else:
-            found.append((_source(files), f'{EXTERNAL} the browser contacts {what} when it opens {_files(files)}',
+            found.append((source, f'{EXTERNAL} the browser contacts {what} when it opens {_files(files)}',
                           'use a file of the site or a plain link instead. Keep it only if the owner asked for it, '
                           'and name the provider in the privacy policy'))
     return sorted(found, key=lambda item: [item[1].startswith(prefix) for prefix in PREFIXES], reverse=True)

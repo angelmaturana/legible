@@ -6,7 +6,11 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ### Added
 
-- `--readiness` and `--prelaunch` list, as conditional tasks, each image over 200 KB that a page shows, any JavaScript (also a `<script>` written in the page and `on...` attributes) and every external host the browser contacts (fonts, maps, images, embedded pages). They never make a build fail; a site that has one goes from `READY` to `READY WITH REVIEW`.
+- `--readiness` and `--prelaunch` list, as conditional tasks, each image over 200 KB that a page shows, any JavaScript (also a `<script>` written in the page and `on...` attributes) and every external host the browser contacts (fonts, maps, images, embedded pages). They never make a build fail; a site that has one goes from `READY` to `READY WITH REVIEW`. An external script is listed twice, as JavaScript and as a host to name in the privacy policy, and each task names the file to edit, also when it is the layout or a partial.
+
+### Fixed
+
+- The validator and the legal review read `srcset` as a browser does: an address with a comma (`photo.jpg?v=1,2 1x`) is no longer split into a missing file.
 
 ## [2.1.0] - 2026-12-24
 

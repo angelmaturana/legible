@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 import json
 import re
 
-from common import read_text
+from common import read_text, srcset_urls
 from reporting import Box, REPORT_BANNER
 
 # The three legal page kinds. A page declares its kind with `legal_page: <kind>` in its front matter, so it can live
@@ -103,18 +103,12 @@ class _MarkupSignals(HTMLParser):
                 self._resource('stylesheet/connection', attrs.get('href'))
         elif tag in ('img', 'source', 'video', 'audio', 'track'):
             self._resource('media', attrs.get('src'))
-            self._srcset(attrs.get('srcset'))
+            for url in srcset_urls(attrs.get('srcset')):
+                self._resource('responsive media', url)
         elif tag in ('embed', 'object'):
             self._resource('embedded object', attrs.get('src') or attrs.get('data'))
         elif tag == 'image':
             self._resource('svg image', attrs.get('href') or attrs.get('xlink:href'))
-
-    def _srcset(self, value):
-        if not value:
-            return
-        for candidate in value.split(','):
-            url = candidate.strip().split()[0] if candidate.strip() else ''
-            self._resource('responsive media', url)
 
     def handle_startendtag(self, tag, attrs):
         self.handle_starttag(tag, attrs)

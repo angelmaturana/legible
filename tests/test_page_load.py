@@ -127,7 +127,6 @@ class TestScriptsAndExternalResources(PageLoadProject):
     def test_each_kind_of_script(self):
         for body, text in (('<script>var a=1</script>', 'a <script> written in the page'),
                            ('<script type="module" src="/js/a.js"></script>', '/js/a.js'),
-                           ('<script async src="https://cdn.jsdelivr.net/a.js"></script>', 'a script from cdn.jsdelivr.net'),
                            ('<button onclick="go()">x</button>', 'an onclick attribute'),
                            ('<a href="javascript:go()">x</a>', 'a javascript: address')):
             with self.subTest(body=body):
@@ -154,9 +153,39 @@ class TestScriptsAndExternalResources(PageLoadProject):
         self.edit('src/layout.html', '</head>',
                   '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter"></head>')
         found = self.findings()
-        self.assertEqual([f[0] for f in found], ['src/'])
+        self.assertEqual([f[0] for f in found], ['src/layout.html'])
         self.assertIn('fonts.googleapis.com', found[0][1])
         self.assertIn('and 1 more', found[0][1])
+
+    def test_an_external_script_is_also_an_external_resource(self):
+        self.edit('src/layout.html', '</head>',
+                  '<script async src="https://www.googletagmanager.com/gtag/js?id=G-1"></script></head>')
+        found = self.findings()
+        self.assertEqual([f[0] for f in found], ['src/layout.html'] * 2)
+        self.assertIn(f'{page_load.SCRIPT} a script from www.googletagmanager.com', found[0][1])
+        self.assertIn(f'{page_load.EXTERNAL} the browser contacts www.googletagmanager.com', found[1][1])
+        self.assertIn('privacy policy', found[1][2])
+
+    def test_the_file_named_is_the_one_to_edit(self):
+        script = '<script>var a=1</script>'
+        self.edit('src/partials/footer.html', '</footer>', script + '</footer>')
+        self.assertEqual([f[0] for f in self.findings()], ['src/partials/footer.html'])
+        fixtures.make_clean_project(self.root)
+        self.in_page(script)
+        self.in_page(script, 'about')
+        self.assertEqual([f[0] for f in self.findings()], ['src/'], 'in two pages, and in no shared file')
+
+    def test_a_script_that_holds_data_does_not_count(self):
+        for kind in ('importmap', 'speculationrules', 'application/json', 'application/ld+json', 'text/template'):
+            with self.subTest(kind=kind):
+                page = page_load._Loads()
+                page.feed(f'<script type="{kind}">x</script>')
+                self.assertEqual(page.inline, set())
+        for kind in ('', 'module', 'text/javascript', 'Application/X-JavaScript', 'text/javascript; charset=utf-8'):
+            with self.subTest(kind=kind):
+                page = page_load._Loads()
+                page.feed(f'<script type="{kind}">x</script>')
+                self.assertEqual(len(page.inline), 1)
 
     def test_an_import_with_no_space(self):
         for rule in ('@import"https://other.net/f.css";', "@import'https://other.net/f.css';"):
