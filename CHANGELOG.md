@@ -4,9 +4,17 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-24
+
+The readiness report lists what makes a visit slow: heavy photographs, scripts and resources of other hosts.
+
 ### Added
 
 - `--readiness` and `--prelaunch` list, as conditional tasks, each image over 200 KB that a page shows, any JavaScript (also a `<script>` written in the page and `on...` attributes) and every external host the browser contacts (fonts, maps, images, embedded pages). They never make a build fail; a site that has one goes from `READY` to `READY WITH REVIEW`. An external script is listed twice, as JavaScript and as a host to name in the privacy policy, and each task names the file to edit, also when it is the layout or a partial.
+
+### Changed
+
+- The README shows what Legible gives with a six-slide GIF instead of the video of 2.0.0.
 
 ### Fixed
 
@@ -264,7 +272,8 @@ First development milestone, never tagged (labelled `1.0.0` in earlier copies of
 2. Prefix a breaking change with `**Breaking:**` and say what a site must change.
 3. To release, follow "Releasing a version" in [`CONTRIBUTING.md`](CONTRIBUTING.md#releasing-a-version).
 
-[Unreleased]: https://github.com/angelmaturana/legible/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/angelmaturana/legible/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/angelmaturana/legible/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/angelmaturana/legible/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/angelmaturana/legible/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/angelmaturana/legible/compare/v1.0.2...v2.0.0
