@@ -4,6 +4,10 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Added
+
+- `--readiness` and `--prelaunch` list, as conditional tasks, each image over 200 KB that a page shows, any JavaScript (also a `<script>` written in the page and `on...` attributes) and every external host the browser contacts (fonts, maps, images, embedded pages). They never make a build fail; a site that has one goes from `READY` to `READY WITH REVIEW`.
+
 ## [2.1.0] - 2026-12-24
 
 The owner's brand colour in the looks, and covers whose main button is seen on opening the page.

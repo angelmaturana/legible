@@ -120,7 +120,9 @@ class TestPrelaunch(FixtureProject):
         fixtures.write(self.root, 'src/pages/about/index.html',
                        fixtures.page('About page of the fixture', '<!-- TODO later --><script>var x = "TODO";</script>'
                                                                   '<p>Todos los derechos y TODOS los casos.</p>'))
-        self.assertEqual(self.findings(), [])
+        # The script itself is a page-load task; its TODO is not one.
+        self.assertEqual([f[1] for f in self.findings()],
+                         ['JavaScript on the site: a <script> written in the page, in about/index.html'])
 
     def test_a_missing_output_folder_is_a_finding_that_says_to_build(self):
         findings = self.findings(build_first=False)

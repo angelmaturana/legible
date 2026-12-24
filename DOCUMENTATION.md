@@ -27,6 +27,7 @@ legible/
   accessibility.py  WCAG colour math, semantic contrast policy and diagnostics
   build.py           src/ -> dist/ ; mandatory accessibility preflight, then build
   check_site.py      validates dist/ and runs publication, legal or unified readiness reports
+  page_load.py       heavy images, scripts and external resources of the built site
   minify.py          CSS and HTML minifiers
   dev.py             local server that rebuilds
   run_all.py         tests, build and server
