@@ -16,7 +16,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 650; letter-spacing:
 .sa-board > div + div { border-left: 1px solid var(--line); }
 .sa-board p { padding: 0 4px 12px; font-size: 1rem; font-weight: 600; }
 .sa-task { margin-bottom: 8px; padding: 12px 10px 14px; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; }
-.sa-task b { display: block; font-weight: 600; font-size: clamp(1rem, .9rem + .2vw, 1.125rem); line-height: 1.25; }
+.sa-task b { display: block; overflow-wrap: break-word; font-weight: 600; font-size: clamp(1rem, .9rem + .2vw, 1.125rem); line-height: 1.25; }
 .sa-task i { display: block; height: 6px; margin-top: 12px; border-radius: 3px; background: linear-gradient(var(--accent), var(--accent)) 0 0 / 0 100% no-repeat, var(--line); }
 .sa-task .sa-p1 { background-size: 30% 100%, auto; }
 .sa-task .sa-p2 { background-size: 70% 100%, auto; }
@@ -38,7 +38,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 650; letter-spacing:
 .lk.sa-sheet dl { margin-top: 40px; }
 .sa-sheet dl > div { padding: 18px 0; border-top: 1px solid var(--on-deep); }
 .sa-sheet dd { margin-top: 4px; font: 600 clamp(1.4rem, 1.2rem + .9vw, 2rem)/1.15 var(--font-display); letter-spacing: -.025em; }
-.sa-end { display: grid; gap: 28px; color: var(--on-pop); background: var(--pop); --link: var(--on-pop); }
+.sa-end { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; color: var(--on-pop); background: var(--pop); --link: var(--on-pop); }
 .sa-end h2 { font-size: clamp(2.9rem, 1.6rem + 4.6vw, 6rem); line-height: .96; }
 @media (max-width: 719px) {
   .sa-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -12,6 +12,7 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 - The guide for assistants asks for a review at 320, 390, 768, 1024 and 1440 px with the longest real data, for a voice taken from how the owner speaks, and for a "Decisions" section at the end of `intake/interview.md`, read first on `legible continue`.
 - It also asks for a check with difficult data (a very long email, a single service, facts not given), for the owner's corrections to be kept in "Decisions" with their reason, and for each design option to come with when it is right and what it gives up.
+- `hospitality`: "How to find us" goes under the name of the house, before the menu. A site that already wears the look keeps its order.
 
 ### Fixed
 
@@ -19,6 +20,8 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 - `portfolio`, `events` and `hospitality`: a business name with a long word ("Arquitectura Vidal") is no longer split in the middle in the cover: `design.py look` marks it and its letters are smaller. Short names do not change. Run `design.py look <name>` again to update a site that already wears one; its text stays.
 - `hospitality` and `real-estate`: with a photograph, the page no longer moves sideways where the scrollbar takes up room, as on Windows.
 - Starter stylesheet: a very long email in the footer breaks instead of making the page wider on a phone, and on a touch screen a button does not keep the colour of the pointer after it is tapped. An existing site can copy those rules from `src/css/site.css`.
+- The phone or the main button of the cover is seen without moving the page, also in a low window such as a small laptop: the `board` form of `local-service`, `hospitality`, `clinic`, `events` and `education`.
+- With the text of the browser at 200 % on a phone, `education`, `events`, `local-service`, `portfolio`, `real-estate` and `saas` no longer become wider than the screen.
 
 ## [2.0.1] - 2026-12-24
 

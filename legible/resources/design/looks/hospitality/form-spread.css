@@ -16,7 +16,7 @@
   .long-name .ho-name { font-size: min(6.4vw - 18px, 4.1rem); }
   .ho-card .ho-menu-title { grid-column: 2; grid-row: 1; margin: 0; padding: 0; background: none; align-self: start; text-align: left; }
   .ho-menu { grid-column: 2; grid-row: 1 / -1; margin: 56px 0 0; }
-  .ho-go { align-self: end; margin-top: 32px; }
+  .ho-go { align-self: start; margin-top: 28px; }
   .ho-say div { padding-block: 104px; }
   .ho-door { padding-top: 168px; }
 }

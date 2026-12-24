@@ -7,7 +7,7 @@
 :where(.lk) ul, :where(.lk) ol, :where(.lk) dl, :where(.lk) dd { margin: 0; padding: 0; list-style: none; }
 .lk h2 { font-size: clamp(2.1rem, 1.5rem + 2.5vw, 3.75rem); line-height: 1.04; }
 .lk h3 { font-size: 1.35rem; line-height: 1.2; }
-.lk :is(h1, h2, h3, dd) { overflow-wrap: break-word; }
+.lk :is(h1, h2, h3, dt, dd) { overflow-wrap: break-word; }
 .lk img { width: 100%; height: 100%; object-fit: cover; }
 .lk .actions { margin-top: 32px; }
 .lk .button { min-height: 54px; padding-inline: 28px; font-size: 1.0625rem; }
@@ -30,7 +30,7 @@
 .lk-deep + .lk-deep { border-top: 1px solid var(--on-deep); }
 .lk-pop + .lk-pop { border-top: 1px solid var(--on-pop); }
 .lk-wash + .lk-wash { border-top: 1px solid var(--edge); }
-.lk-qa { display: grid; gap: 32px clamp(28px, 4vw, 64px); }
+.lk-qa { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px clamp(28px, 4vw, 64px); }
 .lk-qa dt { font: 600 1.35rem/1.2 var(--font-display); margin-bottom: 10px; text-wrap: balance; }
 @media (min-width: 960px) {
   .lk-qa { grid-template-columns: repeat(3, minmax(0, 1fr)); }
