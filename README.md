@@ -8,7 +8,7 @@
 [![Runtime dependencies: none](https://img.shields.io/badge/runtime%20dependencies-none-2ea44f)](#requirements)
 [![Client-side JavaScript: none](https://img.shields.io/badge/client--side%20JavaScript-none-ff6b6b)](#requirements)
 [![Schema.org](https://img.shields.io/badge/structured%20data-Schema.org-1a73e8)](https://schema.org/)
-[![Version 2.1.0](https://img.shields.io/badge/version-2.1.0-blue)](CHANGELOG.md)
+[![Version 2.2.0](https://img.shields.io/badge/version-2.2.0-blue)](CHANGELOG.md)
 [![MIT License](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
 </div>
@@ -155,7 +155,7 @@ bash legible/build.sh
 python3 legible/check_site.py --readiness --minify --strict
 ```
 
-Builds the current source once and produces one report combining build, generated-output validation, SEO/site integrity, automated accessibility, publication, content, conversion and legal-review results. The deployment-oriented command exits non-zero for `NOT READY`. `run_all.py` uses the same report, prints the actual source build report before the readiness summary, and adds `--allow-not-ready` in normal development mode: it may start the server with publication blockers and non-strict review warnings, but never with technical failures or warnings promoted to failures by strict mode. With `--no-dev`, it acts as a strict release-readiness gate. The report has a JSON mode (`--format json`) and supports strict mode (`--strict`). It does not deploy the site or certify legal compliance/full WCAG conformance. See [`docs/READINESS.md`](docs/READINESS.md) for the combined report contract and [`docs/PRELAUNCH.md`](docs/PRELAUNCH.md) for the focused publication audit.
+Builds the current source once and produces one report combining build, generated-output validation, SEO/site integrity, automated accessibility, publication, page load (heavy images, scripts and external resources), content, conversion and legal-review results. The deployment-oriented command exits non-zero for `NOT READY`. `run_all.py` uses the same report, prints the actual source build report before the readiness summary, and adds `--allow-not-ready` in normal development mode: it may start the server with publication blockers and non-strict review warnings, but never with technical failures or warnings promoted to failures by strict mode. With `--no-dev`, it acts as a strict release-readiness gate. The report has a JSON mode (`--format json`) and supports strict mode (`--strict`). It does not deploy the site or certify legal compliance/full WCAG conformance. See [`docs/READINESS.md`](docs/READINESS.md) for the combined report contract and [`docs/PRELAUNCH.md`](docs/PRELAUNCH.md) for the focused publication audit.
 
 Use `python3 legible/check_site.py --prelaunch` when you only need the blocking/conditional/optional publication tasks without rebuilding.
 
