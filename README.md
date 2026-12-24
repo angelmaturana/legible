@@ -13,7 +13,11 @@
 
 </div>
 
-https://github.com/user-attachments/assets/370452e1-d4cc-4f56-bb00-35ca1b0740ed
+<p align="center">
+<img src="docs/design/legible-tour.gif" alt="Six slides about legible. 1: every trade gets its own design, with home pages from a café to a book fair. 2: your brand colour, still easy to read, on the same site in yellow, magenta and violet. 3: unconfirmed prices stop the launch. 4: fast and accessible, with 100 in the four Lighthouse scores of a café home page. 5: clear to search engines and AI, with the opening hours on the page and in its structured data. 6: nothing to install but Python; type legible start to your AI assistant." width="100%">
+</p>
+
+<p align="center"><sub>The businesses shown are fictional. Their designs are six of the ten <a href="#themes-blueprints-and-compositions">looks</a>.</sub></p>
 
 ## Overview
 
