@@ -250,6 +250,15 @@ class TestCommand(unittest.TestCase):
         self.assertIn('--replace', refused.stderr)
         self.assertEqual(before, (self.page.read_bytes(), self.css.read_bytes()))
 
+    def test_a_name_with_a_long_word_is_marked_so_that_its_letters_are_smaller(self):
+        self.assertNotIn('long-name', looks.main_tag('portfolio', name='Marta Vidal'))
+        self.assertNotIn('long-name', looks.main_tag('portfolio', name='Ana-María Gil-Ruiz'))
+        self.assertIn('class="look look-portfolio long-name"', looks.main_tag('portfolio', name='Arquitectura Vidal'))
+        css = self.css.read_text(encoding='utf-8')
+        for look, form in (('portfolio', 'cover'), ('portfolio', 'cards'), ('events', None), ('hospitality', 'spread')):
+            with self.subTest(look=look, form=form):
+                self.assertIn('.long-name ', looks.look_css(css, look, looks.read_look(look)['editions'][0], form=form))
+
     def test_a_look_keeps_the_head_and_a_second_edition_keeps_the_content(self):
         head = self.page.read_text(encoding='utf-8').split('<main')[0]
         done = self.run_design('look', 'clinic', '--edition', 'sage', '--replace')

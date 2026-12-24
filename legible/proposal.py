@@ -404,7 +404,7 @@ def _preview_page(option, result, name, language):
         rendered = looks.render(look['name'], language, look['material'], look['art'], notices=False,
                                 form=look['form'])
         main = re.sub(r'^<main\b[^>]*>|</main>$', '', rendered).strip()
-    main_tag = looks.main_tag(look['name'], look['form']) if option.get('look') else '<main id="main">'
+    main_tag = looks.main_tag(look['name'], look['form'], name=name) if option.get('look') else '<main id="main">'
     main = re.sub(r'src="/images/[^"]+"', 'src="../assets/photo.svg"', main)
     main = re.sub(r'href="/[^"#]*"', 'href="#hero"', main)
     main = main.replace('{{site_name}}', _esc(name))

@@ -40,6 +40,7 @@ import design  # noqa: E402
 import layouts  # noqa: E402
 
 PREFIX = 'look-'
+LONG_WORD = 9     # letters: from here on, a word of the name does not fit in the largest headings
 MAIN = re.compile(r'<main\b[^>]*>.*?</main>', re.S)
 BILINGUAL = re.compile(r'\[\[([^|\]]*)\|([^\]]*)\]\]')
 BRAND = re.compile(r'^/\* brand: (#[0-9A-F]{6}) \*/$', re.M)
@@ -297,9 +298,12 @@ def _written_sections(main):
     return count - min(count, main.count('<!-- SAMPLE COPY'))
 
 
-def main_tag(look, form=None, catalogue=design.CATALOGUE):
+def main_tag(look, form=None, catalogue=design.CATALOGUE, name=''):
+    """The <main> of a look. `long-name` marks a business name with a long word, which three looks set in huge letters:
+    their rules make it smaller, so that it is not cut in the middle."""
     first = read_look(look, catalogue)['forms'][0]
-    return f'<main id="main" class="look look-{look}{"" if form in (None, first) else f" form-{form}"}">'
+    long_name = ' long-name' if max(map(len, re.split(r'[\s-]+', name))) >= LONG_WORD else ''
+    return f'<main id="main" class="look look-{look}{"" if form in (None, first) else f" form-{form}"}{long_name}">'
 
 
 def _entity_type(root):
@@ -357,7 +361,7 @@ def apply_look(root, look, edition=None, page='src/pages/index.html', material=(
     else:
         form = form or (worn_form.group(1) if worn_form else read_look(look, catalogue)['forms'][0])
         main = mains[0].group(0)
-    main = re.sub(r'^<main\b[^>]*>', main_tag(look, form, catalogue), fill_facts(main, config))
+    main = re.sub(r'^<main\b[^>]*>', main_tag(look, form, catalogue, seed), fill_facts(main, config))
     updated = text[:mains[0].start()] + main + text[mains[0].end():]
     themed = design.themed_changes(root, theme_name(look, edition), dict(decls),
                                    look_css(css, look, edition, catalogue, form, brand))

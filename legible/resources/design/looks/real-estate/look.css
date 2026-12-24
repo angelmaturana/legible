@@ -38,6 +38,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 400; letter-spacing:
 .lk .re-tel { margin-top: 24px; font: 400 min(9.8vw, clamp(2.4rem, 1.8rem + 2.4vw, 4rem))/1 var(--font-display); font-variant-numeric: lining-nums; }
 @media (min-width: 960px) {
   .re-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 4vw; align-items: center; min-height: min(calc(100svh - var(--header-h)), 880px); padding-block: 48px; }
+  .re-hero { overflow-x: clip; }
   .lk .re-photo { grid-column: 1 / -1; width: 100vw; height: clamp(300px, 31vw, 470px); margin: -48px calc(50% - 50vw) 12px; }
   .re-homes:not(:has(img)) li { display: grid; grid-template-columns: 1.2fr 1.4fr 1.4fr; gap: 24px; align-items: baseline; }
   .lk .re-homes:not(:has(img)) p { margin: 0; }
