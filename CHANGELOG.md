@@ -4,6 +4,18 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Added
+
+- `design.py look <name> --brand "#RRGGBB"` gives a look the owner's brand colour. Links, buttons and grounds take it, moved only as far as contrast needs; a light colour is kept, exact, for the grounds with dark text. Later runs keep it and `--brand none` takes it off. Without the option the looks do not change.
+
+### Changed
+
+- The guide for assistants asks for a review at 320, 390, 768, 1024 and 1440 px with the longest real data, for a voice taken from how the owner speaks, and for a "Decisions" section at the end of `intake/interview.md`, read first on `legible continue`.
+
+### Fixed
+
+- A long phone number, such as one with its prefix, no longer makes the page wider than the screen in the `professional` and `real-estate` looks: its size follows its column. Run `design.py look <name>` again to update a site that already wears one; its text stays.
+
 ## [2.0.1] - 2026-12-24
 
 Fixes for the looks found by building new sites with 2.0.0.

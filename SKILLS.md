@@ -473,13 +473,13 @@ El diseño generado por IA se agrupa en unos rasgos. Son legítimos *si el encar
 - **Menú corto** (≈ ≤ 7 entradas de primer nivel) con nombres que entiende el visitante.
 - **Prueba social solo real.** Nunca inventes reseñas, cifras, premios, años ni logos de clientes.
 - **Botones con verbo concreto** (“Pedir presupuesto”, no “Enviar”); la misma acción conserva el mismo nombre en todo el flujo.
-- **Voz activa, *sentence case*, sin relleno.** Específico antes que ingenioso.
+- **Voz activa, *sentence case*, sin relleno.** Específico antes que ingenioso. La voz sale de cómo habla el dueño en la entrevista: tres rasgos, anotados en «Decisions» de `intake/interview.md`. Si el titular le vale igual a un competidor, se reescribe con un hecho confirmado.
 - **Errores y vacíos orientan a la acción:** dicen qué pasó y cómo arreglarlo (la 404 incluida).
 
 ### 10.8 Autocrítica antes de entregar
 
 - **Quitar un accesorio:** si un elemento decorativo no sirve al encargo, se elimina.
-- **Revisión manual:** entrecerrar los ojos; escala de grises; solo teclado; **360, 768 y 1280 px**; zoom al 200 %. Inspeccionar además el resultado en el navegador cuando esté disponible (`python3 legible/dev.py`, `http://localhost:3001/`, nunca `file://`). Esta revisión es criterio de diseño y no es una comprobación automatizada del build.
+- **Revisión manual:** entrecerrar los ojos; escala de grises; solo teclado; **320, 390, 768, 1024 y 1440 px**, con los datos reales más largos (teléfono con prefijo, correo, nombre del negocio) y sin nada cortado ni más ancho que la pantalla; zoom al 200 %. Inspeccionar además el resultado en el navegador cuando esté disponible (`python3 legible/dev.py`, `http://localhost:3001/`, nunca `file://`). Esta revisión es criterio de diseño y no es una comprobación automatizada del build.
 - **Entregable de diseño:** el plan de la pasada 1, los cambios tras la revisión y **lo descartado**.
 
 ---

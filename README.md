@@ -74,6 +74,7 @@ python3 -B -I legible/design.py blueprint show hospitality
 python3 -B -I legible/design.py plan hospitality --format json
 python3 -B -I legible/design.py blueprint validate
 python3 -B -I legible/design.py look hospitality --edition oxblood --replace
+python3 -B -I legible/design.py look hospitality --brand "#5B2C83"  # the same look in the brand's colour
 python3 -B -I legible/design.py theme orchard
 python3 -m http.server 8000  # then open http://localhost:8000/docs/design/previews/
 python3 -B -I legible/design.py add price-list --page src/pages/index.html --after what-title

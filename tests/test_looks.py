@@ -175,6 +175,38 @@ class TestCatalogue(unittest.TestCase):
                     declared = set(re.findall(r'(--[\w-]+)\s*:', css))
                     self.assertEqual(used - declared, set())
 
+    def test_a_long_phone_never_forces_its_line(self):
+        for look, name in (('professional', 'pr-tel'), ('real-estate', 're-tel')):
+            rule = re.search(rf'\.lk \.{name} {{([^}}]*)}}', looks.read_look(look)['rules']).group(1)
+            self.assertNotIn('nowrap', rule)
+            self.assertIn('min(9.8vw,', rule)
+
+    def test_every_edition_can_wear_any_brand_colour(self):
+        brands = ('#0057B8', '#00843D', '#D52B1E', '#FF6A13', '#FFD100', '#E4007C', '#6B1F2E', '#00B2A9', '#111111', '#808080')
+        for look in looks.look_names():
+            for edition in looks.read_look(look)['editions']:
+                own = dict(looks.read_edition(look, edition)[0])
+                for brand in brands:
+                    with self.subTest(look=look, edition=edition, brand=brand):
+                        report = accessibility.audit_stylesheet(looks.look_css(BASE_CSS, look, edition, brand=brand))
+                        self.assertTrue(report.passed, accessibility.format_failures(report))
+                        worn = dict(looks.edition_tokens(look, edition, brand))
+                        self.assertEqual(list(worn), list(own))
+                        # The grounds that a look paints itself, which the general audit does not know.
+                        for text, ground in (('--on-pop', '--pop'), ('--on-deep', '--deep')):
+                            self.assertGreaterEqual(accessibility.contrast_ratio(worn[text], worn[ground]), 4.5)
+                        # A look whose main ground is the pop never sets it on the deep ground.
+                        if not looks.read_look(look)['main_pop'] and accessibility.contrast_ratio(own['--pop'], own['--deep']) >= 4.6:
+                            self.assertGreaterEqual(accessibility.contrast_ratio(worn['--pop'], worn['--deep']), 4.5)
+
+    def test_a_brand_colour_is_exact_where_it_can_be_read(self):
+        blue = dict(looks.edition_tokens('hospitality', 'oxblood', '#0057B8'))
+        self.assertEqual((blue['--accent'], blue['--deep']), ('#0057B8', '#0057B8'))
+        yellow = dict(looks.edition_tokens('local-service', 'blueprint', '#FFD100'))
+        self.assertEqual(yellow['--pop'], '#FFD100')
+        self.assertEqual(dict(looks.edition_tokens('local-service', 'blueprint', '#0057B8'))['--pop'], '#FFC629')
+        self.assertEqual(dict(looks.edition_tokens('portfolio', 'paper', '#0057B8'))['--pop'], '#0057B8')
+
     def test_the_rules_only_use_tokens_and_system_fonts(self):
         for path in (design.CATALOGUE / 'looks').rglob('*.css'):
             css = path.read_text(encoding='utf-8')
@@ -323,6 +355,30 @@ class TestCommand(unittest.TestCase):
         self.set_site(theme_color='#F7F1DF')
         done = self.run_design('look', 'clinic', '--replace')
         self.assertIn('theme_color: #F7F1DF → #FFFFFF', done.stdout)
+
+    def test_a_brand_colour_is_kept_until_it_is_taken_off(self):
+        self.run_design('look', 'clinic', '--edition', 'sage', '--replace')
+        plain = self.css.read_bytes()
+        done = self.run_design('look', 'clinic', '--edition', 'sage', '--brand', '#ff6a13')
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertRegex(done.stdout, r'brand colour #FF6A13: links and buttons use #[0-9A-F]{6}, because')
+        self.assertEqual(self.run_design('look', 'clinic', '--edition', 'azure').returncode, 0)
+        css = self.css.read_text(encoding='utf-8')
+        self.assertEqual((looks.current_look(css), looks.current_brand(css)), (('clinic', 'azure'), '#FF6A13'))
+        self.assertEqual(css.count('/* brand: '), 1)
+        self.assertEqual(self.run_design('look', 'clinic', '--edition', 'sage', '--brand', 'none').returncode, 0)
+        self.assertEqual(self.css.read_bytes(), plain)
+
+    def test_a_brand_colour_that_is_not_seen_as_it_is_is_said(self):
+        self.assertIn('is kept for the grounds', self.run_design('look', 'clinic', '--brand', '#FFD100', '--replace').stdout)
+        self.assertIn('no ground for the exact', self.run_design('look', 'hospitality', '--brand', '#FFD100', '--replace').stdout)
+
+    def test_a_colour_that_cannot_be_a_brand_is_refused(self):
+        before = self.page.read_bytes(), self.css.read_bytes()
+        for value in ('blue', '#12345', '#12345678', '#FFFDF5'):
+            refused = self.run_design('look', 'clinic', '--brand', value, '--replace')
+            self.assertEqual(refused.returncode, 1, value)
+            self.assertEqual(before, (self.page.read_bytes(), self.css.read_bytes()))
 
     def test_unknown_names_are_refused(self):
         for args in (('look', 'nope'), ('look', 'clinic', '--edition', 'nope'), ('look', 'clinic', '--art', 'nope')):

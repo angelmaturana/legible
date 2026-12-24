@@ -35,7 +35,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 400; letter-spacing:
 .re-told .lk-qa dt { font-weight: 400; font-size: 1.75rem; }
 .re-end { display: grid; gap: 28px; }
 .re-end h2 { font-size: clamp(3rem, 1.6rem + 5vw, 6.6rem); line-height: .98; }
-.lk .re-tel { margin-top: 24px; font: 400 clamp(2.4rem, 1.8rem + 2.4vw, 4rem)/1 var(--font-display); font-variant-numeric: lining-nums; white-space: nowrap; }
+.lk .re-tel { margin-top: 24px; font: 400 min(9.8vw, clamp(2.4rem, 1.8rem + 2.4vw, 4rem))/1 var(--font-display); font-variant-numeric: lining-nums; }
 @media (min-width: 960px) {
   .re-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 4vw; align-items: center; min-height: min(calc(100svh - var(--header-h)), 880px); padding-block: 48px; }
   .lk .re-photo { grid-column: 1 / -1; width: 100vw; height: clamp(300px, 31vw, 470px); margin: -48px calc(50% - 50vw) 12px; }
@@ -44,4 +44,5 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 400; letter-spacing:
   .re-homes:has(img) ul { grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 0; }
   .re-homes:has(img) li { padding-top: 0; }
   .re-end { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 6vw; align-items: end; }
+  .lk .re-tel { font-size: clamp(1.75rem, 2.9vw, 3rem); }
 }

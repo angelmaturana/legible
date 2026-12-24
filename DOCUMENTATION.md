@@ -412,7 +412,7 @@ The audit classifies unique source-level tasks as **blocking**, **conditional** 
 | Replace the main entity with a template | `python3 -B -I legible/design.py entity <template> [--type SchemaType]` |
 | Add the legal drafts in a language | `python3 -B -I legible/design.py legal <language> [--informational]` (`en`, `es`) |
 | Write a provisional logo | `python3 -B -I legible/design.py logo` |
-| Give the home page the complete design of its trade | `python3 -B -I legible/design.py look <blueprint> [--edition E] [--form F] [--has photo] [--art A] [--replace]` |
+| Give the home page the complete design of its trade | `python3 -B -I legible/design.py look <blueprint> [--edition E] [--form F] [--brand "#RRGGBB"\|none] [--has photo] [--art A] [--replace]` |
 | Deal three visual options, with previews | `python3 -B -I legible/design.py options <blueprint> [--pieces] [--name NAME] [--seed TEXT] [--has photo\|facts]… [--preview] [--format json]` |
 | Change the header layout | `python3 -B -I legible/design.py header <bar\|centered\|masthead>` |
 | Change a page's hero layout | `python3 -B -I legible/design.py hero <stack\|split\|editorial\|band> [--page P] [--drop]` |
