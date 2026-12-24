@@ -151,6 +151,12 @@ class TestCatalogue(unittest.TestCase):
         for letter in 'abcd':
             self.assertIn(f'.look .ed-{letter} {{ color: var(--text); background: var(--tint-{letter});', rules)
 
+    def test_a_phone_and_an_email_go_on_lines_of_their_own(self):
+        for look in looks.look_names():
+            data = looks.read_look(look)
+            for classes in re.findall(r'<\w+ class="([^"]+)" data-sample data-fill="contact"', data['template']):
+                self.assertIn(f'.{classes.split()[-1]} a {{ display: block; }}', data['rules'], look)
+
     def test_the_ticket_is_one_column_on_a_phone(self):
         rules = looks.read_look('events')['rules']
         self.assertIn('@media (min-width: 600px) { .lk .ev-ticket dl { grid-template-columns: repeat(3', rules)
