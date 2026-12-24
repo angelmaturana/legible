@@ -13,7 +13,11 @@
 
 </div>
 
-https://github.com/user-attachments/assets/370452e1-d4cc-4f56-bb00-35ca1b0740ed
+<p align="center">
+<img src="docs/design/looks.png" alt="First screen of six home pages made with legible: a café with its printed menu, a plumber with the pipes drawn in yellow, an academy with its weekly timetable, a dental clinic with a large cross, an estate agency with a floor plan and a book fair with its dates as a poster" width="100%">
+</p>
+
+<p align="center"><sub>Six fictional businesses, six of the ten <a href="#themes-blueprints-and-compositions">looks</a>. No photographs, web fonts or JavaScript.</sub></p>
 
 ## Overview
 
