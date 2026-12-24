@@ -19,6 +19,9 @@ The readiness report lists what makes a visit slow: heavy photographs, scripts a
 ### Fixed
 
 - The validator and the legal review read `srcset` as a browser does: an address with a comma (`photo.jpg?v=1,2 1x`) is no longer split into a missing file.
+- `local-service`: a phone with its prefix ("+34 918 88 00 11") no longer narrows the heading beside it, which pushed the number under the edge in a low laptop window (1366×625); `design.py look` marks it and its figures are smaller. On a phone of 320 px a very long one no longer goes past the edge. The heading also follows the height of the window, so the number is seen with headings of up to 65 letters.
+- `events`: the button of the cover is seen whole on a phone whose browser bars leave little height (390×664, 320×568), and beside a long venue on a desktop.
+- For both, run `design.py look <name>` again to update a site that already wears one; its text stays.
 
 ## [2.1.0] - 2026-12-24
 
