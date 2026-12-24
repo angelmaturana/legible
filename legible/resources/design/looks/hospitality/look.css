@@ -13,6 +13,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; letter-spacing:
 .ho-card { position: relative; z-index: 1; padding: 10px; margin: -84px 0 -56px; color: var(--accent); background: var(--bg); --link: initial; text-align: center; box-shadow: 0 24px 50px var(--shade); }
 .ho-frame { display: flex; flex-direction: column; height: 100%; padding: 32px 18px 22px; border: 3px double var(--accent); }
 .ho-name { font: 500 clamp(3rem, 5vw, 4.9rem)/.92 var(--font-display); letter-spacing: -.02em; text-wrap: balance; overflow-wrap: anywhere; }
+.long-name .ho-name { font-size: min(9.6vw, 3rem); }
 .ho-card h1 { max-width: 16em; margin: 18px auto 0; font-size: 1.5rem; font-style: italic; line-height: 1.2; letter-spacing: 0; }
 .ho-card .ho-menu-title { margin: 26px 0 12px; padding-top: 24px; font-size: 2rem; background: linear-gradient(var(--accent), var(--accent)) 50% 0 / 96px 1px no-repeat; }
 .ho-menu { display: flex; flex-direction: column; text-align: left; }
@@ -43,6 +44,8 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; letter-spacing:
 .ho-place { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; }
 /* The photograph first and the address under it, on the plain ground: never over the picture. */
 .ho-place:has(> img) { padding-top: 0; }
+/* 100vw counts the scrollbar where it takes room: the section cuts what is left over. */
+.ho-place { overflow-x: clip; }
 .lk.ho-place > img { width: 100vw; max-width: none; height: clamp(260px, 36vw, 520px); margin: 0 calc(50% - 50vw) clamp(40px, 5vw, 72px); }
 .ho-door + .ho-place { border-top: 0; }
 .ho-door + .ho-place:not(:has(> img)) { color: var(--accent); background: var(--surface-2); --link: initial; }
@@ -60,6 +63,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; letter-spacing:
   .ho-table { position: absolute; inset: 0; width: 59%; height: 100%; }
   .ho-card { grid-column: 2; align-self: end; margin: 40px 0 -72px; padding: 14px; }
   .ho-frame { padding: 38px 32px 32px; }
+  .long-name .ho-name { font-size: clamp(2.7rem, 5vw - 14px, 4.9rem); }
   .ho-say { padding: 0; }
   .ho-say div { display: flex; flex-direction: column; justify-content: center; padding: 176px 5vw 104px; }
   .ho-say:has(> img) { display: grid; grid-template-columns: 54% 46%; }

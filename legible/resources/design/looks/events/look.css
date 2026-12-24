@@ -7,6 +7,7 @@ h1, h2, h3 { font-family: var(--font-display); font-stretch: condensed; font-wei
 .dark-band .button.primary { color: var(--deep); background: var(--on-deep); border-color: var(--on-deep); }
 .ev-hero { display: grid; gap: 24px; padding-block: 36px 40px; }
 .ev-hero h1 { font-size: clamp(2.8rem, 1.6rem + 4.4vw, 5.8rem); line-height: .92; overflow-wrap: anywhere; }
+.long-name .ev-hero h1 { font-size: min(10vw, clamp(2.8rem, 1.6rem + 4.4vw, 5.8rem)); }
 .ev-line .lk-lead { margin-top: 16px; }
 .ev-date svg { display: block; width: 100%; height: auto; overflow: visible; }
 .ev-date text { fill: var(--on-pop); font: 800 550px/1 var(--font-display); font-stretch: condensed; font-variant-numeric: lining-nums; }

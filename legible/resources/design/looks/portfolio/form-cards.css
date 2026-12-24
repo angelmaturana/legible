@@ -16,6 +16,7 @@
 @media (min-width: 960px) {
   .po-hero { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .po-hero h1 { font-size: clamp(5rem, 1rem + 12vw, 13rem); }
+  .long-name .po-hero h1 { font-size: min(11vw, 9.4rem); }
   .po-hero > div { display: flex; align-items: center; justify-content: space-between; gap: 48px; }
   .lk.po-hero .actions { margin: 0; }
   .po-index li { flex-basis: 30%; }
