@@ -87,6 +87,33 @@ class TestHeavyImages(PageLoadProject):
                        fixtures.FIXTURE_CSS + '\n.x{background:url("../images/my%20photo.jpg")}\n')
         self.assertIn('css/site.css', self.findings()[0][1])
 
+    def test_srcset_however_it_is_laid_out(self):
+        self.photo(LIMIT * 2)
+        for srcset in ('/images/a.jpg 480w,\n    /images/photo.jpg 1200w', '\n  /images/a.jpg 480w,\n  /images/photo.jpg 1200w\n',
+                       '/images/a.jpg 1x,/images/photo.jpg 2x', '/images/a.jpg, /images/photo.jpg 2x',
+                       '/images/photo.jpg\t1200w', '/images/photo.jpg'):
+            with self.subTest(srcset=srcset):
+                fixtures.make_clean_project(self.root)
+                self.in_page(f'<img srcset="{srcset}" alt="x">')
+                self.assertEqual([f[0] for f in self.findings()], ['src/static/images/photo.jpg'])
+
+    def test_a_comma_inside_a_srcset_address_does_not_split_it(self):
+        page = page_load._Loads()
+        page.feed('<img srcset="/i/w=480,q=80/a.jpg 480w, data:image/gif;base64,R0lGOD 2x">')
+        self.assertEqual([url for url, _image in page.urls], ['/i/w=480,q=80/a.jpg', 'data:image/gif;base64,R0lGOD'])
+
+    def test_image_set_with_plain_strings(self):
+        self.photo(LIMIT * 2)
+        fixtures.write(self.root, 'src/css/site.css', fixtures.FIXTURE_CSS
+                       + '\n.x{background-image:image-set("/images/photo.jpg" type("image/jpeg") 1x, url("/images/a.jpg") 2x)}\n')
+        self.assertEqual([f[0] for f in self.findings()], ['src/static/images/photo.jpg'])
+        self.assertEqual(page_load.css_urls('image-set("a.webp" type("image/webp") 1x, url("b.jpg") 2x)'), ['b.jpg', 'a.webp'])
+
+    def test_a_name_the_file_system_does_not_accept_is_not_an_error(self):
+        fixtures.write(self.root, 'src/css/site.css',
+                       fixtures.FIXTURE_CSS + '\n.x{background:url(/images/' + 'a' * 300 + '.jpg)}\n')
+        self.assertEqual(self.findings(), [])
+
 
 class TestScriptsAndExternalResources(PageLoadProject):
     def test_a_clean_site_has_no_task(self):
@@ -130,6 +157,12 @@ class TestScriptsAndExternalResources(PageLoadProject):
         self.assertEqual([f[0] for f in found], ['src/'])
         self.assertIn('fonts.googleapis.com', found[0][1])
         self.assertIn('and 1 more', found[0][1])
+
+    def test_an_import_with_no_space(self):
+        for rule in ('@import"https://other.net/f.css";', "@import'https://other.net/f.css';"):
+            with self.subTest(rule=rule):
+                fixtures.write(self.root, 'src/css/site.css', rule + '\n' + fixtures.FIXTURE_CSS)
+                self.assertEqual([(f[0], 'other.net' in f[1]) for f in self.findings()], [('src/css/site.css', True)])
 
     def test_a_font_in_the_stylesheet(self):
         fixtures.write(self.root, 'src/css/site.css', fixtures.FIXTURE_CSS

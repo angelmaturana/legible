@@ -28,12 +28,23 @@ _IMAGE_SUFFIXES = frozenset(('.jpg', '.jpeg', '.png', '.webp', '.avif', '.gif', 
 # <script> types that hold data, not code.
 _DATA_SCRIPT = re.compile(r'(?:application|text)/(?:[\w.-]+\+)?json\Z', re.I)
 _CSS_COMMENT = re.compile(r'/\*.*?\*/', re.S)
-_CSS_URL = re.compile(r'url\(\s*(?:"([^"]*)"|\'([^\']*)\'|([^)\'"\s]*))\s*\)|@import\s+(?:"([^"]*)"|\'([^\']*)\')', re.I)
+_CSS_URL = re.compile(r'url\(\s*(?:"([^"]*)"|\'([^\']*)\'|([^)\'"\s]*))\s*\)|@import\s*(?:"([^"]*)"|\'([^\']*)\')', re.I)
+
+# image-set("a.webp" type("image/webp") 1x): there a plain string is an address, except inside type() and url().
+_CSS_IMAGE_SET = re.compile(r'image-set\(((?:[^()"\']|"[^"]*"|\'[^\']*\'|\([^()]*\))*)\)', re.I)
+_CSS_NESTED = re.compile(r'\([^()]*\)')
+_CSS_STRING = re.compile(r'"([^"]*)"|\'([^\']*)\'')
+# One srcset candidate: an address (it may hold commas, not end in one) and its optional width or density.
+_SRCSET = re.compile(r'[\s,]*(\S*[^\s,])(?:,|\s[^,]*(?:,|\Z)|\Z)')
 
 
 def css_urls(css):
     """The addresses that a stylesheet (or a style attribute) downloads."""
-    return [next(filter(None, groups), '') for groups in _CSS_URL.findall(_CSS_COMMENT.sub(' ', css))]
+    css = _CSS_COMMENT.sub(' ', css)
+    found = _CSS_URL.findall(css)
+    for images in _CSS_IMAGE_SET.findall(css):
+        found += _CSS_STRING.findall(_CSS_NESTED.sub(' ', images))
+    return [next(filter(None, groups), '') for groups in found]
 
 
 class _Loads(HTMLParser):
@@ -60,8 +71,8 @@ class _Loads(HTMLParser):
         elif tag in _SRC_TAGS:
             self._add(attrs.get('src'), image=tag in _IMAGE_TAGS)
             self._add(attrs.get('poster'), image=True)
-            for candidate in attrs.get('srcset', '').split(', '):
-                self._add(candidate.strip().split(' ')[0].rstrip(','), image=True)
+            for candidate in _SRCSET.findall(attrs.get('srcset', '')):
+                self._add(candidate, image=True)
         self._attributes(attrs)
         self._in_style = tag == 'style'
 
@@ -172,7 +183,10 @@ def _source(files):
 
 def _heavy_image(out, path, files):
     target = out / path
-    size = target.stat().st_size if target.is_file() else 0
+    try:
+        size = target.stat().st_size if target.is_file() else 0
+    except (OSError, ValueError):  # a name that the file system does not accept: there is no such image
+        size = 0
     if size <= IMAGE_MAX_KB * 1024:
         return None
     return (f'src/static/{path}',
