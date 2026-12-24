@@ -96,6 +96,15 @@ def resolve_site_url(config, override=None):
     return url
 
 
+# One srcset candidate: an address (it may hold commas, not end in one) and its optional width or density.
+_SRCSET = re.compile(r'[\s,]*(\S*[^\s,])(?:,|\s[^,]*(?:,|\Z)|\Z)')
+
+
+def srcset_urls(value):
+    """The addresses of a `srcset` attribute, read as a browser does: a comma inside an address does not split it."""
+    return _SRCSET.findall(value or '')
+
+
 # CI hosts check the repo out in detached HEAD, so `git rev-parse --abbrev-ref HEAD` cannot name the branch;
 # they expose it in the environment instead. First variable that is set wins (Render, Cloudflare Workers
 # Builds, Cloudflare Pages).

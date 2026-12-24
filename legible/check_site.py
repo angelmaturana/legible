@@ -28,7 +28,7 @@ from urllib.parse import urlsplit
 
 
 sys.dont_write_bytecode = True  # importing this module must not leave legible/__pycache__/
-from common import BuildError, fail, get_git_info, load_site_config, read_text, resolve_site_url
+from common import BuildError, fail, get_git_info, load_site_config, read_text, resolve_site_url, srcset_urls
 from reporting import Box as _Box, REPORT_BANNER
 import accessibility
 import layouts
@@ -175,10 +175,7 @@ class PageParser(HTMLParser):
     def _start_source(self, a):
         if a.get('src'):
             self.resources.append((a['src'], 'img'))
-        for part in (a.get('srcset') or '').split(','):
-            u = part.strip().split(' ')[0]
-            if u:
-                self.resources.append((u, 'img'))
+        self.resources.extend((url, 'img') for url in srcset_urls(a.get('srcset')))
 
     def _start_details(self, a):
         self._details.append({'q': '', 'a': [], 'in_summary': False})
@@ -1604,7 +1601,7 @@ def _prelaunch_page_load(root, out, site_url_override=None):
         site_url = resolve_site_url(load_site_config(root), site_url_override)
     except BuildError:
         site_url = ''
-    return page_load.findings(out, site_url)
+    return page_load.findings(root, out, site_url)
 
 
 def prelaunch_severity(finding):
