@@ -479,7 +479,7 @@ El diseño generado por IA se agrupa en unos rasgos. Son legítimos *si el encar
 ### 10.8 Autocrítica antes de entregar
 
 - **Quitar un accesorio:** si un elemento decorativo no sirve al encargo, se elimina.
-- **Revisión manual:** entrecerrar los ojos; escala de grises; solo teclado; **320, 390, 768, 1024 y 1440 px**, con los datos reales más largos (teléfono con prefijo, correo, nombre del negocio) y sin nada cortado ni más ancho que la pantalla; zoom al 200 %. Inspeccionar además el resultado en el navegador cuando esté disponible (`python3 legible/dev.py`, `http://localhost:3001/`, nunca `file://`). Esta revisión es criterio de diseño y no es una comprobación automatizada del build.
+- **Revisión manual:** entrecerrar los ojos; escala de grises; solo teclado; **320, 390, 768, 1024 y 1440 px**, y en la ventana baja de un portátil (1366×625), con los datos reales más largos (teléfono con prefijo, correo, nombre del negocio) y sin nada cortado ni más ancho que la pantalla; zoom al 200 %. Inspeccionar además el resultado en el navegador cuando esté disponible (`python3 legible/dev.py`, `http://localhost:3001/`, nunca `file://`). Esta revisión es criterio de diseño y no es una comprobación automatizada del build.
 - **Entregable de diseño:** el plan de la pasada 1, los cambios tras la revisión y **lo descartado**.
 
 ---

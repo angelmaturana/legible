@@ -64,3 +64,8 @@ h1, h2, h3 { font-family: var(--font-display); font-stretch: condensed; font-wei
   .ev-hero { gap: 18px; padding-block: 24px 28px; }
   .ev-date svg { height: 34svh; }
 }
+/* A name of many words, such as "Asesoría Fiscal, Laboral y Contable Martínez de la Fuente". */
+.look.longest-name .ev-hero h1 { font-size: min(7.6vw, 2.9rem); line-height: .98; }
+@media (min-width: 960px) { .longest-name .ev-date svg { max-height: 36svh; } }
+/* A small phone: the same. */
+@media (max-width: 359px) { .ev-hero { gap: 16px; padding-top: 20px; } .ev-foot { padding-top: 12px; } }

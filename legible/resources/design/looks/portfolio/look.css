@@ -52,3 +52,6 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 700; letter-spacing:
   .po-offer li { grid-template-columns: 1.3fr 1.3fr .7fr; align-items: baseline; }
   .po-offer li p:last-child { text-align: right; }
 }
+/* A name of many words. */
+.look.longest-name .po-hero h1 { font-size: min(7.6vw, 3.4rem); line-height: 1; }
+@media (min-width: 960px) and (max-height: 740px) { .form-cards.long-name:not(.longest-name) .po-hero h1 { font-size: min(11vw, 20svh); } }

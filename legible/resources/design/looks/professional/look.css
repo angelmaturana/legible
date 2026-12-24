@@ -58,3 +58,12 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; letter-spacing:
   .pr-end { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 6vw; align-items: end; }
   .lk .pr-tel { font-size: clamp(1.75rem, 2.9vw, 3rem); }
 }
+/* A low window, such as a small laptop: the button is seen without moving the page. */
+@media (min-width: 960px) and (max-height: 860px) {
+  .look .pr-hero > .pr-body { padding-block: 36px; }
+  .look .pr-hero h1 { font-size: clamp(2.8rem, 9svh, 5.6rem); }
+  .pr-hero .lk-lead { margin-top: 20px; }
+  .pr-hero .actions { margin-top: 24px; }
+}
+/* A small phone: the same. */
+@media (max-width: 359px) { .look .pr-hero > .pr-body { padding-block: 24px 40px; } .pr-hero h1 { font-size: 2.1rem; } .pr-hero .lk-lead { margin-top: 16px; } .pr-hero .actions { margin-top: 20px; } }

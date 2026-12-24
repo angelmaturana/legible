@@ -258,6 +258,9 @@ class TestCommand(unittest.TestCase):
         self.assertNotIn('long-name', looks.main_tag('portfolio', name='Marta Vidal'))
         self.assertNotIn('long-name', looks.main_tag('portfolio', name='Ana-María Gil-Ruiz'))
         self.assertIn('class="look look-portfolio long-name"', looks.main_tag('portfolio', name='Arquitectura Vidal'))
+        self.assertIn(' long-name"', looks.main_tag('events', name='Feria del Queso de Hervás'))
+        self.assertIn(' long-name longest-name"', looks.main_tag(
+            'events', name='Asesoría Fiscal, Laboral y Contable Martínez de la Fuente'))
         css = self.css.read_text(encoding='utf-8')
         for look, form in (('portfolio', 'cover'), ('portfolio', 'cards'), ('events', None), ('hospitality', 'spread')):
             with self.subTest(look=look, form=form):

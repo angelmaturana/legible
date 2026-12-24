@@ -73,3 +73,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; letter-spacing:
   .ho-ask .lk-qa { gap: 0; }
   .ho-ask .lk-qa div { padding: 4px 36px; }
 }
+/* A name of many words. */
+.look.longest-name .ho-name { font-size: min(7vw, 2.1rem); line-height: 1; }
+/* A small phone: the same. */
+@media (max-width: 359px) { .ho-cover .ho-photo { height: 40svh; } .ho-table { height: 220px; } .ho-frame { padding-top: 22px; } }
