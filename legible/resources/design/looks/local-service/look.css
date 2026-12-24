@@ -17,6 +17,8 @@ h1, h2, h3 { font-family: var(--font-display); font-stretch: condensed; font-wei
 .ls-number a { display: block; }
 .ls-plate span { display: block; font-weight: 600; }
 .ls-plate b { display: block; font: 700 min(11vw, clamp(2.1rem, 1.4rem + 2.3vw, 3.7rem))/1 var(--font-display); font-stretch: condensed; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A phone of many characters, such as one with its prefix, keeps its column and leaves the heading its own. */
+.long-phone .ls-plate b { font-size: min(8.2vw, clamp(1.9rem, 1.3rem + 1.1vw, 2.5rem)); }
 .ls-wall { display: block; width: calc(100% + 40px); height: clamp(176px, 32vw, 440px); margin: 44px -20px 0; }
 .ls-thin { fill: none; stroke: var(--on-deep); stroke-width: 1.5; opacity: .72; }
 .ls-run { fill: none; stroke: var(--pop); stroke-width: 11; stroke-linejoin: round; }
@@ -57,6 +59,16 @@ h1, h2, h3 { font-family: var(--font-display); font-stretch: condensed; font-wei
   .ls-facts dl { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   .ls-facts dl > div { padding: 44px 32px 44px 0; border-top: 0; }
   .ls-facts dl > div + div { padding-left: 32px; border-left: 2px solid var(--on-pop); }
+}
+/* The height of the window counts too: the phone is seen without moving the page. */
+@media (min-width: 960px) { .ls-hero h1 { font-size: min(1.45rem + 5.5vw, 6.6rem, 13svh); } }
+@media (min-width: 960px) and (max-height: 740px) { .ls-hero { padding-top: 28px; } .ls-hero h1 { font-size: min(1.45rem + 5.5vw, 10.5svh); } }
+@media (max-width: 599px) and (max-height: 700px) {
+  .ls-hero { padding-top: 24px; }
+  .ls-top { gap: 16px; }
+  .ls-hero h1 { margin-top: 8px; font-size: 2.3rem; }
+  .ls-hero .lk-lead { font-size: 1.0625rem; line-height: 1.4; }
+  .lk .ls-plate { margin-top: 16px; padding-block: 10px 8px; }
 }
 /* A small phone: the same. */
 @media (max-width: 359px) {

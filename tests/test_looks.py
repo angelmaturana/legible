@@ -280,6 +280,21 @@ class TestCommand(unittest.TestCase):
                 self.assertRegex(self.page.read_text(encoding='utf-8'), '<main [^>]*long-mail')
                 self.assertIn('.long-mail ', self.css.read_text(encoding='utf-8'))
 
+    def test_a_phone_with_its_prefix_is_marked_so_that_it_leaves_the_heading_its_room(self):
+        self.assertNotIn('long-phone', looks.main_tag('local-service', phone='918 88 00 11'))
+        site = self.root / 'src' / 'data' / 'site.json'
+        config = json.loads(site.read_text(encoding='utf-8'))
+        site.write_text(json.dumps({**config, 'phone_e164': '+34918880011', 'phone_display': '+34 918 88 00 11'}),
+                        encoding='utf-8')
+        done = self.run_design('look', 'local-service', '--replace')
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertRegex(self.page.read_text(encoding='utf-8'), '<main [^>]*long-phone')
+        self.assertIn('.long-phone .ls-plate b', self.css.read_text(encoding='utf-8'))
+        site.write_text(json.dumps({**config, 'phone_e164': '+34918880011', 'phone_display': '918 88 00 11'}),
+                        encoding='utf-8')
+        self.assertEqual(self.run_design('look', 'local-service').returncode, 0)
+        self.assertNotIn('long-phone', self.page.read_text(encoding='utf-8'))
+
     def test_the_photograph_of_a_home_goes_beside_the_text_and_not_over_it(self):
         """Over the text it pushed the button of the cover out of the first screen."""
         css = looks.read_look('real-estate')['rules']
