@@ -14,10 +14,10 @@
 </div>
 
 <p align="center">
-<img src="docs/design/looks.png" alt="First screen of six home pages made with legible: a café with its printed menu, a plumber with the pipes drawn in yellow, an academy with its weekly timetable, a dental clinic with a large cross, an estate agency with a floor plan and a book fair with its dates as a poster" width="100%">
+<img src="docs/design/legible-tour.gif" alt="Five slides about legible. 1: home pages of six trades, from a café to a book fair. 2: you type legible start to your AI assistant; it asks, proposes the design, and builds and checks the site. 3: one café in three designs. 4: an error stops the build and a sample price blocks the launch. 5: the café's home page is 9.4 KB of compressed HTML and CSS, with no scripts or web fonts." width="100%">
 </p>
 
-<p align="center"><sub>Six fictional businesses, six of the ten <a href="#themes-blueprints-and-compositions">looks</a>. No photographs, web fonts or JavaScript.</sub></p>
+<p align="center"><sub>The businesses shown are fictional. Their designs are six of the ten <a href="#themes-blueprints-and-compositions">looks</a>.</sub></p>
 
 ## Overview
 
