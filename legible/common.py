@@ -183,11 +183,12 @@ def _switch_setting(name, value, source):
         note = 'the value of the variable is not TRUE or FALSE, so it counts as TRUE'
     elif source == 'default' and given:
         note = 'the variable is set, but this command does not read it; build.sh does'
-    return {'name': name, 'value': 'TRUE' if value else 'FALSE', 'source': source, 'note': note}
+    return {'name': name, 'value': 'TRUE' if value else 'FALSE', 'source': source, 'note': note,
+            'status': 'WARN' if note else 'OK'}
 
 
 def environment_settings(root, site_url_override=None, switches=None):
-    """Every variable Legible reads, with the value in use and where it comes from, for the reports.
+    """Every variable Legible reads, with the value in use, where it comes from and its status, for the reports.
 
     Only these names are read: the rest of the environment may hold secrets and is never listed. `switches`
     maps CSS_MINIFY and CHECK_STRICT to `(value, source)`, because a command-line option wins over both.
@@ -204,15 +205,17 @@ def environment_settings(root, site_url_override=None, switches=None):
     url, url_source = next(((str(value).strip(), source) for value, source in (
         (site_url_override, 'command line'), (os.environ.get('SITE_URL'), 'environment'),
         (config.get('site_url'), 'site.json')) if value), ('', 'default'))
+    url_status = 'OK' if url.startswith('https://') or not url and mode == 'starter' else 'KO'
     if not url:
         url = STARTER_PREVIEW_URL if mode == 'starter' else '(not set)'
-    elif not url.startswith('https://'):
+    elif url_status == 'KO':
         url = '(not an https:// address)'  # not echoed: it may be a secret pasted in the wrong variable
 
     settings = [
-        {'name': 'SITE_URL', 'value': hide_credentials(url), 'source': url_source, 'note': ''},
+        {'name': 'SITE_URL', 'value': hide_credentials(url), 'source': url_source, 'note': '',
+         'status': url_status},
         {'name': 'PROJECT_MODE', 'value': mode if mode in PROJECT_MODES else '(not starter or production)',
-         'source': mode_source, 'note': ''},
+         'source': mode_source, 'note': '', 'status': 'OK' if mode in PROJECT_MODES else 'KO'},
     ]
     settings += [_switch_setting(name, *value) for name, value in (switches or {}).items()]
     for label, names, value in zip(('Git branch', 'Git commit'), (_BRANCH_ENV_VARS, _COMMIT_ENV_VARS),
@@ -220,7 +223,8 @@ def environment_settings(root, site_url_override=None, switches=None):
         name = next((name for name in names if os.environ.get(name, '').strip()), None)
         settings.append({'name': name or label, 'value': value,
                          'source': 'environment' if name else 'default' if value == 'unknown' else 'Git',
-                         'note': '' if name else f'can also be set by {", ".join(names)}'})
+                         'note': '' if name else f'can also be set by {", ".join(names)}',
+                         'status': '' if value == 'unknown' else 'OK'})
     return settings
 
 

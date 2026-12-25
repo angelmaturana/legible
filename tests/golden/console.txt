@@ -4,15 +4,17 @@ Legible X.Y.Z - Static site generator
 
 CHECK REPORT
 ------------
-  Status                 PASSED
-  Branch                 main
-  Commit                 abc1234
-  Check time             2026-01-01 00:00:00
-  Pages checked          4
-  Output folder          dist
-  Strict mode            off
+[OK]    Status                 PASSED
+        Branch                 main
+        Commit                 abc1234
+        Check time             2026-01-01 00:00:00
+        Pages checked          4
+        Output folder          dist
+        Strict mode            off
 
-RESULT: CHECK PASSED, no issues
+RESULT
+------
+[OK]    Status                 CHECK PASSED, no issues
 
 ### ERROR_AND_WARNING
 Legible X.Y.Z - Static site generator
@@ -20,25 +22,27 @@ Legible X.Y.Z - Static site generator
 
 CHECK REPORT
 ------------
-  Status                 FAILED
-  Branch                 main
-  Commit                 abc1234
-  Check time             2026-01-01 00:00:00
-  Pages checked          4
-  Output folder          dist
-  Strict mode            off
+[KO]    Status                 FAILED
+        Branch                 main
+        Commit                 abc1234
+        Check time             2026-01-01 00:00:00
+        Pages checked          4
+        Output folder          dist
+        Strict mode            off
 
 ERRORS (1)
 ----------
-  File                   robots.txt
-  Finding                required file missing
+[KO]    File                   robots.txt
+        Finding                required file missing
 
 WARNINGS (1)
 ------------
-  File                   llms.txt
-  Finding                recommended file missing
+[WARN]  File                   llms.txt
+        Finding                recommended file missing
 
-RESULT: CHECK FAILED, fix the issues above
+RESULT
+------
+[KO]    Status                 CHECK FAILED, fix the issues above
 
 ### PRELAUNCH_CLEAN
 Legible X.Y.Z - Static site generator
@@ -46,10 +50,12 @@ Legible X.Y.Z - Static site generator
 
 PREPUBLICATION AUDIT
 --------------------
-  Tasks                  0 blocking, 0 conditional, 0 optional (0 in total)
-  Next step              None. No tasks remain.
+        Tasks                  0 blocking, 0 conditional, 0 optional (0 in total)
+        Next step              None. No tasks remain.
 
-RESULT: PREPUBLICATION AUDIT: READY
+RESULT
+------
+[OK]    Status                 PREPUBLICATION AUDIT: READY
 
 ### PRELAUNCH_FINDINGS
 Legible X.Y.Z - Static site generator
@@ -57,21 +63,23 @@ Legible X.Y.Z - Static site generator
 
 PREPUBLICATION AUDIT
 --------------------
-  Tasks                  2 blocking, 0 conditional, 0 optional (2 in total)
-  Counting               Each task is one thing to change in the source, even if it shows on several pages.
-  Next step              Resolve the blocking tasks, rebuild, and run the audit again.
+        Tasks                  2 blocking, 0 conditional, 0 optional (2 in total)
+        Counting               Each task is one thing to change in the source, even if it shows on several pages.
+        Next step              Resolve the blocking tasks, rebuild, and run the audit again.
 
 BLOCKING — must fix before publication (2)
 ------------------------------------------
-  File                   src/data/site.json
-  Finding                "site_name" still has the example value "Your Business"
-  Action                 write the real value of "site_name"
+[KO]    File                   src/data/site.json
+        Finding                "site_name" still has the example value "Your Business"
+        Action                 write the real value of "site_name"
 
-  File                   dist/
-  Finding                the output contains "YOUR-DOMAIN" (in index.html, about/index.html and 1 more)
-  Action                 fix it in src/ (data or page) and rebuild
+[KO]    File                   dist/
+        Finding                the output contains "YOUR-DOMAIN" (in index.html, about/index.html and 1 more)
+        Action                 fix it in src/ (data or page) and rebuild
 
-RESULT: PREPUBLICATION AUDIT: NOT READY
+RESULT
+------
+[KO]    Status                 PREPUBLICATION AUDIT: NOT READY
 
 ### WARNING_ONLY_NOT_STRICT
 Legible X.Y.Z - Static site generator
@@ -79,20 +87,22 @@ Legible X.Y.Z - Static site generator
 
 CHECK REPORT
 ------------
-  Status                 PASSED
-  Branch                 main
-  Commit                 abc1234
-  Check time             2026-01-01 00:00:00
-  Pages checked          4
-  Output folder          dist
-  Strict mode            off
+[OK]    Status                 PASSED
+        Branch                 main
+        Commit                 abc1234
+        Check time             2026-01-01 00:00:00
+        Pages checked          4
+        Output folder          dist
+        Strict mode            off
 
 WARNINGS (1)
 ------------
-  File                   llms.txt
-  Finding                recommended file missing
+[WARN]  File                   llms.txt
+        Finding                recommended file missing
 
-RESULT: CHECK PASSED, 1 warning(s)
+RESULT
+------
+[WARN]  Status                 CHECK PASSED, 1 warning(s)
 
 ### WARNING_ONLY_STRICT
 Legible X.Y.Z - Static site generator
@@ -100,18 +110,20 @@ Legible X.Y.Z - Static site generator
 
 CHECK REPORT
 ------------
-  Status                 FAILED
-  Branch                 main
-  Commit                 abc1234
-  Check time             2026-01-01 00:00:00
-  Pages checked          4
-  Output folder          dist
-  Strict mode            on
+[KO]    Status                 FAILED
+        Branch                 main
+        Commit                 abc1234
+        Check time             2026-01-01 00:00:00
+        Pages checked          4
+        Output folder          dist
+        Strict mode            on
 
 WARNINGS (1, treated as errors)
 -------------------------------
-  File                   llms.txt
-  Finding                recommended file missing
+[KO]    File                   llms.txt
+        Finding                recommended file missing
 
-RESULT: CHECK FAILED, fix the issues above
+RESULT
+------
+[KO]    Status                 CHECK FAILED, fix the issues above
 

@@ -18,6 +18,25 @@ from common import __version__
 REPORT_BANNER = f'Legible {__version__} - Static site generator'
 
 
+# The logo of Legible (readme-logo.svg) with basic characters, so that every log viewer draws it.
+LOGO = r"""
+         ####  ####                        ##    ##       ####             ####
+         ##      ##                              ##         ##               ##
+##       ##      ##     #####    ######  ####    ######     ##     #####     ##
+  ###    ##      ##    ##   ##  ##   ##    ##    ##   ##    ##    ##   ##    ##
+    ###  ##      ##    #######  ##   ##    ##    ##   ##    ##    #######    ##
+  ###    ##      ##    ##       ##   ##    ##    ##   ##    ##    ##         ##
+##       ##       ###   #####    ######  ######  ######      ###   #####     ##
+         ####                        ##                                    ####
+                                 #####                                           ########
+
+             I M P O R T   N O T H I N G .   S H I P   E V E R Y T H I N G .
+"""
+
+# Column 0 of a report: checked and right, worth a look, or broken.
+OK, WARN, KO = 'OK', 'WARN', 'KO'
+
+
 # CSI (colours, cursor controls) and OSC (e.g. terminal hyperlinks) sequences.
 _ANSI_RE = re.compile(
     r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\))"
@@ -142,22 +161,29 @@ def _pad_visible(text: object, width: int, align: str = 'left') -> str:
 
 
 class Report:
-    """Write one plain-text report: a title, sections and two columns, the label and its value.
+    """Write one plain-text report: sections with three columns, the status, the label and its value.
 
     Every value takes one line, however long: there is no maximum width and nothing is cut or wrapped.
     No line has trailing spaces or a right border, so nothing depends on the font of the viewer.
     """
 
+    STATUS = 7
     LBL = 22
 
     def __init__(self, stream: Optional[TextIO] = None):
         self.stream = stream if stream is not None else sys.stdout
+        self.totals = {OK: 0, WARN: 0, KO: 0}
         encoding = getattr(self.stream, 'encoding', None)
         self.unicode = not encoding or 'utf' in encoding.lower()
 
     def _write(self, text: str = '') -> None:
         # A console that is not UTF-8 (an old Windows code page) would fail on characters it does not have.
         print((text if self.unicode else _ascii_safe(text)).rstrip(), file=self.stream)
+
+    def logo(self) -> None:
+        for line in LOGO.strip('\n').split('\n'):
+            self._write(line)
+        self._write()
 
     def title(self, text: object) -> None:
         self._write(str(text))
@@ -168,15 +194,22 @@ class Report:
         self._write(str(title))
         self._write('-' * display_width(title))
 
-    def row(self, label: object, value: object) -> None:
-        """A label and its value, always in one line."""
-        self._write(f"  {_pad_visible(label, self.LBL)} {' '.join(str(value).splitlines())}")
+    def row(self, label: object, value: object, status: str = '') -> None:
+        """A label and its value, always in one line. Plain data has no status, so a WARN or a KO stands out."""
+        mark = f'[{status}]' if status else ''
+        self._write(f"{mark:<{self.STATUS}} {_pad_visible(label, self.LBL)} {' '.join(str(value).splitlines())}")
 
-    def rows(self, label: object, values: Iterable[object]) -> None:
+    def check(self, label: object, value: object, status: str = '') -> None:
+        """A row whose status counts in the totals of the result."""
+        self.row(label, value, status)
+        if status:
+            self.totals[status] += 1
+
+    def rows(self, label: object, values: Iterable[object], status: str = '') -> None:
         """Several values under one label, one line each."""
         for value in values:
-            self.row(label, value)
-            label = ''
+            self.row(label, value, status)
+            label = status = ''
 
     def table(self, header: Sequence[object], rows: Iterable[Sequence[object]]) -> None:
         """Figures: the first cell is the label of the row, the rest are aligned to the right."""
@@ -186,19 +219,20 @@ class Report:
             self.row(label, '   '.join(
                 _pad_visible(figure, width, 'right') for figure, width in zip(figures, widths[1:], strict=True)))
 
-    def tasks(self, items: Iterable[tuple[str, str, str]]) -> None:
-        """Findings `(where, message, action)`. Places that share message and action are listed once."""
-        groups: dict[tuple[str, str], list[str]] = {}
-        for where, message, action in items:
-            places = groups.setdefault((message, action), [])
+    def tasks(self, items: Iterable[Sequence[str]], status: str = '') -> None:
+        """Findings `(where, message, action)`, or with their own status after the action.
+
+        Places that share the rest are listed once."""
+        groups: dict[tuple[str, str, str], list[str]] = {}
+        for where, message, action, *own in items:
+            places = groups.setdefault((message, action, own[0] if own else status), [])
             if where and where not in places:
                 places.append(where)
-        for index, ((message, action), places) in enumerate(groups.items()):
+        for index, ((message, action, mark), places) in enumerate(groups.items()):
             if index:
                 self._write()
-            if places:
-                self.rows('File' if len(places) == 1 else 'Files', places)
-            self.row('Finding', message)
+            self.rows('File' if len(places) == 1 else 'Files', places, mark)
+            self.row('Finding', message, '' if places else mark)
             if action:
                 self.row('Action', action)
 
@@ -207,12 +241,14 @@ class Report:
         """The errors and warnings of the build or of the validator, if any."""
         if errors:
             self.section(f'ERRORS ({len(errors)})')
-            self.tasks((*item, '') for item in errors)
+            self.tasks(((*item, '') for item in errors), KO)
         if warnings:
             self.section(f'WARNINGS ({len(warnings)}{", treated as errors" if strict else ""})')
-            self.tasks((*item, '') for item in warnings)
+            self.tasks(((*item, '') for item in warnings), KO if strict else WARN)
 
-    def result(self, text: object) -> None:
-        """The last line of every report: what a reader of a long log looks for."""
-        self._write()
-        self._write(f'RESULT: {text}')
+    def result(self, text: object, status: str = '') -> None:
+        """The end of every report: what a reader of a long log looks for."""
+        self.section('RESULT')
+        if any(self.totals.values()):
+            self.row('Totals', ', '.join(f'{count} {name}' for name, count in self.totals.items()))
+        self.row('Status', text, status)

@@ -25,7 +25,7 @@ import accessibility
 import images as image_optimizer
 from minify import minify_css, minify_html
 import business
-from reporting import Report, REPORT_BANNER
+from reporting import KO, OK, Report, REPORT_BANNER, WARN
 
 
 # --------------------------------------------------------------------------- 1. configuration: languages, interface texts and the Site object
@@ -1206,12 +1206,18 @@ def image_counts(image_report):
                         if item.status == 'skipped']}
 
 
+def _size_bar(before, after, width=20):
+    """`[#######...]`: the `#` are what is left of the original size, the dots what was saved."""
+    left = min(width, round(width * after / before)) if before else width
+    return f"[{'#' * left}{'.' * (width - left)}]"
+
+
 def report_sizes(report, sizes, minify, images):
     """The section that says how much minifying and optimising saved."""
     report.section('OPTIMISED CONTENT SIZE (BYTES)')
     total = tuple(sum(values) for values in zip(*sizes.values(), strict=True))
-    report.table(('Content', 'Before', 'After', 'Saved', '%'),
-                 [(name, f'{before:,}', f'{after:,}', f'{before - after:,}',
+    report.table(('Content', '# left   . saved', 'Before', 'After', 'Saved', '%'),
+                 [(name, _size_bar(before, after), f'{before:,}', f'{after:,}', f'{before - after:,}',
                    _format_savings_percent(before - after, before))
                   for name, (before, after) in (*sizes.items(), ('Total', total))])
     if not minify:
@@ -1219,7 +1225,7 @@ def report_sizes(report, sizes, minify, images):
     if images:
         report.row('Image files', f"{images['optimized']} of {images['files']} made smaller without losing quality, "
                                   f"{images['unchanged']} already optimal, {len(images['skipped'])} skipped.")
-        report.rows('Skipped images', (f"{item['file']}: {item['message']}" for item in images['skipped']))
+        report.rows('Skipped images', (f"{item['file']}: {item['message']}" for item in images['skipped']), WARN)
 
 
 def _directory_size(directory):
@@ -1236,7 +1242,7 @@ def print_report(banner, success, errors, warnings, generated, total_bytes, out,
     report = Report(stream=stream)
     report.title(banner)
     report.section('BUILD REPORT')
-    report.row('Status', 'SUCCESS' if success else 'FAILED')
+    report.row('Status', 'SUCCESS' if success else 'FAILED', OK if success else KO)
     report.row('Branch', git_branch)
     report.row('Commit', git_commit)
     report.row('Commit message', git_commit_message or 'unknown')
@@ -1250,7 +1256,7 @@ def print_report(banner, success, errors, warnings, generated, total_bytes, out,
                                            image_report), minify, image_counts(image_report))
     report.findings(errors, warnings, strict)
     report.result('BUILD SUCCESS' + (f', {len(warnings)} warning(s)' if warnings else ', no warnings') if success
-                  else 'BUILD FAILED, fix the errors above')
+                  else 'BUILD FAILED, fix the errors above', KO if not success else WARN if warnings else OK)
 
 _OUTPUT_ROOTS = frozenset({'dist', '.dev-dist'})
 

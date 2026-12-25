@@ -30,7 +30,7 @@ from urllib.parse import urlsplit
 sys.dont_write_bytecode = True  # importing this module must not leave legible/__pycache__/
 from common import (BuildError, env_enabled, fail, get_git_info, load_site_config, read_text, resolve_site_url,
                     srcset_urls)
-from reporting import Report, REPORT_BANNER
+from reporting import KO, OK, Report, REPORT_BANNER, WARN
 import accessibility
 import layouts
 import legal_review
@@ -1723,23 +1723,24 @@ def print_prelaunch_report(findings):
         report.row('Next step', 'None. The optional reference content stays outside the published output.')
     else:
         report.row('Next step', 'None. No tasks remain.')
-    labels = (('blocking', 'BLOCKING — must fix before publication'),
-              ('conditional', 'CONDITIONAL — confirm applicability or conversion route'),
-              ('optional', 'OPTIONAL — reusable source content excluded from publication'))
-    for severity, label in labels:
+    labels = (('blocking', KO, 'BLOCKING — must fix before publication'),
+              ('conditional', WARN, 'CONDITIONAL — confirm applicability or conversion route'),
+              ('optional', '', 'OPTIONAL — reusable source content excluded from publication'))
+    for severity, status, label in labels:
         items = summary['groups'][severity]
         if items:
             report.section(f'{label} ({len(items)})')
-            report.tasks(items)
+            report.tasks(items, status)
 
-    report.result(f'PREPUBLICATION AUDIT: {summary["status"]}')
+    report.result(f'PREPUBLICATION AUDIT: {summary["status"]}',
+                  {'READY': OK, 'READY WITH REVIEW': WARN}.get(summary['status'], KO))
 
 
 def print_check_report(success, errors, warnings, n_pages, check_time, git_branch, git_commit, out_dir, strict):
     report = Report()
     report.title(REPORT_BANNER)
     report.section('CHECK REPORT')
-    report.row('Status', 'PASSED' if success else 'FAILED')
+    report.row('Status', 'PASSED' if success else 'FAILED', OK if success else KO)
     report.row('Branch', git_branch)
     report.row('Commit', git_commit)
     report.row('Check time', check_time)
@@ -1748,7 +1749,7 @@ def print_check_report(success, errors, warnings, n_pages, check_time, git_branc
     report.row('Strict mode', 'on' if strict else 'off')
     report.findings(errors, warnings, strict)
     report.result(('CHECK PASSED' + (f', {len(warnings)} warning(s)' if warnings else ', no issues')) if success
-                  else 'CHECK FAILED, fix the issues above')
+                  else 'CHECK FAILED, fix the issues above', KO if not success else WARN if warnings else OK)
 
 
 def _argument_parser():

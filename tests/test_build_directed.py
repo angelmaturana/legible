@@ -302,12 +302,12 @@ class TestPrintReport(unittest.TestCase):
 
     def rows(self, case):
         """`{label: value}`; each one is one line."""
-        return {line[2:24].strip(): line[25:] for line in self.report(case).split('BUILD REPORT\n')[1].split('\n\n')[0].splitlines()[1:]}
+        return {line[8:30].strip(): line[31:] for line in self.report(case).split('BUILD REPORT\n')[1].split('\n\n')[0].splitlines()[1:]}
 
     def sizes(self, case):
-        """`{content: [before, after, saved, percent]}`."""
+        """`{content: [bar, before, after, saved, percent]}`."""
         return {cells[0]: cells[1:] for cells in map(str.split, self.report(case).splitlines())
-                if len(cells) == 5 and cells[0] in ('HTML', 'CSS', 'Images', 'Total')}
+                if len(cells) == 6 and cells[0] in ('HTML', 'CSS', 'Images', 'Total')}
 
     def test_no_frame_no_trailing_spaces(self):
         for case in G.CONSOLE_CASES:
@@ -327,11 +327,11 @@ class TestPrintReport(unittest.TestCase):
         self.assertEqual(self.rows('LONG_COMMIT_MESSAGE')['Commit message'], G.LONG_COMMIT_MESSAGE.strip())
 
     def test_success_and_failure_headers(self):
-        self.assertEqual(self.report('SUCCESS_CLEAN').splitlines()[-1], 'RESULT: BUILD SUCCESS, no warnings')
+        self.assertEqual(self.report('SUCCESS_CLEAN').splitlines()[-1], '[OK]    ' + 'Status'.ljust(23) + 'BUILD SUCCESS, no warnings')
         self.assertNotIn('BUILD FAILED', self.report('SUCCESS_CLEAN'))
         for case in ('FAILED_ERRORS', 'STRICT_WARNINGS'):
             text = self.report(case)
-            self.assertEqual(text.splitlines()[-1], 'RESULT: BUILD FAILED, fix the errors above')
+            self.assertEqual(text.splitlines()[-1], '[KO]    ' + 'Status'.ljust(23) + 'BUILD FAILED, fix the errors above')
             self.assertNotIn('OPTIMISED CONTENT SIZE', text)
             self.assertNotIn('BUILD SUCCESS', text)
         self.assertEqual(self.rows('FAILED_ERRORS')['Status'], 'FAILED')
@@ -361,11 +361,13 @@ class TestPrintReport(unittest.TestCase):
 
     def test_size_breakdown_and_percentages(self):
         self.assertEqual(self.sizes('SUCCESS_CLEAN'), {
-            'HTML': ['10,000', '8,000', '2,000', '20.0%'], 'CSS': ['4,000', '3,000', '1,000', '25.0%'],
-            'Total': ['14,000', '11,000', '3,000', '21.4%']})
-        self.assertEqual(self.sizes('EMPTY_SIZES'), dict.fromkeys(('HTML', 'CSS', 'Total'), ['0', '0', '0', '0%']))
+            'HTML': ['[' + '#' * 16 + '....]', '10,000', '8,000', '2,000', '20.0%'],
+            'CSS': ['[' + '#' * 15 + '.....]', '4,000', '3,000', '1,000', '25.0%'],
+            'Total': ['[' + '#' * 16 + '....]', '14,000', '11,000', '3,000', '21.4%']})
+        full = '[' + '#' * 20 + ']'
+        self.assertEqual(self.sizes('EMPTY_SIZES'), dict.fromkeys(('HTML', 'CSS', 'Total'), [full, '0', '0', '0', '0%']))
         self.assertEqual(self.rows('EMPTY_SIZES')['Minified'], 'no')
-        self.assertEqual(self.sizes('GREW')['HTML'], ['10,000', '11,000', '-1,000', '-10.0%'])
+        self.assertEqual(self.sizes('GREW')['HTML'], [full, '10,000', '11,000', '-1,000', '-10.0%'])
         self.assertEqual(build._format_savings_percent(47, 105212), '<0.1%')
         self.assertEqual(build._format_savings_percent(-1, 105212), '>-0.1%')
         self.assertEqual(build._format_savings_percent(0, 105212), '0%')
@@ -374,15 +376,15 @@ class TestPrintReport(unittest.TestCase):
         warned = self.report('SUCCESS_WARNINGS')
         self.assertIn('WARNINGS (2)', warned)
         self.assertNotIn('treated as errors', warned)
-        self.assertEqual(warned.splitlines()[-1], 'RESULT: BUILD SUCCESS, 2 warning(s)')
+        self.assertEqual(warned.splitlines()[-1], '[WARN]  ' + 'Status'.ljust(23) + 'BUILD SUCCESS, 2 warning(s)')
         self.assertNotIn('ERRORS (', warned)
-        self.assertIn('File                   index.html\n  Finding                title is short', warned)
+        self.assertIn('File                   index.html\n        Finding                title is short', warned)
         strict = self.report('STRICT_WARNINGS')
         self.assertIn('WARNINGS (2, treated as errors)', strict)
         failed = self.report('FAILED_ERRORS')
         self.assertIn('ERRORS (2)', failed)
-        self.assertIn('File                   index.html\n  Finding                broken link /nowhere/', failed)
-        self.assertIn('\n\n  Finding                no sitemap', failed)
+        self.assertIn('File                   index.html\n        Finding                broken link /nowhere/', failed)
+        self.assertIn('\n\n[KO]    Finding                no sitemap', failed)
         self.assertNotIn('no warnings', failed)  # a failed build never says "No warnings"
         both = self.report('FAILED_ERRORS_AND_WARNINGS')
         self.assertLess(both.index('ERRORS ('), both.index('WARNINGS ('))
@@ -404,7 +406,7 @@ class TestPrintReport(unittest.TestCase):
             )
         rendered = output.getvalue()
         self.assertIn('WARNINGS (1)', rendered)
-        self.assertIn('File                   src/static/images/broken.png\n  Finding                image optimization skipped', rendered)
+        self.assertIn('File                   src/static/images/broken.png\n        Finding                image optimization skipped', rendered)
         self.assertRegex(rendered, r'Skipped images +images/broken\.png: PNG IHDR')
         self.assertNotIn('no warnings', rendered)
 

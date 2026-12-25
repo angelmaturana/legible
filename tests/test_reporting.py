@@ -46,10 +46,10 @@ class TestReport(unittest.TestCase):
 
     def test_a_value_takes_one_line_however_long(self):
         value = 'a very long value ' * 40 + 'end'
-        self.assertEqual(self.render(lambda report: report.row('Label', value)), f'  {"Label":<22} {value}\n')
+        self.assertEqual(self.render(lambda report: report.row('Label', value)), f'        {"Label":<22} {value}\n')
         self.assertEqual(self.render(lambda report: report.row('Label', 'first\nsecond')),
-                         f'  {"Label":<22} first second\n')
-        self.assertEqual(self.render(lambda report: report.result(value)), f'\nRESULT: {value}\n')
+                         f'        {"Label":<22} first second\n')
+        self.assertEqual(self.render(lambda report: report.result(value, 'OK')), f'\nRESULT\n------\n[OK]    {"Status":<22} {value}\n')
 
     def test_columns_are_aligned_by_visible_width(self):
         lines = self.render(lambda report: report.table(
@@ -63,17 +63,31 @@ class TestReport(unittest.TestCase):
     def test_tasks_with_the_same_message_and_action_are_listed_once(self):
         text = self.render(lambda report: report.tasks([
             ('a.html', 'sample copy', 'remove it'), ('b.html', 'sample copy', 'remove it'),
-            ('c.html', 'sample copy', 'keep it'), ('d.html', 'other', '')]))
+            ('c.html', 'sample copy', 'keep it'), ('d.html', 'other', '', 'KO')], 'WARN'))
         self.assertEqual(text, '\n'.join((
-            '  Files                  a.html', '                         b.html',
-            '  Finding                sample copy', '  Action                 remove it', '',
-            '  File                   c.html', '  Finding                sample copy',
-            '  Action                 keep it', '',
-            '  File                   d.html', '  Finding                other', '')))
+            '[WARN]  Files' + ' ' * 18 + 'a.html', ' ' * 31 + 'b.html',
+            '        Finding' + ' ' * 16 + 'sample copy', '        Action' + ' ' * 17 + 'remove it', '',
+            '[WARN]  File' + ' ' * 19 + 'c.html', '        Finding' + ' ' * 16 + 'sample copy',
+            '        Action' + ' ' * 17 + 'keep it', '',
+            '[KO]    File' + ' ' * 19 + 'd.html', '        Finding' + ' ' * 16 + 'other', '')))
+
+    def test_the_result_counts_the_checks_and_not_the_other_rows(self):
+        def draw(report):
+            for status in ('OK', 'OK', 'WARN', ''):
+                report.check('Check', 'value', status)
+            report.row('Not a check', 'value', 'KO')
+            report.result('DONE', 'WARN')
+        self.assertRegex(self.render(draw), r'(?m)^        Totals +2 OK, 1 WARN, 0 KO\n\[WARN\]  Status +DONE$')
+
+    def test_the_logo_uses_basic_characters_only(self):
+        text = self.render(lambda report: report.logo())
+        self.assertTrue(text.isascii())
+        self.assertEqual(set(text) - set('# \n'), set('IMPORTNOTHING.SHIPEVERYTHING.'))
+        self.assertTrue(all(line == line.rstrip() for line in text.splitlines()))
 
     def test_several_values_stay_in_the_second_column(self):
         self.assertEqual(self.render(lambda report: report.rows('Scope', ['one', 'two'])),
-                         f'  {"Scope":<22} one\n  {"":<22} two\n')
+                         f'        {"Scope":<22} one\n        {"":<22} two\n')
 
     def test_a_console_that_is_not_utf8_gets_ascii(self):
         raw = io.BytesIO()

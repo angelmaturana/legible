@@ -164,7 +164,7 @@ class TestBuildWithTheFixture(Project):
     def test_builds_a_project_that_is_not_the_repository(self):
         ok, stdout, _ = self.run_build()
         self.assertTrue(ok)
-        self.assertIn('RESULT: BUILD SUCCESS', stdout)
+        self.assertIn('BUILD SUCCESS', stdout)
         dist = self.root / 'dist'
         self.assertEqual(sorted(p.relative_to(dist).as_posix() for p in dist.rglob('*') if p.is_file()),
                          ['404.html', 'css/site.css', 'index.html', 'robots.txt', 'sitemap.xml'])

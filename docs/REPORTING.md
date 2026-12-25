@@ -5,9 +5,12 @@ Legible uses one shared terminal-reporting component, `Report` in `legible/repor
 ## Shared layout
 
 - **No frame.** The log viewers of hosting panels may take box-drawing characters from another font, with another width, and then a frame looks crooked. Nothing in a report depends on a right border, and no line ends in spaces.
-- A title, sections with an underlined heading, and one last line that starts with `RESULT:`.
+- A title, sections with an underlined heading, and a last `RESULT` section. The readiness report starts with the logo of Legible, drawn with `#`.
+- **Status:** `[OK]` is checked and right, `[WARN]` is worth a look but does not stop the publication on its own, and `[KO]` is broken or blocks it. Plain data, such as a date or a size, and checks that did not run have none, so a `[WARN]` or a `[KO]` stands out.
+- **Totals:** the result of the readiness report counts the statuses of the checks, the environment variables and the legal pages. The tasks explain those rows, so they are not counted again.
+- **Size bars:** in the table of sizes, `#` is what is left of the original and `.` what was saved.
 - **One line per value.** There is no maximum width: a value is never wrapped or cut, however long. Only a list, such as the files of a finding, takes several lines, one per item.
-- **Two columns everywhere:** the label starts at column 2 and its value at column 25. `row()` writes one label and value, `rows()` several values under one label, one line each, `table()` figures aligned to the right, and `tasks()` findings as `File`, `Finding` and `Action`. Places with the same message and action are listed once.
+- **Three columns everywhere:** the status at column 0, the label at column 8 and its value at column 31. `row()` writes one label and value, `rows()` several values under one label, one line each, `table()` figures aligned to the right, and `tasks()` findings as `File`, `Finding` and `Action`. Places with the same message and action are listed once.
 - Columns are padded with spaces, not tabs, because each viewer gives a tab another width. The padding uses the visible width of the text: combining marks, wide CJK characters and common emoji are accounted for.
 - An output stream that is not UTF-8 gets an ASCII version of each character.
 

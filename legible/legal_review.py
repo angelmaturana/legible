@@ -11,7 +11,7 @@ import json
 import re
 
 from common import read_text, srcset_urls
-from reporting import Report, REPORT_BANNER
+from reporting import OK, Report, REPORT_BANNER, WARN
 
 # The three legal page kinds. A page declares its kind with `legal_page: <kind>` in its front matter, so it can live
 # at any route (`/aviso-legal/`, `/privacidad/`...). A kind no page declares falls back to the folder of the same
@@ -432,6 +432,11 @@ def _legal_pages(root):
     return pages
 
 
+def page_status(page):
+    """Column 0 of a legal page: OK once a person decided about it."""
+    return OK if page['review'] in ('owner-reviewed', 'professional-reviewed', 'not-applicable') else WARN
+
+
 def format_legal_report(inventory):
     from io import StringIO
 
@@ -458,7 +463,7 @@ def format_legal_report(inventory):
         elif page['exists'] and page['review'] == 'owner-reviewed':
             action = 'Owner review recorded; this is not a legal-professional review.'
         report.row(page['label'], f'{publication}, review: {page["review"]} ({page["file"]})'
-                   + (f'. {action}' if action else ''))
+                   + (f'. {action}' if action else ''), page_status(page))
     report.section('SOURCE INDICATORS (PUBLISHED PAGES AND SHARED ASSETS)')
     if inventory['integrations']:
         for item in inventory['integrations']:

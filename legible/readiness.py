@@ -19,7 +19,7 @@ import check_site
 import legal_review
 from common import (BuildError, environment_settings, get_git_commit_message, get_git_info, hide_credentials,
                     load_site_config, resolve_site_url)
-from reporting import Report, REPORT_BANNER
+from reporting import KO, OK, Report, REPORT_BANNER, WARN
 
 
 def _status(failed=False, needs_review=False):
@@ -369,7 +369,7 @@ def _summary_section(report, data, starter):
                                 'template.')
     else:
         report.section('LEGIBLE PROJECT READINESS')
-        report.row('Overall status', data['status'])
+        report.row('Overall status', data['status'], _mark(data['status']))
     report.row('Project', project['name'])
     report.row('Mode', 'STARTER / LOCAL PREVIEW' if starter else 'PRODUCTION')
     if starter:
@@ -387,29 +387,38 @@ def _summary_section(report, data, starter):
                              f"{data['build']['total_bytes']:,} bytes with every file")
 
 
+def _mark(status):
+    """Column 0 for a status of the report. NOT RUN has none: the failure that stopped the checks is the KO."""
+    return {'PASS': OK, 'READY': OK, 'FAIL': KO, 'NOT READY': KO, 'NOT RUN': ''}.get(status, WARN)
+
+
 def _checks_section(report, data, starter):
     counts = data['publication']['counts']
     tasks = ', '.join(f'{counts[name]} {name}' for name in ('blocking', 'conditional', 'optional'))
+    build = data['build']
     report.section('CHECKS')
-    report.row('Build', data['build']['status'])
-    report.row('Validation', data['validation']['status'])
-    report.row('SEO / integrity', data['seo']['status'])
-    report.row('Accessibility', data['accessibility']['status'])
+    if build['status'] == 'PASS' and build['warnings']:  # strict mode makes them block the publication
+        report.check('Build', f"PASS, {len(build['warnings'])} warning(s)", KO if data['strict'] else WARN)
+    else:
+        report.check('Build', build['status'], _mark(build['status']))
+    checks = [('Validation', 'validation'), ('SEO / integrity', 'seo'), ('Accessibility', 'accessibility')]
+    if not starter:
+        checks += [('Identity', 'identity'), ('Commercial', 'commercial'), ('Public content', 'content'),
+                   ('Legal review', 'legal')]
+    for label, key in checks:
+        report.check(label, data[key]['status'], _mark(data[key]['status']))
     if starter:
-        report.row('Publication', 'LOCKED — domain and production mode required')
-        return
-    report.row('Identity', data['identity']['status'])
-    report.row('Commercial', data['commercial']['status'])
-    report.row('Public content', data['content']['status'])
-    report.row('Legal review', data['legal']['status'])
-    report.row('Publication audit', f"{data['publication']['status']} (tasks: {tasks})")
+        report.check('Publication', 'LOCKED — domain and production mode required', WARN)
+    else:
+        status = data['publication']['status']
+        report.check('Publication audit', f'{status} (tasks: {tasks})', _mark(status))
 
 
 def _environment_section(report, settings):
     report.section('ENVIRONMENT VARIABLES (VALUE IN USE AND ITS SOURCE)')
     for item in settings:
-        report.row(item['name'], f"{item['value']} ({item['source']}"
-                   + (f"; {item['note']}" if item['note'] else '') + ')')
+        report.check(item['name'], f"{item['value']} ({item['source']}"
+                     + (f"; {item['note']}" if item['note'] else '') + ')', item['status'])
 
 
 def _legal_section(report, data, starter):
@@ -418,14 +427,14 @@ def _legal_section(report, data, starter):
     report.section('LEGAL PAGES')
     if starter:
         published = sum(1 for page in pages if page['published'])
-        report.row('Local preview', 'NO BLOCKER — ' + (
+        report.check('Local preview', 'NO BLOCKER — ' + (
             f'{published} legal page(s) published; review below' if published
             else 'legal pages remain unpublished drafts' if any(page['exists'] for page in pages)
-            else 'no legal pages in src/pages/'))
+            else 'no legal pages in src/pages/'), OK)
         report.row('Before deployment', 'OWNER REVIEW REQUIRED')
     for page in pages:
         state = 'PUBLIC' if page['published'] else 'EXCLUDED' if page['exists'] else 'MISSING'
-        report.row(page['label'], f"{state}, review: {page['review']}")
+        report.check(page['label'], f"{state}, review: {page['review']}", legal_review.page_status(page))
     if starter:
         report.row('To decide', 'Before public deployment, decide which notices apply to the real domain, hosting, '
                                 'forms, analytics and deployed services. No legal identity or policy is invented.')
@@ -434,29 +443,32 @@ def _legal_section(report, data, starter):
                              'is legally enough)')
     if legal['integrations']:
         report.section('DETECTED SOURCE INTEGRATIONS')
-        report.tasks((', '.join(item['files']), item['label'], 'confirm purpose, data flow, provider and disclosure.')
-                     for item in legal['integrations'])
+        report.tasks(((', '.join(item['files']), item['label'], 'confirm purpose, data flow, provider and disclosure.')
+                      for item in legal['integrations']), WARN)
     elif legal['status'] != 'FAIL':
         report.row('Integrations', 'none detected in the source; services on the server cannot be seen from here')
 
 
 def _findings_sections(report, data, starter):
     """Everything there is to fix, only the groups that have something."""
-    def section(title, items):
+    by_severity = {'blocking': KO, 'conditional': WARN, 'optional': ''}
+
+    def section(title, items, status=WARN):
         if items:
             report.section(f'{title} ({len(items)})')
-            report.tasks((item.get('file', 'project'), item.get('message', ''), item.get('action', ''))
-                         for item in items)
+            report.tasks((item.get('file', 'project'), item.get('message', ''), item.get('action', ''),
+                          by_severity.get(item.get('severity'), status)) for item in items)
 
     def as_items(messages, file=''):
         return [{'file': file, 'message': message} for message in messages]
 
-    section('BUILD ERRORS', as_items(data['build']['errors']))
-    section('BUILD WARNINGS', as_items(data['build']['warnings']))
-    section('TECHNICAL VALIDATION ERRORS', data['validation']['errors'])
-    section('TECHNICAL VALIDATION WARNINGS', data['validation']['warnings'])
-    section('SEO / SITE INTEGRITY ERRORS', data['seo']['errors'])
-    section('ACCESSIBILITY ERRORS', data['accessibility']['errors'])
+    warning = KO if data['strict'] else WARN
+    section('BUILD ERRORS', as_items(data['build']['errors']), KO)
+    section('BUILD WARNINGS', as_items(data['build']['warnings']), warning)
+    section('TECHNICAL VALIDATION ERRORS', data['validation']['errors'], KO)
+    section('TECHNICAL VALIDATION WARNINGS', data['validation']['warnings'], warning)
+    section('SEO / SITE INTEGRITY ERRORS', data['seo']['errors'], KO)
+    section('ACCESSIBILITY ERRORS', data['accessibility']['errors'], KO)
     section('ACCESSIBILITY VISUAL REVIEW NOTES', as_items(data['accessibility']['review_notes'], 'css/site.css'))
     legal_tasks = data['legal']['findings']
     if starter:
@@ -470,7 +482,7 @@ def _findings_sections(report, data, starter):
     section('IDENTITY / CONFIGURATION TASKS', data['identity']['findings'])
     section('COMMERCIAL / CONVERSION TASKS', data['commercial']['findings'])
     section('PUBLIC CONTENT TASKS', data['content']['findings'])
-    section('LEGAL REVIEW TASKS', legal_tasks)
+    section('LEGAL REVIEW TASKS', legal_tasks, KO if data['legal']['status'] == 'FAIL' else WARN)
     section('OPTIONAL SOURCE-ONLY RESOURCES', data['optional'])
 
 
@@ -497,6 +509,7 @@ def format_readiness_report(data, exit_code=None, allow_not_ready=False):
     if exit_code is None:
         exit_code = readiness_exit_code(data)
 
+    report.logo()
     report.title(REPORT_BANNER)
     _summary_section(report, data, starter)
     _checks_section(report, data, starter)
@@ -510,11 +523,13 @@ def format_readiness_report(data, exit_code=None, allow_not_ready=False):
 
     if starter:
         technical_ok = all(data[key]['status'] == 'PASS' for key in ('build', 'validation', 'seo', 'accessibility'))
+        status = WARN if technical_ok else KO
         result = ('LEGIBLE PREVIEW READY — PUBLICATION PENDING' if technical_ok
                   else 'LEGIBLE PREVIEW NEEDS ATTENTION')
     else:
         result = {'NOT READY': 'PUBLICATION NOT READY', 'READY': 'PROJECT READY'}.get(data['status'], data['status'])
-    report.result(f'{result} (exit code {exit_code})')
+        status = _mark(data['status'])
+    report.result(f'{result} (exit code {exit_code})', status)
     return output.getvalue()
 
 

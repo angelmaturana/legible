@@ -223,7 +223,7 @@ description: Home page description long enough
         self.assertIn('No source indicators', report)
         self.assertIn('not proof', report)
         self.assertTrue(report.startswith('Legible '))
-        self.assertIn('RESULT: INVENTORY ONLY', report.splitlines()[-1])
+        self.assertIn('INVENTORY ONLY', report.splitlines()[-1])
 
 
 class TestLegalReviewCLI(LegalReviewFixture):

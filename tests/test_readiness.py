@@ -42,15 +42,18 @@ class TestReadinessStates(ReadinessFixture):
         report = self.report()
         rendered = readiness.format_readiness_report(report)
         lines = rendered.splitlines()
-        self.assertTrue(lines[0].startswith('Legible '))
-        self.assertEqual(lines[-1], 'RESULT: PROJECT READY (exit code 0)')
-        for line in lines:  # two columns: a label that starts at column 2 and a value that starts at column 25
-            if line.startswith(' '):
-                self.assertEqual(line[24], ' ', line)
-                self.assertTrue(line[:3].strip() or not line[:25].strip(), line)
+        self.assertIn('####', lines[0])  # the logo
+        self.assertRegex(lines[-1], r'^\[OK\]    Status +PROJECT READY \(exit code 0\)$')
+        rows = [line for line in lines[lines.index('LEGIBLE PROJECT READINESS'):] if line[:1] in (' ', '[')]
+        for line in rows:  # status at column 0, label at column 8 and value at column 31
+            self.assertIn(line[:8], ('[OK]    ', '[WARN]  ', '[KO]    ', ' ' * 8), line)
+            self.assertEqual(line[30], ' ', line)
+            self.assertTrue(line[8:9].strip() or not line[:31].strip(), line)
+        marks = [line[1:5].strip('] ') for line in rows if line.startswith('[')]
+        self.assertIn(f'{len(marks) - 2} OK, 0 WARN, 0 KO', rendered)  # all but the overall status and the result
         self.assertIn(report['limitations'][-1], '\n'.join(lines))  # a long text is not cut
         self.assertIn('LEGIBLE PROJECT READINESS', rendered)
-        self.assertRegex(rendered, r'(?m)^  Overall status +READY$')
+        self.assertRegex(rendered, r'(?m)^\[OK\]    Overall status +READY$')
 
     def test_clean_project_can_reach_ready(self):
         report = self.report()
@@ -228,7 +231,7 @@ class TestReadinessValidatorCompatibility(ReadinessFixture):
         with contextlib.redirect_stdout(output), mock.patch.object(check_site, 'REPO', self.root):
             code = check_site.main(['--readiness', '--allow-not-ready'])
         self.assertEqual(code, 0)
-        self.assertRegex(output.getvalue(), r'(?m)^  Overall status +NOT READY$')
+        self.assertRegex(output.getvalue(), r'(?m)^\[KO\]    Overall status +NOT READY$')
         self.assertIn('Local development', output.getvalue())
         self.assertIn('(exit code 0)', output.getvalue())
         # The default --dir follows the patched project, never the repository's own dist/.
@@ -307,7 +310,7 @@ class TestReportSizesAndEnvironment(ReadinessFixture):
         size = report['build']['sizes']['CSS']
         self.assertLess(size['after'], size['before'])
         rendered = readiness.format_readiness_report(report)
-        self.assertRegex(rendered, rf"(?m)^  CSS +{size['before']:,} +{size['after']:,} +"
+        self.assertRegex(rendered, rf"(?m)^        CSS +\[#+\.+\] +{size['before']:,} +{size['after']:,} +"
                                    rf"{size['before'] - size['after']:,} ")
         self.assertNotIn('were not minified', rendered)
         self.assertIn('were not minified', readiness.format_readiness_report(self.report()))
@@ -317,7 +320,9 @@ class TestReportSizesAndEnvironment(ReadinessFixture):
             rendered = readiness.format_readiness_report(self.report())
         self.assertNotIn('OPTIMISED CONTENT SIZE', rendered)
         self.assertIn('ENVIRONMENT VARIABLES', rendered)
-        self.assertRegex(rendered, r'Finding +broken')
+        self.assertRegex(rendered, r'(?m)^\[KO\]    Finding +broken')
+        self.assertRegex(rendered, r'(?m)^\[KO\]    Build +FAIL$')
+        self.assertRegex(rendered, r'(?m)^        Validation +NOT RUN$')
 
     def test_without_variables_every_value_says_its_default_or_file(self):
         with self.environ():
@@ -348,6 +353,7 @@ class TestReportSizesAndEnvironment(ReadinessFixture):
         with self.environ(CSS_MINIFY='no'):
             row = self.settings('--env-defaults')['CSS_MINIFY']
         self.assertEqual((row['value'], row['source']), ('TRUE', 'environment'))
+        self.assertEqual(row['status'], 'WARN')
         self.assertIn('not TRUE or FALSE', row['note'])
 
     def test_a_variable_the_command_does_not_read_is_noted(self):
@@ -365,6 +371,16 @@ class TestReportSizesAndEnvironment(ReadinessFixture):
         with self.environ(SITE_URL='sk-secret', PROJECT_MODE='pw-secret'):
             settings = readiness.environment_settings(self.root)
         self.assertNotIn('secret', json.dumps(settings))
+        self.assertEqual([item['status'] for item in settings[:2]], ['KO', 'KO'])
+
+    def test_a_build_warning_is_ko_only_in_strict_mode(self):
+        report = self.report()
+        report['build']['warnings'] = ['a.png: skipped']
+        for strict, mark in ((False, 'WARN'), (True, 'KO')):
+            report['strict'] = strict
+            rendered = readiness.format_readiness_report(report)
+            self.assertRegex(rendered, rf'(?m)^\[{mark}\] +Build +PASS, 1 warning\(s\)$')
+            self.assertRegex(rendered, rf'(?m)^\[{mark}\] +Finding +a\.png: skipped$')
 
 
 if __name__ == '__main__':

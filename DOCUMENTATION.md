@@ -62,7 +62,7 @@ Commands (run from the project root):
 
 Environment: `SITE_URL` overrides `site_url` and `PROJECT_MODE` (`starter` or `production`, in any case, so `PRODUCTION` works too) overrides `project_mode`; neither rewrites `site.json`. An empty variable counts as not set. `build.sh` and `run_all.py` preserve the former `--all` defaults: minification and strict validation are on unless `CSS_MINIFY=FALSE` or `CHECK_STRICT=FALSE` say otherwise. They both call `check_site.py --readiness --env-defaults`; the readiness report performs the build and generated-output validator once. `run_all.py` keeps unittest's live progress dots and summary on the terminal, captures stdout from temporary fixture builds so it cannot interrupt the real build report, and saves that captured stdout to a temporary log only when tests fail. The readiness report lists these variables, the value in use and where it comes from.
 
-Terminal build, validation, readiness, prepublication and legal-inventory reports share the plain-text layout of `legible/reporting.py`: no frame, one line per value and one `RESULT:` line at the end. See [`docs/REPORTING.md`](docs/REPORTING.md) for the output contract and tests.
+Terminal build, validation, readiness, prepublication and legal-inventory reports share the plain-text layout of `legible/reporting.py`: no frame, one line per value, a status (`[OK]`, `[WARN]`, `[KO]`) in the first column and a `RESULT` section at the end. See [`docs/REPORTING.md`](docs/REPORTING.md) for the output contract and tests.
 
 ## Structure
 
