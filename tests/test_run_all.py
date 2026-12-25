@@ -2,6 +2,7 @@
 """Regression tests for visible progress and separated run_all reports."""
 import contextlib
 import io
+import os
 import sys
 import tempfile
 import unittest
@@ -91,12 +92,11 @@ class OutputTest(unittest.TestCase):
         self.assertNotIn('-q', command)
         self.assertNotIn('-b', command)
 
-    def test_readiness_command_shows_real_build_report_and_keeps_minification(self):
-        with mock.patch.dict(run_all.os.environ, {}, clear=True):
+    def test_readiness_command_takes_minification_and_strictness_from_the_environment(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
             command = run_all.readiness_command()
         self.assertNotIn('--show-build-report', command)
-        self.assertIn('--minify', command)
-        self.assertIn('--strict', command)
+        self.assertIn('--env-defaults', command)
 
     def test_failed_test_keeps_stdout_in_a_log_and_stderr_diagnostics_visible(self):
         source = '''\
@@ -153,10 +153,8 @@ class TestRunAllStages(unittest.TestCase):
         calls = []
         done = mock.Mock(returncode=0)
         stdout = io.StringIO()
-        call_options = []
         def fake_run(cmd, **kwargs):
             calls.append(cmd)
-            call_options.append(kwargs)
             return done
 
         with mock.patch.object(run_all, 'run_test_suite', return_value=0) as tests, \
@@ -168,7 +166,6 @@ class TestRunAllStages(unittest.TestCase):
         tests.assert_called_once_with()
         self.assertEqual(calls, [run_all.readiness_command(allow_not_ready=False)])
         self.assertNotIn('--show-build-report', calls[0])
-        self.assertEqual(call_options[0]['env']['LEGIBLE_SHOW_BUILD_REPORT'], '1')
         self.assertIn('1/2 Tests', stdout.getvalue())
         self.assertIn('✓ 1/2 Tests', stdout.getvalue())
         self.assertIn('2/2 Build + unified readiness', stdout.getvalue())

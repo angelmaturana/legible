@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Cases of the console report of `build.py` (standard library only): the arguments and the 9 situations that
-`tests/test_build_directed.py` checks line by line (box, columns, percentages, errors, warnings, strict, long paths,
+`tests/test_build_directed.py` checks line by line (columns, percentages, errors, warnings, strict, long paths,
 empty sizes)."""
 import contextlib
 import io

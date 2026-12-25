@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Console and CLI of `check_site.py`: `print_check_report`, `print_prelaunch_report`, `_Box`, `_report_issues`
-and `main`.
+"""Console and CLI of `check_site.py`: `print_check_report`, `print_prelaunch_report` and `main`.
 
     python3 -B -m unittest tests.test_validator_console
 
@@ -11,9 +10,7 @@ findings / with findings. Regenerate only by hand, reviewing the diff:
 
     UPDATE_GOLDEN=1 python3 -B -m unittest tests.test_validator_console.TestConsoleGolden.test_console_matches_golden
 
-Known behaviour: in non-strict mode, `success` is True whenever there are no *errors*, even if there are
-warnings; `_report_issues` then takes its `if success:` branch and prints "No issues", so warnings never appear
-in the console report unless `--strict` is on. `CASE_WARNING_ONLY_NOT_STRICT` below pins this down on purpose.
+In non-strict mode a warning does not fail the check, but it is always listed: `WARNING_ONLY_NOT_STRICT` pins it.
 """
 import contextlib
 import io
@@ -33,6 +30,7 @@ sys.path.insert(0, str(REPO / 'legible'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build  # noqa: E402
 import check_site  # noqa: E402
+import common  # noqa: E402
 import fixtures  # noqa: E402
 
 GOLDEN = Path(__file__).resolve().parent / 'golden' / 'console.txt'
@@ -41,11 +39,11 @@ HEADER_RE = '### '
 
 
 def captured(func, *a, **kw):
-    """stdout of `func(*a, **kw)`, as text."""
+    """stdout of `func(*a, **kw)`, as text, without the version, so a release does not change the golden file."""
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         func(*a, **kw)
-    return buf.getvalue()
+    return buf.getvalue().replace(f'Legible {common.__version__} ', 'Legible X.Y.Z ')
 
 
 def _split_golden(text):
@@ -108,7 +106,7 @@ class TestConsoleGolden(_CleanBuild):
         self.assertEqual((len(both_errors), len(both_warnings)), (1, 1))
         return {
             'CLEAN': self.report(clean_errors, clean_warnings),
-            # see the module docstring: non-strict + warnings only still reports "No issues"
+            # see the module docstring: it passes and lists the warning
             'WARNING_ONLY_NOT_STRICT': self.report(warning_errors, warning_warnings, strict=False),
             'WARNING_ONLY_STRICT': self.report(warning_errors, warning_warnings, strict=True),
             'ERROR_AND_WARNING': self.report(both_errors, both_warnings, strict=False),
@@ -134,15 +132,13 @@ class TestConsoleGolden(_CleanBuild):
             with self.subTest(case=name):
                 self.assertEqual(current[name] + '\n', golden[name])
 
-    def test_box_rows_share_one_fixed_width(self):
-        """Every bordered line of `print_check_report`'s output is exactly `_Box.W + 2` characters (the two
-        vertical border characters plus the interior): a label or a wrapped message that overflowed `_Box.W`
-        would break the box silently, which the golden text alone would not point at directly."""
-        box = check_site._Box()
+    def test_lines_fit_the_width_and_have_no_frame(self):
+        """No line is wider than the report or ends in spaces, and none depends on box-drawing characters."""
         for text in self.cases().values():
+            self.assertNotRegex(text, '[║═╔╗╚╝╠╣]')
             for line in text.splitlines():
-                if line.startswith('║'):  # a bordered row, not a '╔...╗' frame line
-                    self.assertEqual(len(line), box.W + 2, line)
+                self.assertEqual(line, line.rstrip())
+                self.assertLessEqual(len(line), check_site.Report.DEFAULT_W, line)
 
 
 class TestMainRunChecks(_CleanBuild):
@@ -199,7 +195,7 @@ class TestMainRunChecks(_CleanBuild):
     def test_n_pages_counts_the_html_files_of_the_output(self):
         code, out, _err = self.run_main(['--dir', str(self.clean_out), '--site-url', URL])
         self.assertEqual(code, 0)
-        self.assertIn(f'Pages Checked        : {self.n_pages}', out)
+        self.assertRegex(out, rf'(?m)^  Pages checked +{self.n_pages}$')
 
 
 class TestMainPrelaunch(unittest.TestCase):

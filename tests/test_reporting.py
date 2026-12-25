@@ -9,7 +9,7 @@ from unittest import mock
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / 'legible'))
 
-from reporting import Box, display_width, report_lines, strip_ansi, wrap_text  # noqa: E402
+from reporting import Report, display_width, report_lines, strip_ansi, wrap_text  # noqa: E402
 
 
 class _TTYBuffer(io.StringIO):
@@ -46,118 +46,72 @@ class TestVisibleWidth(unittest.TestCase):
 
 class TestWrapping(unittest.TestCase):
     def test_wraps_by_visible_columns(self):
-        lines = wrap_text('A界B界C', 4)
-        self.assertEqual(lines, ['A界B', '界C'])
+        lines = wrap_text('A界 B界 C', 4)
+        self.assertEqual(lines, ['A界', 'B界', 'C'])
         self.assertTrue(all(display_width(line) <= 4 for line in lines))
 
-    def test_long_unbroken_words_are_split(self):
-        lines = wrap_text('ABCDEFGHIJ', 4)
-        self.assertEqual(lines, ['ABCD', 'EFGH', 'IJ'])
+    def test_long_unbroken_words_stay_whole(self):
+        self.assertEqual(wrap_text('go to https://example.dev/a/long/path now', 10),
+                         ['go to', 'https://example.dev/a/long/path', 'now'])
 
     def test_ansi_is_preserved_and_excluded_from_width(self):
-        value = '\x1b[31mABCDEFGHIJ\x1b[0m'
-        lines = wrap_text(value, 4)
+        lines = wrap_text('\x1b[31mABCD EFGH IJ\x1b[0m', 4)
         self.assertEqual([display_width(line) for line in lines], [4, 4, 2])
-        self.assertEqual(strip_ansi(''.join(lines)), 'ABCDEFGHIJ')
+        self.assertEqual(strip_ansi(' '.join(lines)), 'ABCD EFGH IJ')
 
     def test_explicit_blank_lines_are_preserved(self):
         self.assertEqual(wrap_text('first\n\nthird', 20), ['first', '', 'third'])
 
     def test_report_lines_wraps_findings_with_indent(self):
         lines = report_lines([('src/index.html', 'a detailed message with several words')], 24)
-        self.assertTrue(lines[0].startswith('• src/index.html'))
+        self.assertTrue(lines[0].startswith('- src/index.html:'))
         self.assertTrue(all(display_width(line) <= 24 for line in lines))
         if len(lines) > 1:
             self.assertTrue(lines[1].startswith('  '))
 
 
-class TestBox(unittest.TestCase):
-    def test_default_report_uses_shared_wider_width(self):
-        output = io.StringIO()
-        box = Box(stream=output)
-        box.top()
-        box.row('Status', '✓  SUCCESS')
-        box.bottom()
-        lines = output.getvalue().splitlines()
-        self.assertEqual(box.W, 77)
-        self.assertEqual(display_width(lines[0]), 79)
-        self.assertEqual(display_width(lines[1]), 79)
-        self.assertEqual(display_width(lines[2]), 79)
+class TestReport(unittest.TestCase):
+    def render(self, draw, **options):
+        output = options.pop('stream', None) or io.StringIO()
+        draw(Report(stream=output, **options))
+        return output.getvalue()
 
-    def test_unicode_content_is_padded_by_display_width(self):
-        output = io.StringIO()
-        box = Box(stream=output, width=32)
-        box.top()
-        box.centered('Estado 界面')
-        box.row('Título', '😀 datos de prueba con texto largo')
-        box.bottom()
-        lines = output.getvalue().splitlines()
-        self.assertTrue(all(display_width(line) == box.W + 2 for line in lines))
+    def test_a_long_value_continues_under_itself(self):
+        lines = self.render(lambda report: report.row('Commit message', 'a long subject that must wrap cleanly'),
+                            width=45).splitlines()
+        self.assertGreater(len(lines), 1)
+        self.assertTrue(all(display_width(line) <= 45 for line in lines))
+        self.assertTrue(all(line.startswith(' ' * 25) for line in lines[1:]))
 
-    def test_long_values_wrap_without_breaking_the_frame(self):
-        output = io.StringIO()
-        box = Box(stream=output, width=36)
-        box.top()
-        box.row('Commit Message', 'A very long commit subject that must wrap cleanly')
-        box.bottom()
-        lines = output.getvalue().splitlines()
-        self.assertGreater(len(lines), 3)
-        self.assertTrue(all(display_width(line) == box.W + 2 for line in lines))
+    def test_columns_are_aligned_by_visible_width(self):
+        lines = self.render(lambda report: report.table(
+            ('Name', 'Size'), [('界面', '1,000'), ('ab', '7')], align='lr')).splitlines()
+        self.assertEqual({display_width(line) for line in lines}, {display_width(lines[0])})
 
-    def test_long_labels_wrap_without_breaking_the_frame(self):
-        output = io.StringIO()
-        box = Box(stream=output, width=36)
-        box.top()
-        box.row('A very long report label', 'value')
-        box.bottom()
-        lines = output.getvalue().splitlines()
-        self.assertGreater(len(lines), 3)
-        self.assertTrue(all(display_width(line) == box.W + 2 for line in lines))
+    def test_lines_have_no_trailing_spaces(self):
+        text = self.render(lambda report: report.table(('A', 'B'), [('x', 'long value'), ('y', '')]))
+        self.assertTrue(all(line == line.rstrip() for line in text.splitlines()))
 
-    def test_sections_and_paragraphs_share_the_box_width(self):
-        output = io.StringIO()
-        box = Box(stream=output)
-        box.top()
-        box.section('A long section title that should remain centered')
-        box.paragraph('A long paragraph with enough text to wrap across the report frame safely.')
-        box.bottom()
-        lines = output.getvalue().splitlines()
-        self.assertGreaterEqual(len(lines), 6)
-        self.assertTrue(all(display_width(line) == box.W + 2 for line in lines))
+    def test_tasks_with_the_same_message_and_action_are_listed_once(self):
+        text = self.render(lambda report: report.tasks([
+            ('a.html', 'sample copy', 'remove it'), ('b.html', 'sample copy', 'remove it'),
+            ('c.html', 'sample copy', 'keep it'), ('d.html', 'other', '')]))
+        self.assertEqual(text, '  - a.html, b.html: sample copy\n    Action: remove it\n'
+                               '  - c.html: sample copy\n    Action: keep it\n  - d.html: other\n')
 
-    def test_centered_long_text_wraps_without_breaking_the_frame(self):
-        output = io.StringIO()
-        box = Box(stream=output, width=30)
-        box.top()
-        box.centered('A very long heading that must wrap')
-        box.bottom()
-        lines = output.getvalue().splitlines()
-        self.assertGreater(len(lines), 3)
-        self.assertTrue(all(display_width(line) == box.W + 2 for line in lines))
-
-    def test_ascii_fallback_uses_ascii_frame_and_text(self):
-        output = io.StringIO()
-        box = Box(stream=output, unicode=False)
-        box.top()
-        box.centered('Legible • Static site ✓')
-        box.row('Status', '✓ SUCCESS')
-        box.lines([('src/index.html', 'title → description')])
-        box.bottom()
-        result = output.getvalue()
-        self.assertEqual(result.splitlines()[0][0], '+')
-        self.assertNotIn('╔', result)
-        self.assertTrue(all(ord(char) < 128 for char in result))
-        self.assertTrue(all(display_width(line) == box.W + 2 for line in result.splitlines()))
+    def test_a_console_that_is_not_utf8_gets_ascii(self):
+        raw = io.BytesIO()
+        stream = io.TextIOWrapper(raw, encoding='cp1252')
+        Report(stream=stream).lines([('src/index.html', 'title → description — 界')])
+        stream.flush()
+        self.assertEqual(raw.getvalue().decode('ascii').strip(), '- src/index.html: title -> description - ?')
 
     def test_tty_width_adapts_to_narrow_terminal(self):
-        output = _TTYBuffer()
         with mock.patch('reporting.shutil.get_terminal_size', return_value=mock.Mock(columns=48)):
-            box = Box(stream=output)
-        self.assertEqual(box.W, 46)
-        box.top()
-        box.row('Output Dir', '/tmp/a/very/long/path/that/needs/wrapping/dist')
-        box.bottom()
-        self.assertTrue(all(display_width(line) == box.W + 2 for line in output.getvalue().splitlines()))
+            text = self.render(lambda report: report.paragraph('several words that need wrapping ' * 4),
+                               stream=_TTYBuffer())
+        self.assertGreater(len(text.splitlines()), 2)
+        self.assertTrue(all(display_width(line) <= 48 for line in text.splitlines()))
 
 
 if __name__ == '__main__':

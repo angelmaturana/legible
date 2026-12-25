@@ -23,7 +23,7 @@ The conversational actions `legible start`, `legible continue` and `legible help
 ```text
 legible/
   common.py          MIN_PYTHON, BuildError, site.json loading, read/write (LF)
-  reporting.py       shared width-aware terminal reports and Unicode-safe box layout
+  reporting.py       shared plain-text layout of the terminal reports
   accessibility.py  WCAG colour math, semantic contrast policy and diagnostics
   build.py           src/ -> dist/ ; mandatory accessibility preflight, then build
   check_site.py      validates dist/ and runs publication, legal or unified readiness reports
@@ -55,14 +55,14 @@ Commands (run from the project root):
 | `python3 legible/build.py [--out FOLDER] [--minify true\|false] [--no-validate] [--strict]` | Build with those options |
 | `python3 legible/check_site.py [--dir DIR] [--site-url URL] [--strict]` | Validate a built folder, including its generated `css/site.css`; prints separate, non-blocking visual-review notes for unresolved background effects; `--strict` makes validator warnings fail, not visual-review notes |
 | `python3 legible/check_site.py --prelaunch` | Run the focused publication audit (see [`docs/PRELAUNCH.md`](docs/PRELAUNCH.md)) |
-| `python3 legible/check_site.py --readiness [--format text\|json] [--strict] [--minify\|--no-minify]` | Build once and combine build, validator, SEO, accessibility, publication and legal results (see [`docs/READINESS.md`](docs/READINESS.md)); `--allow-not-ready` is reserved for local development orchestration |
+| `python3 legible/check_site.py --readiness [--format text\|json] [--strict] [--minify\|--no-minify] [--env-defaults]` | Build once and combine build, validator, SEO, accessibility, publication and legal results (see [`docs/READINESS.md`](docs/READINESS.md)); `--allow-not-ready` is reserved for local development orchestration |
 | `python3 legible/dev.py` | Build into `.dev-dist/` and serve it on `http://localhost:3001/`, rebuilding on changes |
 | `python3 -B -I legible/design.py list \| theme NAME \| add NAME [--page PAGE] [--before ID \| --after ID] \| remove NAME \| blueprint list/show/validate \| plan BLUEPRINT [--theme NAME] [--format text\|json]` | Page blueprints, themes, section compositions and the unified read-only design plan (see "Themes, blueprints and compositions") |
 | `python3 -B -m unittest discover tests` | The engine test suite. It tests the engine on `tests/starter-src/` (a frozen copy of the Legible website) and on several generated sites, never on your `src/`, so it passes on any site; `--readiness` is what checks your site |
 
-Environment: `SITE_URL` overrides `site_url` and `PROJECT_MODE` (`starter` or `production`, in any case, so `PRODUCTION` works too) overrides `project_mode`; neither rewrites `site.json`. An empty variable counts as not set. `build.sh` and `run_all.py` preserve the former `--all` defaults: minification and strict validation are on unless `CSS_MINIFY=FALSE` or `CHECK_STRICT=FALSE` say otherwise. They both call `check_site.py --readiness`; the readiness report performs the build and generated-output validator once. `run_all.py` keeps unittest's live progress dots and summary on the terminal, captures stdout from temporary fixture builds so it cannot interrupt the real build report, and saves that captured stdout to a temporary log only when tests fail. It then displays the report for the actual source build before the unified readiness summary; this orchestration does not add arguments to the public `check_site.py --readiness` command.
+Environment: `SITE_URL` overrides `site_url` and `PROJECT_MODE` (`starter` or `production`, in any case, so `PRODUCTION` works too) overrides `project_mode`; neither rewrites `site.json`. An empty variable counts as not set. `build.sh` and `run_all.py` preserve the former `--all` defaults: minification and strict validation are on unless `CSS_MINIFY=FALSE` or `CHECK_STRICT=FALSE` say otherwise. They both call `check_site.py --readiness --env-defaults`; the readiness report performs the build and generated-output validator once. `run_all.py` keeps unittest's live progress dots and summary on the terminal, captures stdout from temporary fixture builds so it cannot interrupt the real build report, and saves that captured stdout to a temporary log only when tests fail. The readiness report lists these variables, the value in use and where it comes from.
 
-Terminal build, validation, readiness, prepublication and legal-inventory reports share the width-aware frame in `legible/reporting.py`. Its normal frame is 79 columns wide including borders, with automatic wrapping and a narrower layout for smaller interactive terminals. See [`docs/REPORTING.md`](docs/REPORTING.md) for the output contract and tests.
+Terminal build, validation, readiness, prepublication and legal-inventory reports share the plain-text layout of `legible/reporting.py`: no frame, lines of up to 78 columns and one `RESULT:` line at the end. See [`docs/REPORTING.md`](docs/REPORTING.md) for the output contract and tests.
 
 ## Structure
 
@@ -157,10 +157,10 @@ The implementation uses Python 3.10+ standard-library modules only (including `a
 ### Safety and reporting
 
 - Source assets remain byte-for-byte unchanged. Optimised output is written atomically in `dist/`.
-- The optimiser checks actual file signatures against extensions; mismatched, corrupt, truncated or over-limit files are copied unchanged and reported as skipped warnings. Skipped assets are never described as optimised or hidden by a “No build warnings” message; strict mode treats them as build warnings. It never renames or converts them.
+- The optimiser checks actual file signatures against extensions; mismatched, corrupt, truncated or over-limit files are copied unchanged and reported as skipped warnings. Skipped assets are never described as optimised or hidden by a “no warnings” result; strict mode treats them as build warnings. It never renames or converts them.
 - PNG CRCs and decompressed scanline lengths are verified before rebuilding; if any check fails, the original is used. JPEG marker lengths, entropy scan boundaries, SOF/SOS and EOI are checked. WebP RIFF size and chunk lengths are checked.
 - A candidate that is the same size or larger is discarded. No lossy fallback is attempted.
-- The normal build report shows the exact byte size of the complete `dist/` tree. Its separate “Optimised content size” breakdown totals generated HTML, CSS and supported image formats; it does not pretend that this subset is the complete deployment size. The image report shows the number of eligible images scanned, optimised, unchanged and skipped, plus the eligible image bytes before/after. ICO, GIF, AVIF and other unsupported formats are copied unchanged and are not counted as optimiser inputs. Skipped files include their reason. `--no-validate` does not disable optimisation.
+- The build and readiness reports show the exact byte size of the complete `dist/` tree. Their separate “Optimised content size” table totals generated HTML, CSS and supported image formats; it does not pretend that this subset is the complete deployment size. Under it, one line gives the number of eligible images made smaller, already optimal and skipped. ICO, GIF, AVIF and other unsupported formats are copied unchanged and are not counted as optimiser inputs. Skipped files include their reason. `--no-validate` does not disable optimisation.
 - The image optimiser scans `.png`, `.jpg`, `.jpeg`, `.webp` and `.svg`. `.ico` (including the sole `favicon.ico`), GIF, AVIF and other extensions are not optimised and are copied byte-for-byte. SVG is validated as XML rather than by a binary magic signature; the other supported formats are checked against their file signatures.
 
 Run the standalone optimiser without modifying source files:
@@ -407,7 +407,7 @@ The audit classifies unique source-level tasks as **blocking**, **conditional** 
 | Tests, readiness build and local server | `python3 legible/run_all.py [--skip-tests] [--no-dev] [--port N]` |
 | Production-style readiness build, wrapper | `./legible/build.sh [--out DIR] [--minify true\|false] [--strict]` |
 | Create a page or article from a JSON file | `python3 -B -I legible/new_page.py page.json [--section blog] [--dry-run] [--date YYYY-MM-DD] [--root DIR]` (an example JSON: `python3 -B -I legible/new_page.py --template`) |
-| Unified readiness report (builds `dist/`) | `python3 legible/check_site.py --readiness [--format json] [--strict] [--minify\|--no-minify]` |
+| Unified readiness report (builds `dist/`) | `python3 legible/check_site.py --readiness [--format json] [--strict] [--minify\|--no-minify] [--env-defaults]` |
 | Validate an existing build | `python3 legible/check_site.py --dir dist --strict --site-url https://your-domain.com` |
 | Plan a page from a blueprint | `python3 -B -I legible/design.py plan <blueprint> [--theme T] [--action KIND] [--type SchemaType] [--omit ID="reason"]… [--format json]` |
 | Replace the main entity with a template | `python3 -B -I legible/design.py entity <template> [--type SchemaType]` |
@@ -421,7 +421,7 @@ The audit classifies unique source-level tasks as **blocking**, **conditional** 
 | Show the layout signature | `python3 -B -I legible/design.py signature [--page P] [--format json]` |
 | Notes on resemblance to the generic look | `python3 legible/check_site.py --design-review` (never fails) |
 
-`run_all.py` runs the tests, then `check_site.py --readiness --show-build-report`, then `dev.py`, in that order. Unittest progress dots and its final summary remain visible in real time. Successful test stdout is suppressed because it can contain reports for temporary fixture projects; the actual source build report is shown once in the readiness phase. When tests fail, captured test stdout is replayed for diagnosis. The readiness source build report reflects the same minification settings as the build.
+`run_all.py` runs the tests, then `check_site.py --readiness --env-defaults`, then `dev.py`, in that order. Unittest progress dots and its final summary remain visible in real time. Successful test stdout is suppressed because it can contain reports for temporary fixture projects; the report of the actual source build is the readiness one. When tests fail, captured test stdout is replayed for diagnosis. That report shows the minification settings in use.
 
 The command accepts `--skip-tests` or `--no-dev` to omit a step. In normal development mode it adds `--allow-not-ready`, so publication blockers and non-strict `REVIEW` warnings do not prevent the local server from starting; build/technical `FAIL` results and warnings promoted to failures by strict mode still stop the workflow. With `--no-dev`, it omits `--allow-not-ready` and acts as a release-readiness gate. The final `dev.py` step builds the separate `.dev-dist/` tree for the live-reloading server; it does not rebuild `dist/`. `build.sh` runs the same readiness pipeline without tests or a server, and does not allow publication blockers. Both entry points preserve `SITE_URL`, `CSS_MINIFY` and `CHECK_STRICT` behaviour: unset or anything other than `FALSE` keeps minifying and strict validation on.
 

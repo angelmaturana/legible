@@ -69,7 +69,8 @@ The collector exposes:
 - `generated`: generated page count;
 - `total_bytes`: complete output-tree size;
 - `output_dir` and `minify`: the output target and minification argument supplied to the build (`None` means the caller left the choice at the build API default);
-- `image_report`: the structured `images.ImageReport` from the asset-copy stage.
+- `image_report`: the structured `images.ImageReport` from the asset-copy stage;
+- `sizes`: `{"HTML": (before, after), "CSS": ..., "Images": ...}` in bytes.
 
 The collector is reset at the beginning of each build, so it can safely be reused. It is optional and does not change the boolean return type, command-line flags or human-readable build report. It is intended for same-process orchestration; it is not a new persistent or public JSON schema.
 
@@ -84,7 +85,7 @@ The collector is reset at the beginning of each build, so it can safely be reuse
 5. Run `legal_review.legal_inventory()` to expose the state of legal drafts and detectable source integrations. This is an evidence inventory, not a legal-compliance conclusion.
 6. Aggregate the structured results into the readiness dictionary and calculate the final status and exit code.
 
-Build warnings and errors are copied from `BuildDiagnostics`. They are no longer recovered by scanning box borders, headings or other human-readable terminal strings. The captured build output is retained only so `--show-build-report` (and the private `run_all.py` display switch) can show the actual build report before readiness. JSON readiness omits that internal presentation string.
+Build warnings and errors are copied from `BuildDiagnostics`. They are no longer recovered by scanning headings or other human-readable terminal strings. The captured build output is retained only so `--show-build-report` can show the actual build report before readiness. JSON readiness omits that internal presentation string.
 
 The validator exposes `run_checks_detailed()` for the richer split result and preserves `run_checks()` as the legacy `(errors, warnings)` tuple wrapper. Publication severity is exposed through `prelaunch_severity()`; `_prelaunch_severity` remains as a backwards-compatible alias for any older internal consumers.
 

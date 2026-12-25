@@ -238,7 +238,7 @@ class AdaptedSites(unittest.TestCase):
                 self.assertEqual(site['report']['project']['name'], spec['name'])
                 self.assertIn(spec['name'], text)
                 self.assertNotIn('real Legible project website', text)
-                self.assertEqual('No public domain has been assigned' in text, not spec['url'])
+                self.assertEqual('PENDING — owner configuration' in text, not spec['url'])
 
     def test_the_legal_inventory_finds_the_pages_wherever_they_live(self):
         for name, site in self.sites.items():
@@ -310,12 +310,12 @@ class AdaptedSites(unittest.TestCase):
                     self.assertAlmostEqual(w / h, width / height, delta=0.05 * width / height, msg=img)
                     self.assertTrue(w <= box_w and h <= box_h and (w == box_w or h == box_h), img)
 
-    def test_no_report_line_touches_the_right_border(self):
+    def test_the_report_has_no_frame_and_no_trailing_spaces(self):
         for name, site in self.sites.items():
             with self.subTest(site=name):
+                self.assertNotRegex(site['text'], '[║═╔╗╚╝╠╣]')
                 for line in site['text'].splitlines():
-                    if line.startswith('║') and line.endswith('║') and len(line) > 2:
-                        self.assertEqual(line[-2], ' ', line)
+                    self.assertEqual(line, line.rstrip())
 
     def test_address_and_hours_reach_page_footer_json_ld_and_llms(self):
         for name, site in self.sites.items():
@@ -365,7 +365,7 @@ class TheShippedBase(unittest.TestCase):
                 report = readiness.create_readiness_report(root, out_dir=Path(tmp) / 'out')
             text = readiness.format_readiness_report(report)
         self.assertIn('real Legible project website', text)
-        self.assertIn('No public domain has been assigned', text)
+        self.assertIn('PENDING — owner configuration', text)
         self.assertIn('legal pages remain unpublished drafts', text)
         self.assertNotIn('LEGAL REVIEW TASKS', text)
 

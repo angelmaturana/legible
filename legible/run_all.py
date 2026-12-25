@@ -20,7 +20,6 @@ warnings promoted to failures by strict mode. The server creates its separate
 Honours SITE_URL, CSS_MINIFY and CHECK_STRICT. Needs no bash.
 """
 import argparse
-import os
 import re
 import subprocess
 import sys
@@ -31,20 +30,11 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 
 
-def _env_enabled(name):
-    """Match build.py --all: enabled unless the value is FALSE."""
-    return os.environ.get(name, 'TRUE').strip().upper() != 'FALSE'
-
-
 def readiness_command(allow_not_ready=False):
     """Return the one build-and-validation command shared with build.sh."""
-    command = [sys.executable, str(REPO / 'legible' / 'check_site.py'), '--readiness']
+    command = [sys.executable, str(REPO / 'legible' / 'check_site.py'), '--readiness', '--env-defaults']
     if allow_not_ready:
         command.append('--allow-not-ready')
-    if _env_enabled('CSS_MINIFY'):
-        command.append('--minify')
-    if _env_enabled('CHECK_STRICT'):
-        command.append('--strict')
     return command
 
 
@@ -187,15 +177,7 @@ def run_test_suite(test_dir=None):
 def step(title, cmd):
     """Run a visible non-test phase and stop immediately on failure."""
     print(f'\n━━━ {title} ━━━', flush=True)
-    env = None
-    # Preserve the established check_site CLI contract. run_all asks for the
-    # report of the real source build through a private environment switch,
-    # rather than adding a new command-line argument to readiness_command().
-    if (len(cmd) >= 2 and Path(cmd[1]).name == 'check_site.py'
-            and '--readiness' in cmd):
-        env = os.environ.copy()
-        env['LEGIBLE_SHOW_BUILD_REPORT'] = '1'
-    code = subprocess.run(cmd, cwd=REPO, env=env).returncode
+    code = subprocess.run(cmd, cwd=REPO).returncode
     if code != 0:
         print(f'\n✗ "{title}" failed (exit code {code}). Stopping here.', file=sys.stderr)
         raise SystemExit(code)

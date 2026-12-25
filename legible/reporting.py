@@ -1,19 +1,21 @@
 """Shared, width-aware terminal reporting primitives for Legible.
 
 This module deliberately depends only on the Python standard library.  It keeps
-box rendering consistent across build and validation commands while accounting
-for ANSI control sequences and common Unicode display-width rules.
+every report in the same plain layout: headings, aligned columns and wrapped
+findings, with no frame. A frame only looks straight when the viewer draws every
+character with the same width, which the log viewers of hosting panels do not.
 """
 from __future__ import annotations
 
-import os
 import re
 import shutil
 import sys
 import unicodedata
-from typing import Iterable, Optional, TextIO
+from typing import Iterable, Optional, Sequence, TextIO
 
-REPORT_BANNER = 'Legible • Static site generator'
+from common import __version__
+
+REPORT_BANNER = f'Legible {__version__} - Static site generator'
 
 
 # CSI (colours, cursor controls) and OSC (e.g. terminal hyperlinks) sequences.
@@ -128,233 +130,136 @@ def display_width(text: object) -> int:
     return max(total, line_width)
 
 
-def _split_long_word(word: str, width: int) -> list[str]:
-    """Split an overlong word on visible-character boundaries, not ANSI bytes."""
-    pieces: list[str] = []
-    current = ''
-    index = 0
-    while index < len(word):
-        ansi = _ANSI_AT_START_RE.match(word, index)
-        if ansi:
-            current += ansi.group(0)
-            index = ansi.end()
-            continue
-
-        char = word[index]
-        index += 1
-        candidate = current + char
-        # Keep combining marks, variation selectors, emoji modifiers and ZWJ
-        # continuations attached to the preceding visible character.
-        attaches = (unicodedata.combining(char) or _is_variation_selector(char)
-                    or _is_emoji_modifier(char) or char == '\u200d'
-                    or current.endswith('\u200d'))
-        if current and display_width(candidate) > width and not attaches:
-            pieces.append(current)
-            current = char
-        else:
-            current = candidate
-    if current or not pieces:
-        pieces.append(current)
-    return pieces
-
-
 def wrap_text(text: object, width: int, subsequent_indent: str = '') -> list[str]:
     """Wrap text to visible columns while retaining explicit paragraph breaks.
 
-    Internal whitespace is preserved (important for report values such as
-    status symbols followed by deliberate spacing). Leading whitespace is
-    dropped, matching the previous ``textwrap.wrap`` report behaviour.
-    Long unbroken strings are split safely.
+    Internal whitespace is preserved and leading whitespace is dropped. A word longer
+    than the line (a path, a URL) stays whole, so it can be copied from the log.
     """
     width = max(1, int(width))
-    value = str(text)
-    paragraphs = value.split('\n')
     result: list[str] = []
-
-    for paragraph in paragraphs:
-        tokens = re.findall(r'\s+|\S+', paragraph)
-        if not tokens:
-            result.append('')
-            continue
-
+    for paragraph in str(text).split('\n'):
         current = ''
-        indent = ''
         pending_space = ''
-        for token in tokens:
+        for token in re.findall(r'\s+|\S+', paragraph):
             if token.isspace():
-                if current:
-                    pending_space += token
-                continue
-
-            word_parts = _split_long_word(token, max(1, width - display_width(indent)))
-            for part_index, part in enumerate(word_parts):
-                separator = pending_space if current else ''
-                if current and display_width(current + separator + part) <= width:
-                    current += separator + part
-                    pending_space = ''
-                    continue
-
-                if current:
-                    result.append(current.rstrip())
-                    indent = subsequent_indent
-                current = indent + part
+                pending_space = token if current else ''
+            elif current and display_width(current + pending_space + token) > width:
+                result.append(current)
+                current = subsequent_indent + token
+            else:
+                current += pending_space + token
                 pending_space = ''
-
-                if part_index < len(word_parts) - 1:
-                    result.append(current)
-                    indent = subsequent_indent
-                    current = indent
-
-        if current:
-            result.append(current.rstrip())
-
-    return result or ['']
+        result.append(current)
+    return result
 
 
 def report_lines(items: Iterable[tuple[str, str]], width: int) -> list[str]:
     """Format validator/build findings as wrapped bullet lines."""
     output: list[str] = []
     for where, message in items:
-        output.extend(wrap_text(f'• {where} → {message}', width, subsequent_indent='  '))
+        output.extend(wrap_text(f'- {where}: {message}' if where else f'- {message}', width,
+                                subsequent_indent='  '))
     return output
 
 
 def _ascii_safe(text: object) -> str:
-    replacements = {
-        '✓': 'OK', '✗': 'X', '⚠': '!', '•': '*', '→': '->',
-        '—': '-', '–': '-', '…': '...', '·': '-',
-    }
-    value = str(text)
-    return ''.join(replacements.get(char, char if ord(char) < 128 else '?') for char in value)
+    replacements = {'→': '->', '—': '-', '–': '-', '…': '...', '•': '*', '·': '-'}
+    return ''.join(replacements.get(char, char if ord(char) < 128 else '?') for char in str(text))
 
 
 def _pad_visible(text: object, width: int, align: str = 'left') -> str:
     value = str(text)
-    missing = max(0, width - display_width(value))
-    if align == 'center':
-        left = (missing + 1) // 2  # match str.center(): odd padding goes on the left
-        return (' ' * left) + value + (' ' * (missing - left))
-    if align == 'right':
-        return (' ' * missing) + value
-    return value + (' ' * missing)
+    padding = ' ' * max(0, width - display_width(value))
+    return padding + value if align == 'right' else value + padding
 
 
-class Box:
-    """Draw a consistent fixed-width terminal report.
+class Report:
+    """Write one plain-text report: a title, sections, aligned rows and wrapped findings.
 
-    The shared report frame uses a 77-column interior (79 columns including
-    borders). This gives paths and finding descriptions a little more room
-    while still fitting an ordinary 80-column terminal. Interactive narrower
-    terminals automatically reduce the interior width and wrap values.
+    Lines wrap at 78 columns, or at the width of a narrower interactive terminal. No line has
+    trailing spaces or a right border, so nothing depends on the font of the viewer.
     """
 
-    DEFAULT_W = 77
-    DEFAULT_LBL = 21
-    DEFAULT_COL = 50
-    W = DEFAULT_W
-    LBL = DEFAULT_LBL
-    COL = DEFAULT_COL
+    DEFAULT_W = 78
+    LBL = 22
 
-    def __init__(self, stream: Optional[TextIO] = None, width: Optional[int] = None,
-                 unicode: Optional[bool] = None):
+    def __init__(self, stream: Optional[TextIO] = None, width: Optional[int] = None):
         self.stream = stream if stream is not None else sys.stdout
         chosen_width = self.DEFAULT_W if width is None else int(width)
-        try:
-            is_tty = bool(self.stream.isatty())
-        except (AttributeError, OSError):
-            is_tty = False
-        if width is None and is_tty:
+        if width is None:
             try:
-                terminal_width = shutil.get_terminal_size((80, 24)).columns
-                chosen_width = min(chosen_width, max(20, terminal_width - 2))
-            except OSError:
+                if self.stream.isatty():
+                    chosen_width = min(chosen_width, shutil.get_terminal_size((80, 24)).columns)
+            except (AttributeError, OSError):
                 pass
         self.W = max(20, chosen_width)
-        self.LBL = min(self.DEFAULT_LBL, max(8, (self.W - 4) // 3))
-        # One blank column always stays before the right border, so text never touches it.
-        self.COL = max(1, self.W - self.LBL - 5)
-        if unicode is None:
-            encoding = getattr(self.stream, 'encoding', None)
-            force_ascii = os.environ.get('LEGIBLE_ASCII', '').strip().lower() in {'1', 'true', 'yes'}
-            unicode = not force_ascii and (not encoding or 'utf' in encoding.lower())
-        self.unicode = bool(unicode)
-        if self.unicode:
-            self.left, self.right = '║', '║'
-            self.top_left, self.top_right = '╔', '╗'
-            self.bottom_left, self.bottom_right = '╚', '╝'
-            self.rule = '═'
-            self.middle_left, self.middle_right = '╠', '╣'
-        else:
-            self.left = self.right = '|'
-            self.top_left = self.top_right = '+'
-            self.bottom_left = self.bottom_right = '+'
-            self.rule = '-'
-            self.middle_left = self.middle_right = '+'
+        encoding = getattr(self.stream, 'encoding', None)
+        self.unicode = not encoding or 'utf' in encoding.lower()
 
-    def _write(self, text: str) -> None:
-        print(text, file=self.stream)
+    def _write(self, text: str = '') -> None:
+        # A console that is not UTF-8 (an old Windows code page) would fail on characters it does not have.
+        print((text if self.unicode else _ascii_safe(text)).rstrip(), file=self.stream)
 
-    def top(self) -> None:
-        self._write(self.top_left + self.rule * self.W + self.top_right)
-
-    def bottom(self) -> None:
-        self._write(self.bottom_left + self.rule * self.W + self.bottom_right)
-
-    def hr(self) -> None:
-        self._write(self.middle_left + self.rule * self.W + self.middle_right)
+    def title(self, text: object) -> None:
+        self._write(str(text))
+        self._write('=' * min(self.W, display_width(text)))
 
     def section(self, title: object) -> None:
-        """Render a section heading using the shared report separator style."""
-        self.hr()
-        self.centered(title)
-        self.hr()
-
-    def empty(self) -> None:
-        self._write(self.left + (' ' * self.W) + self.right)
-
-    def centered(self, text: object) -> None:
-        value = text if self.unicode else _ascii_safe(text)
-        for line in wrap_text(value, max(1, self.W - 2)):
-            self._write(self.left + _pad_visible(line, self.W, 'center') + self.right)
-
-    def paragraph(self, text: object, indent: int = 2) -> None:
-        """Render wrapped free text inside the frame without changing its width."""
-        value = str(text) if self.unicode else _ascii_safe(text)
-        indent = min(max(0, int(indent)), max(0, self.W - 1))
-        available = max(1, self.W - indent)
-        for line in wrap_text(value, max(1, available - 1)):
-            self._write(self.left + (' ' * indent) + _pad_visible(line, available) + self.right)
-
-    def _emit_row(self, label: str, value: str, continuation: bool = False) -> None:
-        if not self.unicode:
-            label, value = _ascii_safe(label), _ascii_safe(value)
-        label_part = _pad_visible(label, self.LBL)
-        separator = '  ' if continuation else ': '
-        content_width = self.W
-        prefix = '  ' + label_part + separator
-        available = max(0, content_width - display_width(prefix))
-        value_part = _pad_visible(value, available)
-        self._write(self.left + prefix + value_part + self.right)
+        self._write()
+        for line in wrap_text(title, self.W):
+            self._write(line)
+        self._write('-' * min(self.W, display_width(title)))
 
     def row(self, label: object, value: object) -> None:
-        label_text = str(label) if self.unicode else _ascii_safe(label)
-        value_text = str(value) if self.unicode else _ascii_safe(value)
-        label_lines = wrap_text(label_text, self.LBL)
-        value_lines = wrap_text(value_text, self.COL)
-        count = max(len(label_lines), len(value_lines))
-        for index in range(count):
-            label_line = label_lines[index] if index < len(label_lines) else ''
-            value_line = value_lines[index] if index < len(value_lines) else ''
-            self._emit_row(label_line, value_line, continuation=index > 0 and not label_line)
+        """A label and its value; a long value continues under itself."""
+        prefix = '  ' + _pad_visible(label, self.LBL) + ' '
+        for line in wrap_text(value, max(1, self.W - display_width(prefix))):
+            self._write(prefix + line)
+            prefix = ' ' * (self.LBL + 3)
 
-    def wrapped_row(self, label: object, value: object) -> None:
-        """Compatibility alias for row(); rows now wrap automatically."""
-        self.row(label, value)
+    def table(self, header: Sequence[object], rows: Iterable[Sequence[object]], align: str = '') -> None:
+        """Columns as wide as their content. `align` has one letter per column: `r` aligns it to the right."""
+        cells = [[str(cell) for cell in line] for line in (header, *rows)]
+        widths = [max(display_width(line[i]) for line in cells) for i in range(len(header))]
+        for line in cells:
+            self._write('  ' + '   '.join(
+                _pad_visible(cell, widths[i], 'right' if align[i:i + 1] == 'r' else 'left')
+                for i, cell in enumerate(line)))
+
+    def paragraph(self, text: object) -> None:
+        for line in wrap_text(text, self.W - 2):
+            self._write('  ' + line)
 
     def lines(self, items: Iterable[tuple[str, str]]) -> None:
-        prepared = items if self.unicode else [(_ascii_safe(where), _ascii_safe(message))
-                                               for where, message in items]
-        for line in report_lines(prepared, self.W - 3):
-            rendered = [line] if self.unicode else wrap_text(_ascii_safe(line), self.W - 3, '  ')
-            for rendered_line in rendered:
-                self._write(self.left + '  ' + _pad_visible(rendered_line, self.W - 2) + self.right)
+        for line in report_lines(items, self.W - 2):
+            self._write('  ' + line)
+
+    def tasks(self, items: Iterable[tuple[str, str, str]]) -> None:
+        """Findings `(where, message, action)`. Places that share message and action are listed once."""
+        groups: dict[tuple[str, str], list[str]] = {}
+        for where, message, action in items:
+            places = groups.setdefault((message, action), [])
+            if where not in places:
+                places.append(where)
+        for (message, action), places in groups.items():
+            self.lines([(', '.join(places), message)])
+            if action:
+                for line in wrap_text(f'Action: {action}', self.W - 4, '  '):
+                    self._write('    ' + line)
+
+    def findings(self, errors: Sequence[tuple[str, str]], warnings: Sequence[tuple[str, str]],
+                 strict: bool = False) -> None:
+        """The errors and warnings of the build or of the validator, if any."""
+        if errors:
+            self.section(f'ERRORS ({len(errors)})')
+            self.lines(errors)
+        if warnings:
+            self.section(f'WARNINGS ({len(warnings)}{", treated as errors" if strict else ""})')
+            self.lines(warnings)
+
+    def result(self, text: object) -> None:
+        """The last line of every report: what a reader of a long log looks for."""
+        self._write()
+        for line in wrap_text(f'RESULT: {text}', self.W):
+            self._write(line)
