@@ -440,11 +440,10 @@ def format_legal_report(inventory):
     report.title(REPORT_BANNER)
     report.section('LEGAL REVIEW INVENTORY')
     report.row('Scope', 'Technical inventory only — not legal advice or a compliance verdict.')
-    report.row('Legal data', inventory['legal_data_level'].upper())
+    report.row('Legal data', f"{inventory['legal_data_level'].upper()} (how much is filled in, not which details are legally required)")
     for channel in inventory.get('channels', []):
         named = 'named in the privacy policy' if channel['named_in_privacy_policy'] else 'NOT named in the privacy policy'
         report.row('Third-party channel', f"{channel['label']} ({channel['source']}): {named}")
-    report.row('', 'The legal data label only says how much is filled in, not which details are legally required.')
     report.section('OWNER / CONTROLLER INFORMATION')
     for key, state in inventory['identity'].items():
         report.row(key, state)
@@ -458,20 +457,20 @@ def format_legal_report(inventory):
             action = 'Owner has marked this disclosure as not applicable; retain the decision for human review.'
         elif page['exists'] and page['review'] == 'owner-reviewed':
             action = 'Owner review recorded; this is not a legal-professional review.'
-        report.row(page['label'], f'{publication}, review: {page["review"]}\n{page["file"]}'
-                   + (f'\n{action}' if action else ''))
+        report.row(page['label'], f'{publication}, review: {page["review"]} ({page["file"]})'
+                   + (f'. {action}' if action else ''))
     report.section('SOURCE INDICATORS (PUBLISHED PAGES AND SHARED ASSETS)')
     if inventory['integrations']:
         for item in inventory['integrations']:
-            report.row(item['category'], '\n'.join((item['label'], *item['files'])))
+            report.row(item['category'], f"{item['label']} ({', '.join(item['files'])})")
         report.row('Action', 'For each one, confirm what data is collected, who receives it, purpose, retention, cookies/storage and any transfers.')
     else:
-        report.row('Detected', 'No source indicators for the tracked features/providers were detected.')
-        report.row('', 'This is not proof that none are used; check deployed behaviour and service providers.')
+        report.row('Detected', 'No source indicators for the tracked features/providers were detected. '
+                   'This is not proof that none are used; check deployed behaviour and service providers.')
     report.section('LIMITATIONS')
-    report.bullets('Scope', inventory['limitations'])
+    report.rows('Scope', inventory['limitations'])
     report.section('OWNER CONFIRMATIONS STILL REQUIRED')
-    report.bullets('To confirm', (
+    report.rows('To confirm', (
             'Identify the real controller/publisher and the applicable legal form and jurisdiction.',
             'Document actual purposes, data categories, collection sources, legal bases, recipients/processors and retention.',
             'Check forms, cookies, analytics, embeds, advertising, external tools and server-side services.',

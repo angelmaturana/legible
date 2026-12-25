@@ -15,7 +15,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fixtures  # noqa: E402
 import check_site  # noqa: E402
 import readiness  # noqa: E402
-from reporting import Report, display_width  # noqa: E402
 
 
 class ReadinessFixture(unittest.TestCase):
@@ -39,7 +38,7 @@ class ReadinessFixture(unittest.TestCase):
 
 
 class TestReadinessStates(ReadinessFixture):
-    def test_text_readiness_report_wraps_every_line_and_ends_with_the_result(self):
+    def test_text_readiness_report_has_two_columns_and_ends_with_the_result(self):
         report = self.report()
         rendered = readiness.format_readiness_report(report)
         lines = rendered.splitlines()
@@ -49,9 +48,7 @@ class TestReadinessStates(ReadinessFixture):
             if line.startswith(' '):
                 self.assertEqual(line[24], ' ', line)
                 self.assertTrue(line[:3].strip() or not line[:25].strip(), line)
-        # Only a line with a word that must not be cut (the output folder) may be longer.
-        self.assertTrue(all(display_width(line) <= Report.DEFAULT_W for line in lines
-                            if 'Output folder' not in line), rendered)
+        self.assertIn(report['limitations'][-1], '\n'.join(lines))  # a long text is not cut
         self.assertIn('LEGIBLE PROJECT READINESS', rendered)
         self.assertRegex(rendered, r'(?m)^  Overall status +READY$')
 

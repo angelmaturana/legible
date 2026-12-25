@@ -301,30 +301,21 @@ class TestPrintReport(unittest.TestCase):
         return G.console_of(case)
 
     def rows(self, case):
-        """`{label: value}`; a wrapped value is joined again."""
-        rows, label = {}, None
-        for line in self.report(case).split('BUILD REPORT\n')[1].split('\n\n')[0].splitlines()[1:]:
-            if line[2:24].strip():
-                label = line[2:24].strip()
-                rows[label] = line[25:]
-            else:
-                rows[label] += ' ' + line.strip()
-        return rows
+        """`{label: value}`; each one is one line."""
+        return {line[2:24].strip(): line[25:] for line in self.report(case).split('BUILD REPORT\n')[1].split('\n\n')[0].splitlines()[1:]}
 
     def sizes(self, case):
         """`{content: [before, after, saved, percent]}`."""
         return {cells[0]: cells[1:] for cells in map(str.split, self.report(case).splitlines())
                 if len(cells) == 5 and cells[0] in ('HTML', 'CSS', 'Images', 'Total')}
 
-    def test_no_frame_no_trailing_spaces_and_78_columns(self):
+    def test_no_frame_no_trailing_spaces(self):
         for case in G.CONSOLE_CASES:
             with self.subTest(case=case):
                 text = self.report(case)
                 self.assertNotRegex(text, '[║═╔╗╚╝╠╣]')
                 for line in text.splitlines():
                     self.assertEqual(line, line.rstrip())
-                    if G.LONG_OUT not in line:
-                        self.assertLessEqual(len(line), 78)
 
     def test_a_long_value_is_not_cut(self):
         rows = self.rows('LONG_PATH')
@@ -332,7 +323,7 @@ class TestPrintReport(unittest.TestCase):
         self.assertIn(G.LONG_OUT, self.report('LONG_PATH'))  # in one piece, so it can be copied
         self.assertEqual(rows['Branch'], 'feature/' + 'b' * 40)
 
-    def test_a_long_commit_message_wraps(self):
+    def test_a_long_commit_message_is_not_cut(self):
         self.assertEqual(self.rows('LONG_COMMIT_MESSAGE')['Commit message'], G.LONG_COMMIT_MESSAGE.strip())
 
     def test_success_and_failure_headers(self):
@@ -414,7 +405,7 @@ class TestPrintReport(unittest.TestCase):
         rendered = output.getvalue()
         self.assertIn('WARNINGS (1)', rendered)
         self.assertIn('File                   src/static/images/broken.png\n  Finding                image optimization skipped', rendered)
-        self.assertRegex(rendered, r'Skipped images +- images/broken\.png: PNG IHDR')
+        self.assertRegex(rendered, r'Skipped images +images/broken\.png: PNG IHDR')
         self.assertNotIn('no warnings', rendered)
 
     def test_it_prints_to_stdout_only_and_returns_nothing(self):

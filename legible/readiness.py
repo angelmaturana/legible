@@ -408,8 +408,8 @@ def _checks_section(report, data, starter):
 def _environment_section(report, settings):
     report.section('ENVIRONMENT VARIABLES (VALUE IN USE AND ITS SOURCE)')
     for item in settings:
-        report.row(item['name'], f"{item['value']} ({item['source']})"
-                   + (f"\n{item['note']}" if item['note'] else ''))
+        report.row(item['name'], f"{item['value']} ({item['source']}"
+                   + (f"; {item['note']}" if item['note'] else '') + ')')
 
 
 def _legal_section(report, data, starter):
@@ -486,7 +486,7 @@ def _notes_section(report, data, starter, continuing):
     if continuing:
         report.row('Local development', 'Continuing because build and technical checks passed. Publication '
                                         'blockers remain; this is not approval to publish.')
-    report.bullets('Scope', data['limitations'])
+    report.rows('Scope', data['limitations'])
 
 
 def format_readiness_report(data, exit_code=None, allow_not_ready=False):

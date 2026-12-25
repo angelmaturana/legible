@@ -1219,7 +1219,7 @@ def report_sizes(report, sizes, minify, images):
     if images:
         report.row('Image files', f"{images['optimized']} of {images['files']} made smaller without losing quality, "
                                   f"{images['unchanged']} already optimal, {len(images['skipped'])} skipped.")
-        report.bullets('Skipped images', (f"{item['file']}: {item['message']}" for item in images['skipped']))
+        report.rows('Skipped images', (f"{item['file']}: {item['message']}" for item in images['skipped']))
 
 
 def _directory_size(directory):

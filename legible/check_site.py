@@ -1714,7 +1714,7 @@ def print_prelaunch_report(findings):
     report.row('Tasks', f'{summary["counts"]["blocking"]} blocking, {summary["counts"]["conditional"]} conditional, '
                         f'{summary["counts"]["optional"]} optional ({len(findings)} in total)')
     if findings:
-        report.row('', 'Each task is one thing to change in the source, even if it shows on several pages.')
+        report.row('Counting', 'Each task is one thing to change in the source, even if it shows on several pages.')
     if summary['status'] == 'NOT READY':
         report.row('Next step', 'Resolve the blocking tasks, rebuild, and run the audit again.')
     elif summary['status'] == 'READY WITH REVIEW':

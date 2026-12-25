@@ -132,13 +132,12 @@ class TestConsoleGolden(_CleanBuild):
             with self.subTest(case=name):
                 self.assertEqual(current[name] + '\n', golden[name])
 
-    def test_lines_fit_the_width_and_have_no_frame(self):
-        """No line is wider than the report or ends in spaces, and none depends on box-drawing characters."""
+    def test_lines_have_no_frame_and_no_trailing_spaces(self):
+        """No line ends in spaces, and none depends on box-drawing characters."""
         for text in self.cases().values():
             self.assertNotRegex(text, '[║═╔╗╚╝╠╣]')
             for line in text.splitlines():
                 self.assertEqual(line, line.rstrip())
-                self.assertLessEqual(len(line), check_site.Report.DEFAULT_W, line)
 
 
 class TestMainRunChecks(_CleanBuild):

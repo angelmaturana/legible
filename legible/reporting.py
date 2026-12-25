@@ -9,7 +9,6 @@ character with the same width, which the log viewers of hosting panels do not.
 from __future__ import annotations
 
 import re
-import shutil
 import sys
 import unicodedata
 from typing import Iterable, Optional, Sequence, TextIO
@@ -131,30 +130,6 @@ def display_width(text: object) -> int:
     return max(total, line_width)
 
 
-def wrap_text(text: object, width: int, subsequent_indent: str = '') -> list[str]:
-    """Wrap text to visible columns while retaining explicit paragraph breaks.
-
-    Internal whitespace is preserved and leading whitespace is dropped. A word longer
-    than the line (a path, a URL) stays whole, so it can be copied from the log.
-    """
-    width = max(1, int(width))
-    result: list[str] = []
-    for paragraph in str(text).split('\n'):
-        current = ''
-        pending_space = ''
-        for token in re.findall(r'\s+|\S+', paragraph):
-            if token.isspace():
-                pending_space = token if current else ''
-            elif current and display_width(current + pending_space + token) > width:
-                result.append(current)
-                current = subsequent_indent + token
-            else:
-                current += pending_space + token
-                pending_space = ''
-        result.append(current)
-    return result
-
-
 def _ascii_safe(text: object) -> str:
     replacements = {'→': '->', '—': '-', '–': '-', '…': '...', '•': '*', '·': '-'}
     return ''.join(replacements.get(char, char if ord(char) < 128 else '?') for char in str(text))
@@ -167,25 +142,16 @@ def _pad_visible(text: object, width: int, align: str = 'left') -> str:
 
 
 class Report:
-    """Write one plain-text report: a title, sections, aligned rows and wrapped findings.
+    """Write one plain-text report: a title, sections and two columns, the label and its value.
 
-    Lines wrap at 78 columns, or at the width of a narrower interactive terminal. No line has
-    trailing spaces or a right border, so nothing depends on the font of the viewer.
+    Every value takes one line, however long: there is no maximum width and nothing is cut or wrapped.
+    No line has trailing spaces or a right border, so nothing depends on the font of the viewer.
     """
 
-    DEFAULT_W = 78
     LBL = 22
 
-    def __init__(self, stream: Optional[TextIO] = None, width: Optional[int] = None):
+    def __init__(self, stream: Optional[TextIO] = None):
         self.stream = stream if stream is not None else sys.stdout
-        chosen_width = self.DEFAULT_W if width is None else int(width)
-        if width is None:
-            try:
-                if self.stream.isatty():
-                    chosen_width = min(chosen_width, shutil.get_terminal_size((80, 24)).columns)
-            except (AttributeError, OSError):
-                pass
-        self.W = max(20, chosen_width)
         encoding = getattr(self.stream, 'encoding', None)
         self.unicode = not encoding or 'utf' in encoding.lower()
 
@@ -195,28 +161,21 @@ class Report:
 
     def title(self, text: object) -> None:
         self._write(str(text))
-        self._write('=' * min(self.W, display_width(text)))
+        self._write('=' * display_width(text))
 
     def section(self, title: object) -> None:
         self._write()
-        for line in wrap_text(title, self.W):
-            self._write(line)
-        self._write('-' * min(self.W, display_width(title)))
+        self._write(str(title))
+        self._write('-' * display_width(title))
 
     def row(self, label: object, value: object) -> None:
-        """A label and its value; a long value continues under itself."""
-        prefix = '  ' + _pad_visible(label, self.LBL) + ' '
-        for line in wrap_text(value, max(1, self.W - display_width(prefix))):
-            self._write(prefix + line)
-            prefix = ' ' * (self.LBL + 3)
+        """A label and its value, always in one line."""
+        self._write(f"  {_pad_visible(label, self.LBL)} {' '.join(str(value).splitlines())}")
 
-    def bullets(self, label: object, items: Iterable[object]) -> None:
-        """Several texts under one label, one after another in the second column."""
-        for item in items:
-            prefix = '  ' + _pad_visible(label, self.LBL) + ' '
-            for line in wrap_text(f'- {item}', max(1, self.W - display_width(prefix)), '  '):
-                self._write(prefix + line)
-                prefix = ' ' * (self.LBL + 3)
+    def rows(self, label: object, values: Iterable[object]) -> None:
+        """Several values under one label, one line each."""
+        for value in values:
+            self.row(label, value)
             label = ''
 
     def table(self, header: Sequence[object], rows: Iterable[Sequence[object]]) -> None:
@@ -224,7 +183,7 @@ class Report:
         cells = [[str(cell) for cell in line] for line in (header, *rows)]
         widths = [max(display_width(line[i]) for line in cells) for i in range(len(header))]
         for label, *figures in cells:
-            self._write('  ' + _pad_visible(label, self.LBL) + ' ' + '   '.join(
+            self.row(label, '   '.join(
                 _pad_visible(figure, width, 'right') for figure, width in zip(figures, widths[1:], strict=True)))
 
     def tasks(self, items: Iterable[tuple[str, str, str]]) -> None:
@@ -238,7 +197,7 @@ class Report:
             if index:
                 self._write()
             if places:
-                self.row('File' if len(places) == 1 else 'Files', '\n'.join(places))
+                self.rows('File' if len(places) == 1 else 'Files', places)
             self.row('Finding', message)
             if action:
                 self.row('Action', action)
@@ -256,5 +215,4 @@ class Report:
     def result(self, text: object) -> None:
         """The last line of every report: what a reader of a long log looks for."""
         self._write()
-        for line in wrap_text(f'RESULT: {text}', self.W):
-            self._write(line)
+        self._write(f'RESULT: {text}')

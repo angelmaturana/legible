@@ -58,21 +58,17 @@ Legible X.Y.Z - Static site generator
 PREPUBLICATION AUDIT
 --------------------
   Tasks                  2 blocking, 0 conditional, 0 optional (2 in total)
-                         Each task is one thing to change in the source, even
-                         if it shows on several pages.
-  Next step              Resolve the blocking tasks, rebuild, and run the
-                         audit again.
+  Counting               Each task is one thing to change in the source, even if it shows on several pages.
+  Next step              Resolve the blocking tasks, rebuild, and run the audit again.
 
 BLOCKING — must fix before publication (2)
 ------------------------------------------
   File                   src/data/site.json
-  Finding                "site_name" still has the example value "Your
-                         Business"
+  Finding                "site_name" still has the example value "Your Business"
   Action                 write the real value of "site_name"
 
   File                   dist/
-  Finding                the output contains "YOUR-DOMAIN" (in index.html,
-                         about/index.html and 1 more)
+  Finding                the output contains "YOUR-DOMAIN" (in index.html, about/index.html and 1 more)
   Action                 fix it in src/ (data or page) and rebuild
 
 RESULT: PREPUBLICATION AUDIT: NOT READY

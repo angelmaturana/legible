@@ -15,7 +15,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fixtures  # noqa: E402
 import legal_review  # noqa: E402
 import check_site  # noqa: E402
-from reporting import Report, display_width  # noqa: E402
 
 
 class LegalReviewFixture(unittest.TestCase):
@@ -220,10 +219,9 @@ description: Home page description long enough
 
     def test_report_contains_limitations_and_no_compliance_claim(self):
         _inventory, report = legal_review.legal_review_report(self.root)
-        self.assertIn('not legal advice or a compliance verdict', ' '.join(report.split()))
+        self.assertIn('not legal advice or a compliance verdict', report)
         self.assertIn('No source indicators', report)
         self.assertIn('not proof', report)
-        self.assertTrue(all(display_width(line) <= Report.DEFAULT_W for line in report.splitlines()), report)
         self.assertTrue(report.startswith('Legible '))
         self.assertIn('RESULT: INVENTORY ONLY', report.splitlines()[-1])
 
