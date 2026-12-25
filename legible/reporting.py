@@ -1,8 +1,9 @@
 """Shared, width-aware terminal reporting primitives for Legible.
 
 This module deliberately depends only on the Python standard library.  It keeps
-every report in the same plain layout: headings, aligned columns and wrapped
-findings, with no frame. A frame only looks straight when the viewer draws every
+every report in the same plain layout: headings and two columns, the label and
+its value, with no frame. Columns are padded with spaces, because the width of a
+tab changes from one viewer to another. A frame only looks straight when the viewer draws every
 character with the same width, which the log viewers of hosting panels do not.
 """
 from __future__ import annotations
@@ -154,15 +155,6 @@ def wrap_text(text: object, width: int, subsequent_indent: str = '') -> list[str
     return result
 
 
-def report_lines(items: Iterable[tuple[str, str]], width: int) -> list[str]:
-    """Format validator/build findings as wrapped bullet lines."""
-    output: list[str] = []
-    for where, message in items:
-        output.extend(wrap_text(f'- {where}: {message}' if where else f'- {message}', width,
-                                subsequent_indent='  '))
-    return output
-
-
 def _ascii_safe(text: object) -> str:
     replacements = {'→': '->', '—': '-', '–': '-', '…': '...', '•': '*', '·': '-'}
     return ''.join(replacements.get(char, char if ord(char) < 128 else '?') for char in str(text))
@@ -218,45 +210,48 @@ class Report:
             self._write(prefix + line)
             prefix = ' ' * (self.LBL + 3)
 
-    def table(self, header: Sequence[object], rows: Iterable[Sequence[object]], align: str = '') -> None:
-        """Columns as wide as their content. `align` has one letter per column: `r` aligns it to the right."""
+    def bullets(self, label: object, items: Iterable[object]) -> None:
+        """Several texts under one label, one after another in the second column."""
+        for item in items:
+            prefix = '  ' + _pad_visible(label, self.LBL) + ' '
+            for line in wrap_text(f'- {item}', max(1, self.W - display_width(prefix)), '  '):
+                self._write(prefix + line)
+                prefix = ' ' * (self.LBL + 3)
+            label = ''
+
+    def table(self, header: Sequence[object], rows: Iterable[Sequence[object]]) -> None:
+        """Figures: the first cell is the label of the row, the rest are aligned to the right."""
         cells = [[str(cell) for cell in line] for line in (header, *rows)]
         widths = [max(display_width(line[i]) for line in cells) for i in range(len(header))]
-        for line in cells:
-            self._write('  ' + '   '.join(
-                _pad_visible(cell, widths[i], 'right' if align[i:i + 1] == 'r' else 'left')
-                for i, cell in enumerate(line)))
-
-    def paragraph(self, text: object) -> None:
-        for line in wrap_text(text, self.W - 2):
-            self._write('  ' + line)
-
-    def lines(self, items: Iterable[tuple[str, str]]) -> None:
-        for line in report_lines(items, self.W - 2):
-            self._write('  ' + line)
+        for label, *figures in cells:
+            self._write('  ' + _pad_visible(label, self.LBL) + ' ' + '   '.join(
+                _pad_visible(figure, width, 'right') for figure, width in zip(figures, widths[1:], strict=True)))
 
     def tasks(self, items: Iterable[tuple[str, str, str]]) -> None:
         """Findings `(where, message, action)`. Places that share message and action are listed once."""
         groups: dict[tuple[str, str], list[str]] = {}
         for where, message, action in items:
             places = groups.setdefault((message, action), [])
-            if where not in places:
+            if where and where not in places:
                 places.append(where)
-        for (message, action), places in groups.items():
-            self.lines([(', '.join(places), message)])
+        for index, ((message, action), places) in enumerate(groups.items()):
+            if index:
+                self._write()
+            if places:
+                self.row('File' if len(places) == 1 else 'Files', '\n'.join(places))
+            self.row('Finding', message)
             if action:
-                for line in wrap_text(f'Action: {action}', self.W - 4, '  '):
-                    self._write('    ' + line)
+                self.row('Action', action)
 
     def findings(self, errors: Sequence[tuple[str, str]], warnings: Sequence[tuple[str, str]],
                  strict: bool = False) -> None:
         """The errors and warnings of the build or of the validator, if any."""
         if errors:
             self.section(f'ERRORS ({len(errors)})')
-            self.lines(errors)
+            self.tasks((*item, '') for item in errors)
         if warnings:
             self.section(f'WARNINGS ({len(warnings)}{", treated as errors" if strict else ""})')
-            self.lines(warnings)
+            self.tasks((*item, '') for item in warnings)
 
     def result(self, text: object) -> None:
         """The last line of every report: what a reader of a long log looks for."""

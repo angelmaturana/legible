@@ -220,7 +220,7 @@ description: Home page description long enough
 
     def test_report_contains_limitations_and_no_compliance_claim(self):
         _inventory, report = legal_review.legal_review_report(self.root)
-        self.assertIn('not legal advice or a compliance verdict', report)
+        self.assertIn('not legal advice or a compliance verdict', ' '.join(report.split()))
         self.assertIn('No source indicators', report)
         self.assertIn('not proof', report)
         self.assertTrue(all(display_width(line) <= Report.DEFAULT_W for line in report.splitlines()), report)

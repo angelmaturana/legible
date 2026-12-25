@@ -766,16 +766,16 @@ class TestCommandLine(unittest.TestCase):
         self.assertEqual(r.returncode, 1, f'{r.stdout}\n{r.stderr}')
         self.assertIn('LEGIBLE STARTER PROJECT', r.stdout)
         self.assertIn('PUBLICATION PENDING', r.stdout)
-        self.assertRegex(r.stdout, r'(?m)^  CSS_MINIFY +command line +FALSE$')
-        self.assertRegex(r.stdout, r'(?m)^  CHECK_STRICT +environment +FALSE$')
+        self.assertRegex(r.stdout, r'(?m)^  CSS_MINIFY +FALSE \(command line\)$')
+        self.assertRegex(r.stdout, r'(?m)^  CHECK_STRICT +FALSE \(environment\)$')
         self.assertIn('HTML and CSS were not minified', r.stdout)
 
     def test_build_script_minifies_and_is_strict_unless_the_variables_say_false(self):
-        for value, minified, strict in ((None, 'TRUE', 'default'), (' false ', 'FALSE', 'environment')):
+        for value, minified, source in ((None, 'TRUE', 'default'), (' false ', 'FALSE', 'environment')):
             with self.subTest(value=value):
                 r = self._run_build_script(env_overrides=value and {'CSS_MINIFY': value, 'CHECK_STRICT': value})
-                self.assertRegex(r.stdout, rf'(?m)^  CSS_MINIFY +{strict} +{minified}$')
-                self.assertRegex(r.stdout, rf'(?m)^  CHECK_STRICT +{strict} +{minified}$')
+                self.assertRegex(r.stdout, rf'(?m)^  CSS_MINIFY +{minified} \({source}\)$')
+                self.assertRegex(r.stdout, rf'(?m)^  CHECK_STRICT +{minified} \({source}\)$')
                 self.assertEqual('were not minified' in r.stdout, minified == 'FALSE')
 
     def test_build_script_maps_legacy_out_to_readiness_dir(self):

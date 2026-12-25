@@ -12,7 +12,7 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ### Changed
 
-- Every terminal report is plain text without a frame, so it stays aligned in the log of a hosting panel. It starts with a summary, lists places with the same problem once, never cuts a path or an address, and ends with one `RESULT:` line.
+- Every terminal report is plain text without a frame, so it stays aligned in the log of a hosting panel. Every section has the same two columns, label and value. The report starts with a summary, lists places with the same problem once, never cuts a path or an address, and ends with one `RESULT:` line.
 - `check_site.py` lists the warnings also when they do not make it fail; before, it said "No issues".
 - `run_all.py` prints one report instead of two; `check_site.py --readiness --show-build-report` still adds the one of the build.
 

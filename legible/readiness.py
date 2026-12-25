@@ -365,8 +365,8 @@ def _summary_section(report, data, starter):
         # The shipped base is the Legible website itself; after `legible start` the same starter mode previews
         # the owner's site, so nothing else may assume which site this is.
         if shipped_base:
-            report.paragraph('This is the real Legible project website and documentation, not a fictional business '
-                             'template.')
+            report.row('About', 'This is the real Legible project website and documentation, not a fictional business '
+                                'template.')
     else:
         report.section('LEGIBLE PROJECT READINESS')
         report.row('Overall status', data['status'])
@@ -378,7 +378,7 @@ def _summary_section(report, data, starter):
     report.row('Site URL', hide_credentials(project.get('site_url') or '(not set)')
                + (' (reserved origin, not a publishable domain)' if starter and not project['domain_configured'] else ''))
     source = data['source']
-    report.row('Commit', f"{source['commit']} on {source['branch']}"
+    report.row('Commit', source['commit'] + (f" on {source['branch']}" if source['branch'] != 'unknown' else '')
                + (f": {source['message']}" if source['message'] != 'unknown' else ''))
     report.row('Generated', data['generated_at'])
     report.row('Output folder', data['output_dir'])
@@ -406,10 +406,10 @@ def _checks_section(report, data, starter):
 
 
 def _environment_section(report, settings):
-    report.section('ENVIRONMENT VARIABLES')
-    report.table(('Variable', 'Source', 'Value in use'),
-                 [(item['name'], item['source'], item['value']) for item in settings])
-    report.lines((item['name'], item['note']) for item in settings if item['note'])
+    report.section('ENVIRONMENT VARIABLES (VALUE IN USE AND ITS SOURCE)')
+    for item in settings:
+        report.row(item['name'], f"{item['value']} ({item['source']})"
+                   + (f"\n{item['note']}" if item['note'] else ''))
 
 
 def _legal_section(report, data, starter):
@@ -427,8 +427,8 @@ def _legal_section(report, data, starter):
         state = 'PUBLIC' if page['published'] else 'EXCLUDED' if page['exists'] else 'MISSING'
         report.row(page['label'], f"{state}, review: {page['review']}")
     if starter:
-        report.paragraph('Before public deployment, decide which notices apply to the real domain, hosting, forms, '
-                         'analytics and deployed services. No legal identity or policy is invented.')
+        report.row('To decide', 'Before public deployment, decide which notices apply to the real domain, hosting, '
+                                'forms, analytics and deployed services. No legal identity or policy is invented.')
         return
     report.row('Owner data', f"{str(legal['identity_availability']).upper()} (how much is filled in, not whether it "
                              'is legally enough)')
@@ -479,14 +479,14 @@ def _notes_section(report, data, starter, continuing):
     if starter:
         optional = len(data['optional'])
         if optional:
-            report.lines([('', f'{optional} unpublished source-only page(s) kept as reusable references; not build errors.')])
-        report.lines([('', 'Before deployment: configure the real HTTPS site_url, change project_mode to "production", '
-                           'review legal applicability and run the full prepublication audit.')])
+            report.row('Reusable references', f'{optional} unpublished page(s) kept in the source; not build errors')
+        report.row('Before deployment', 'Configure the real HTTPS site_url, change project_mode to "production", '
+                                        'review legal applicability and run the full prepublication audit.')
         return
     if continuing:
-        report.lines([('LOCAL DEVELOPMENT NOTE', 'continuing because build and technical checks passed. Publication '
-                                                 'blockers remain; this is not approval to publish.')])
-    report.lines(('', item) for item in data['limitations'])
+        report.row('Local development', 'Continuing because build and technical checks passed. Publication '
+                                        'blockers remain; this is not approval to publish.')
+    report.bullets('Scope', data['limitations'])
 
 
 def format_readiness_report(data, exit_code=None, allow_not_ready=False):

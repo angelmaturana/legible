@@ -385,13 +385,13 @@ class TestPrintReport(unittest.TestCase):
         self.assertNotIn('treated as errors', warned)
         self.assertEqual(warned.splitlines()[-1], 'RESULT: BUILD SUCCESS, 2 warning(s)')
         self.assertNotIn('ERRORS (', warned)
-        self.assertIn('- index.html: title is short', warned)
+        self.assertIn('File                   index.html\n  Finding                title is short', warned)
         strict = self.report('STRICT_WARNINGS')
         self.assertIn('WARNINGS (2, treated as errors)', strict)
         failed = self.report('FAILED_ERRORS')
         self.assertIn('ERRORS (2)', failed)
-        self.assertIn('- index.html: broken link /nowhere/', failed)
-        self.assertIn('- no sitemap', failed)
+        self.assertIn('File                   index.html\n  Finding                broken link /nowhere/', failed)
+        self.assertIn('\n\n  Finding                no sitemap', failed)
         self.assertNotIn('no warnings', failed)  # a failed build never says "No warnings"
         both = self.report('FAILED_ERRORS_AND_WARNINGS')
         self.assertLess(both.index('ERRORS ('), both.index('WARNINGS ('))
@@ -413,8 +413,8 @@ class TestPrintReport(unittest.TestCase):
             )
         rendered = output.getvalue()
         self.assertIn('WARNINGS (1)', rendered)
-        self.assertIn('src/static/images/broken.png: image optimization skipped', rendered)
-        self.assertIn('- images/broken.png: skipped, PNG IHDR chunk has an invalid CRC', rendered)
+        self.assertIn('File                   src/static/images/broken.png\n  Finding                image optimization skipped', rendered)
+        self.assertRegex(rendered, r'Skipped images +- images/broken\.png: PNG IHDR')
         self.assertNotIn('no warnings', rendered)
 
     def test_it_prints_to_stdout_only_and_returns_nothing(self):

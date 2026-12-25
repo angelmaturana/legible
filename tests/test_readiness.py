@@ -45,6 +45,10 @@ class TestReadinessStates(ReadinessFixture):
         lines = rendered.splitlines()
         self.assertTrue(lines[0].startswith('Legible '))
         self.assertEqual(lines[-1], 'RESULT: PROJECT READY (exit code 0)')
+        for line in lines:  # two columns: a label that starts at column 2 and a value that starts at column 25
+            if line.startswith(' '):
+                self.assertEqual(line[24], ' ', line)
+                self.assertTrue(line[:3].strip() or not line[:25].strip(), line)
         # Only a line with a word that must not be cut (the output folder) may be longer.
         self.assertTrue(all(display_width(line) <= Report.DEFAULT_W for line in lines
                             if 'Output folder' not in line), rendered)
@@ -228,7 +232,7 @@ class TestReadinessValidatorCompatibility(ReadinessFixture):
             code = check_site.main(['--readiness', '--allow-not-ready'])
         self.assertEqual(code, 0)
         self.assertRegex(output.getvalue(), r'(?m)^  Overall status +NOT READY$')
-        self.assertIn('LOCAL DEVELOPMENT NOTE', output.getvalue())
+        self.assertIn('Local development', output.getvalue())
         self.assertIn('(exit code 0)', output.getvalue())
         # The default --dir follows the patched project, never the repository's own dist/.
         self.assertTrue((self.root / 'dist' / 'index.html').is_file())
@@ -316,7 +320,7 @@ class TestReportSizesAndEnvironment(ReadinessFixture):
             rendered = readiness.format_readiness_report(self.report())
         self.assertNotIn('OPTIMISED CONTENT SIZE', rendered)
         self.assertIn('ENVIRONMENT VARIABLES', rendered)
-        self.assertIn('- broken', rendered)
+        self.assertRegex(rendered, r'Finding +broken')
 
     def test_without_variables_every_value_says_its_default_or_file(self):
         with self.environ():

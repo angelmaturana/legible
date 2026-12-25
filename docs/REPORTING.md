@@ -7,8 +7,8 @@ Legible uses one shared terminal-reporting component, `Report` in `legible/repor
 - **No frame.** The log viewers of hosting panels may take box-drawing characters from another font, with another width, and then a frame looks crooked. Nothing in a report depends on a right border, and no line ends in spaces.
 - A title, sections with an underlined heading, and one last line that starts with `RESULT:`.
 - Lines wrap at **78 columns**, or at the width of a narrower interactive terminal. A path or an address longer than the line stays whole, so it can be copied.
-- `row()` writes a label and its value, `table()` aligned columns, `lines()` findings as `- file: message`, and `tasks()` findings with their action. Places with the same message and action are listed once.
-- Columns are padded by the visible width of the text: combining marks, wide CJK characters and common emoji are accounted for.
+- **Two columns everywhere:** the label starts at column 2 and its value at column 25; a long value continues under itself. `row()` writes one label and value, `bullets()` several texts under one label, `table()` figures aligned to the right, and `tasks()` findings as `File`, `Finding` and `Action`. Places with the same message and action are listed once.
+- Columns are padded with spaces, not tabs, because each viewer gives a tab another width. The padding uses the visible width of the text: combining marks, wide CJK characters and common emoji are accounted for.
 - An output stream that is not UTF-8 gets an ASCII version of each character.
 
 Individual reports may organise their content differently, but they must use these methods rather than calculate widths or padding independently.

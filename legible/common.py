@@ -224,12 +224,6 @@ def environment_settings(root, site_url_override=None, switches=None):
     return settings
 
 
-def report_lines(items, width):
-    """Compatibility wrapper for the shared, Unicode-aware report formatter."""
-    from reporting import report_lines as _report_lines
-    return _report_lines(items, width)
-
-
 def fail(error):
     """Print a BuildError the way every command does and return the exit code."""
     print(f'✗ {error.label}: {error}' if error.label else f'✗ {error}', file=sys.stderr)

@@ -9,7 +9,7 @@ from unittest import mock
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / 'legible'))
 
-from reporting import Report, display_width, report_lines, strip_ansi, wrap_text  # noqa: E402
+from reporting import Report, display_width, strip_ansi, wrap_text  # noqa: E402
 
 
 class _TTYBuffer(io.StringIO):
@@ -62,13 +62,6 @@ class TestWrapping(unittest.TestCase):
     def test_explicit_blank_lines_are_preserved(self):
         self.assertEqual(wrap_text('first\n\nthird', 20), ['first', '', 'third'])
 
-    def test_report_lines_wraps_findings_with_indent(self):
-        lines = report_lines([('src/index.html', 'a detailed message with several words')], 24)
-        self.assertTrue(lines[0].startswith('- src/index.html:'))
-        self.assertTrue(all(display_width(line) <= 24 for line in lines))
-        if len(lines) > 1:
-            self.assertTrue(lines[1].startswith('  '))
-
 
 class TestReport(unittest.TestCase):
     def render(self, draw, **options):
@@ -85,7 +78,7 @@ class TestReport(unittest.TestCase):
 
     def test_columns_are_aligned_by_visible_width(self):
         lines = self.render(lambda report: report.table(
-            ('Name', 'Size'), [('界面', '1,000'), ('ab', '7')], align='lr')).splitlines()
+            ('Name', 'Size'), [('界面', '1,000'), ('ab', '7')])).splitlines()
         self.assertEqual({display_width(line) for line in lines}, {display_width(lines[0])})
 
     def test_lines_have_no_trailing_spaces(self):
@@ -96,19 +89,28 @@ class TestReport(unittest.TestCase):
         text = self.render(lambda report: report.tasks([
             ('a.html', 'sample copy', 'remove it'), ('b.html', 'sample copy', 'remove it'),
             ('c.html', 'sample copy', 'keep it'), ('d.html', 'other', '')]))
-        self.assertEqual(text, '  - a.html, b.html: sample copy\n    Action: remove it\n'
-                               '  - c.html: sample copy\n    Action: keep it\n  - d.html: other\n')
+        self.assertEqual(text, '\n'.join((
+            '  Files                  a.html', '                         b.html',
+            '  Finding                sample copy', '  Action                 remove it', '',
+            '  File                   c.html', '  Finding                sample copy',
+            '  Action                 keep it', '',
+            '  File                   d.html', '  Finding                other', '')))
+
+    def test_bullets_stay_in_the_second_column(self):
+        lines = self.render(lambda report: report.bullets('Scope', ['one two three four', 'five']), width=40).splitlines()
+        self.assertEqual(lines, ['  Scope                  - one two three', '                           four',
+                                 '                         - five'])
 
     def test_a_console_that_is_not_utf8_gets_ascii(self):
         raw = io.BytesIO()
         stream = io.TextIOWrapper(raw, encoding='cp1252')
-        Report(stream=stream).lines([('src/index.html', 'title → description — 界')])
+        Report(stream=stream).row('Title', 'title → description — 界')
         stream.flush()
-        self.assertEqual(raw.getvalue().decode('ascii').strip(), '- src/index.html: title -> description - ?')
+        self.assertEqual(raw.getvalue().decode('ascii').strip(), 'Title                  title -> description - ?')
 
     def test_tty_width_adapts_to_narrow_terminal(self):
         with mock.patch('reporting.shutil.get_terminal_size', return_value=mock.Mock(columns=48)):
-            text = self.render(lambda report: report.paragraph('several words that need wrapping ' * 4),
+            text = self.render(lambda report: report.row('Label', 'several words that need wrapping ' * 4),
                                stream=_TTYBuffer())
         self.assertGreater(len(text.splitlines()), 2)
         self.assertTrue(all(display_width(line) <= 48 for line in text.splitlines()))

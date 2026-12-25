@@ -30,11 +30,13 @@ CHECK REPORT
 
 ERRORS (1)
 ----------
-  - robots.txt: required file missing
+  File                   robots.txt
+  Finding                required file missing
 
 WARNINGS (1)
 ------------
-  - llms.txt: recommended file missing
+  File                   llms.txt
+  Finding                recommended file missing
 
 RESULT: CHECK FAILED, fix the issues above
 
@@ -45,10 +47,7 @@ Legible X.Y.Z - Static site generator
 PREPUBLICATION AUDIT
 --------------------
   Tasks                  0 blocking, 0 conditional, 0 optional (0 in total)
-
-NEXT STEP
----------
-  No tasks remain.
+  Next step              None. No tasks remain.
 
 RESULT: PREPUBLICATION AUDIT: READY
 
@@ -59,21 +58,22 @@ Legible X.Y.Z - Static site generator
 PREPUBLICATION AUDIT
 --------------------
   Tasks                  2 blocking, 0 conditional, 0 optional (2 in total)
-  Each task is one thing to change in the source, even if it shows on several
-  pages.
+                         Each task is one thing to change in the source, even
+                         if it shows on several pages.
+  Next step              Resolve the blocking tasks, rebuild, and run the
+                         audit again.
 
 BLOCKING — must fix before publication (2)
 ------------------------------------------
-  - src/data/site.json: "site_name" still has the example value "Your
-    Business"
-    Action: write the real value of "site_name"
-  - dist/: the output contains "YOUR-DOMAIN" (in index.html, about/index.html
-    and 1 more)
-    Action: fix it in src/ (data or page) and rebuild
+  File                   src/data/site.json
+  Finding                "site_name" still has the example value "Your
+                         Business"
+  Action                 write the real value of "site_name"
 
-NEXT STEP
----------
-  Resolve the blocking tasks, rebuild, and run the audit again.
+  File                   dist/
+  Finding                the output contains "YOUR-DOMAIN" (in index.html,
+                         about/index.html and 1 more)
+  Action                 fix it in src/ (data or page) and rebuild
 
 RESULT: PREPUBLICATION AUDIT: NOT READY
 
@@ -93,7 +93,8 @@ CHECK REPORT
 
 WARNINGS (1)
 ------------
-  - llms.txt: recommended file missing
+  File                   llms.txt
+  Finding                recommended file missing
 
 RESULT: CHECK PASSED, 1 warning(s)
 
@@ -113,7 +114,8 @@ CHECK REPORT
 
 WARNINGS (1, treated as errors)
 -------------------------------
-  - llms.txt: recommended file missing
+  File                   llms.txt
+  Finding                recommended file missing
 
 RESULT: CHECK FAILED, fix the issues above
 

@@ -1714,7 +1714,15 @@ def print_prelaunch_report(findings):
     report.row('Tasks', f'{summary["counts"]["blocking"]} blocking, {summary["counts"]["conditional"]} conditional, '
                         f'{summary["counts"]["optional"]} optional ({len(findings)} in total)')
     if findings:
-        report.paragraph('Each task is one thing to change in the source, even if it shows on several pages.')
+        report.row('', 'Each task is one thing to change in the source, even if it shows on several pages.')
+    if summary['status'] == 'NOT READY':
+        report.row('Next step', 'Resolve the blocking tasks, rebuild, and run the audit again.')
+    elif summary['status'] == 'READY WITH REVIEW':
+        report.row('Next step', 'No publication blockers remain. Conditional items need an owner decision; they do not fail this audit.')
+    elif summary['counts']['optional']:
+        report.row('Next step', 'None. The optional reference content stays outside the published output.')
+    else:
+        report.row('Next step', 'None. No tasks remain.')
     labels = (('blocking', 'BLOCKING — must fix before publication'),
               ('conditional', 'CONDITIONAL — confirm applicability or conversion route'),
               ('optional', 'OPTIONAL — reusable source content excluded from publication'))
@@ -1724,15 +1732,6 @@ def print_prelaunch_report(findings):
             report.section(f'{label} ({len(items)})')
             report.tasks(items)
 
-    report.section('NEXT STEP')
-    if summary['status'] == 'NOT READY':
-        report.paragraph('Resolve the blocking tasks, rebuild, and run the audit again.')
-    elif summary['status'] == 'READY WITH REVIEW':
-        report.paragraph('No publication blockers remain. Conditional items need an owner decision; they do not fail this audit.')
-    elif summary['counts']['optional']:
-        report.paragraph('The optional reference content stays outside the published output.')
-    else:
-        report.paragraph('No tasks remain.')
     report.result(f'PREPUBLICATION AUDIT: {summary["status"]}')
 
 

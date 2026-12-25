@@ -1213,13 +1213,13 @@ def report_sizes(report, sizes, minify, images):
     report.table(('Content', 'Before', 'After', 'Saved', '%'),
                  [(name, f'{before:,}', f'{after:,}', f'{before - after:,}',
                    _format_savings_percent(before - after, before))
-                  for name, (before, after) in (*sizes.items(), ('Total', total))], align='lrrrr')
+                  for name, (before, after) in (*sizes.items(), ('Total', total))])
     if not minify:
-        report.paragraph('HTML and CSS were not minified in this build.')
+        report.row('Minification', 'off, HTML and CSS were not minified in this build')
     if images:
-        report.paragraph(f"Images: {images['optimized']} of {images['files']} made smaller without losing quality, "
-                         f"{images['unchanged']} already optimal, {len(images['skipped'])} skipped.")
-        report.lines((item['file'], f"skipped, {item['message']}") for item in images['skipped'])
+        report.row('Image files', f"{images['optimized']} of {images['files']} made smaller without losing quality, "
+                                  f"{images['unchanged']} already optimal, {len(images['skipped'])} skipped.")
+        report.bullets('Skipped images', (f"{item['file']}: {item['message']}" for item in images['skipped']))
 
 
 def _directory_size(directory):
