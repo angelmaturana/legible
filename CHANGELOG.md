@@ -4,6 +4,10 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-25
+
+A readiness report that reads well in any log: plain text, what the build saved and the environment variables in use.
+
 ### Added
 
 - The readiness report (`build.sh`, `run_all.py`, `check_site.py --readiness`) says how much the build saved: HTML, CSS and images, before and after. It also shows the total size, the page count and the commit.
@@ -19,7 +23,7 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ### Removed
 
-- The `LEGIBLE_ASCII` variable: without a frame there is nothing to replace. A console that is not UTF-8 still gets plain ASCII.
+- The `LEGIBLE_ASCII` variable: without a frame there is nothing to replace. On a console that is not UTF-8 the symbols of the report are still plain ASCII.
 
 ## [2.2.0] - 2026-12-24
 
@@ -292,7 +296,8 @@ First development milestone, never tagged (labelled `1.0.0` in earlier copies of
 2. Prefix a breaking change with `**Breaking:**` and say what a site must change.
 3. To release, follow "Releasing a version" in [`CONTRIBUTING.md`](CONTRIBUTING.md#releasing-a-version).
 
-[Unreleased]: https://github.com/angelmaturana/legible/compare/v2.2.0...HEAD
+[Unreleased]: https://github.com/angelmaturana/legible/compare/v2.3.0...HEAD
+[2.3.0]: https://github.com/angelmaturana/legible/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/angelmaturana/legible/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/angelmaturana/legible/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/angelmaturana/legible/compare/v2.0.0...v2.0.1
