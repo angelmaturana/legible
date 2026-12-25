@@ -58,11 +58,7 @@ REMOVED_SETTINGS = {
 }
 
 
-def load_site_config(root):
-    """Load `<root>/src/data/site.json`; a missing file is an empty configuration.
-
-    A non-empty PROJECT_MODE environment variable replaces `project_mode`, so one repository can be built as a
-    starter preview on one host and as a production site on another (set it together with SITE_URL)."""
+def _read_site_json(root):
     path = Path(root) / 'src' / 'data' / 'site.json'
     try:
         config = json.loads(read_text(path)) if path.exists() else {}
@@ -70,6 +66,15 @@ def load_site_config(root):
         raise BuildError(f'could not read src/data/site.json: {exc}') from exc
     if not isinstance(config, dict):
         raise BuildError('src/data/site.json must contain a JSON object')
+    return config
+
+
+def load_site_config(root):
+    """Load `<root>/src/data/site.json`; a missing file is an empty configuration.
+
+    A non-empty PROJECT_MODE environment variable replaces `project_mode`, so one repository can be built as a
+    starter preview on one host and as a production site on another (set it together with SITE_URL)."""
+    config = _read_site_json(root)
     for key, why in REMOVED_SETTINGS.items():
         if key in config:
             raise BuildError(f'src/data/site.json: "{key}" was removed: {why}. Delete it.')
@@ -82,6 +87,16 @@ def load_site_config(root):
     return config
 
 
+def hide_credentials(url):
+    """The address without the user and password it may carry (`https://user:password@host`), to print it."""
+    return re.sub(r'(//)[^/@\s]*@', r'\1***@', str(url))
+
+
+def env_enabled(name, environ=None):
+    """An on/off variable (CSS_MINIFY, CHECK_STRICT): on unless its value is FALSE, in any case."""
+    return (os.environ if environ is None else environ).get(name, 'TRUE').strip().upper() != 'FALSE'
+
+
 def resolve_site_url(config, override=None):
     """Public URL of the site, without a trailing slash.
 
@@ -92,7 +107,7 @@ def resolve_site_url(config, override=None):
     if not url and config.get('project_mode', 'production') == 'starter':
         return STARTER_PREVIEW_URL
     if not re.fullmatch(r'https://[^\s/]+(?::\d+)?(?:/[^\s]*)?', url):
-        raise BuildError(f'SITE_URL must start with https:// (current value: {url!r}); check src/data/site.json', label='')
+        raise BuildError(f'SITE_URL must start with https:// (current value: {hide_credentials(url)!r}); check src/data/site.json', label='')
     return url
 
 
@@ -160,10 +175,57 @@ def get_git_info(root):
     return git_branch, git_commit
 
 
-def report_lines(items, width):
-    """Compatibility wrapper for the shared, Unicode-aware report formatter."""
-    from reporting import report_lines as _report_lines
-    return _report_lines(items, width)
+def _switch_setting(name, value, source):
+    """Row of CSS_MINIFY or CHECK_STRICT, with a note when what the variable says is not what happened."""
+    given = os.environ.get(name, '').strip()
+    note = ''
+    if source == 'environment' and given.upper() not in ('TRUE', 'FALSE'):
+        note = 'the value of the variable is not TRUE or FALSE, so it counts as TRUE'
+    elif source == 'default' and given:
+        note = 'the variable is set, but this command does not read it; build.sh does'
+    return {'name': name, 'value': 'TRUE' if value else 'FALSE', 'source': source, 'note': note,
+            'status': 'WARN' if note else 'OK'}
+
+
+def environment_settings(root, site_url_override=None, switches=None):
+    """Every variable Legible reads, with the value in use, where it comes from and its status, for the reports.
+
+    Only these names are read: the rest of the environment may hold secrets and is never listed. `switches`
+    maps CSS_MINIFY and CHECK_STRICT to `(value, source)`, because a command-line option wins over both.
+    Never raises: a value the build rejects is described here and explained by the error of the build.
+    """
+    try:
+        config = _read_site_json(root)
+    except BuildError:
+        config = {}
+    env_mode = os.environ.get('PROJECT_MODE', '').strip()
+    mode = (env_mode or str(config.get('project_mode', 'production'))).strip().lower()
+    mode_source = 'environment' if env_mode else 'site.json' if 'project_mode' in config else 'default'
+
+    url, url_source = next(((str(value).strip(), source) for value, source in (
+        (site_url_override, 'command line'), (os.environ.get('SITE_URL'), 'environment'),
+        (config.get('site_url'), 'site.json')) if value), ('', 'default'))
+    url_status = 'OK' if url.startswith('https://') or not url and mode == 'starter' else 'KO'
+    if not url:
+        url = STARTER_PREVIEW_URL if mode == 'starter' else '(not set)'
+    elif url_status == 'KO':
+        url = '(not an https:// address)'  # not echoed: it may be a secret pasted in the wrong variable
+
+    settings = [
+        {'name': 'SITE_URL', 'value': hide_credentials(url), 'source': url_source, 'note': '',
+         'status': url_status},
+        {'name': 'PROJECT_MODE', 'value': mode if mode in PROJECT_MODES else '(not starter or production)',
+         'source': mode_source, 'note': '', 'status': 'OK' if mode in PROJECT_MODES else 'KO'},
+    ]
+    settings += [_switch_setting(name, *value) for name, value in (switches or {}).items()]
+    for label, names, value in zip(('Git branch', 'Git commit'), (_BRANCH_ENV_VARS, _COMMIT_ENV_VARS),
+                                   get_git_info(root), strict=True):
+        name = next((name for name in names if os.environ.get(name, '').strip()), None)
+        settings.append({'name': name or label, 'value': value,
+                         'source': 'environment' if name else 'default' if value == 'unknown' else 'Git',
+                         'note': '' if name else f'can also be set by {", ".join(names)}',
+                         'status': '' if value == 'unknown' else 'OK'})
+    return settings
 
 
 def fail(error):

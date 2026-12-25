@@ -28,8 +28,9 @@ from urllib.parse import urlsplit
 
 
 sys.dont_write_bytecode = True  # importing this module must not leave legible/__pycache__/
-from common import BuildError, fail, get_git_info, load_site_config, read_text, resolve_site_url, srcset_urls
-from reporting import Box as _Box, REPORT_BANNER
+from common import (BuildError, env_enabled, fail, get_git_info, load_site_config, read_text, resolve_site_url,
+                    srcset_urls)
+from reporting import KO, OK, Report, REPORT_BANNER, WARN
 import accessibility
 import layouts
 import legal_review
@@ -1707,86 +1708,48 @@ def prelaunch_summary(findings):
 
 def print_prelaunch_report(findings):
     summary = prelaunch_summary(findings)
-    box = _Box()
-    box.top()
-    box.empty()
-    box.centered(REPORT_BANNER)
-    box.empty()
-    box.hr()
-    box.centered(f'PREPUBLICATION AUDIT: {summary["status"]}')
-    box.hr()
-    if not findings:
-        box.paragraph('No blocking or conditional tasks remain; no optional source-only resources were found.')
-        box.empty()
-        box.bottom()
-        return
-
-    box.paragraph('One finding represents one source-level task; repeated generated occurrences are shown with that task.')
-    labels = (('blocking', 'BLOCKING — must fix before publication'),
-              ('conditional', 'CONDITIONAL — confirm applicability or conversion route'),
-              ('optional', 'OPTIONAL — reusable source content excluded from publication'))
-    for severity, label in labels:
-        items = summary['groups'][severity]
-        if not items:
-            continue
-        box.section(f'{label} ({len(items)})')
-        for file, finding, action in items:
-            box.lines([(file, finding)])
-            box.lines([('Action', action)])
-
-    total = len(findings)
-    box.hr()
-    box.row('Summary', f'{summary["counts"]["blocking"]} blocking, '
-                       f'{summary["counts"]["conditional"]} conditional, '
-                       f'{summary["counts"]["optional"]} optional ({total} unique task(s))')
+    report = Report()
+    report.title(REPORT_BANNER)
+    report.section('PREPUBLICATION AUDIT')
+    report.row('Tasks', f'{summary["counts"]["blocking"]} blocking, {summary["counts"]["conditional"]} conditional, '
+                        f'{summary["counts"]["optional"]} optional ({len(findings)} in total)')
+    if findings:
+        report.row('Counting', 'Each task is one thing to change in the source, even if it shows on several pages.')
     if summary['status'] == 'NOT READY':
-        box.paragraph('Publication is not ready. Resolve blocking tasks, rebuild, and run the audit again.')
+        report.row('Next step', 'Resolve the blocking tasks, rebuild, and run the audit again.')
     elif summary['status'] == 'READY WITH REVIEW':
-        box.paragraph('No publication blockers remain. Conditional items need an owner decision; they do not fail this audit.')
+        report.row('Next step', 'No publication blockers remain. Conditional items need an owner decision; they do not fail this audit.')
     elif summary['counts']['optional']:
-        box.paragraph('The site is ready. Optional source-only reference content remains outside the published output.')
+        report.row('Next step', 'None. The optional reference content stays outside the published output.')
     else:
-        box.paragraph('The site is ready; the listed non-blocking tasks may be handled separately.')
-    box.empty()
-    box.bottom()
+        report.row('Next step', 'None. No tasks remain.')
+    labels = (('blocking', KO, 'BLOCKING — must fix before publication'),
+              ('conditional', WARN, 'CONDITIONAL — confirm applicability or conversion route'),
+              ('optional', '', 'OPTIONAL — reusable source content excluded from publication'))
+    for severity, status, label in labels:
+        items = summary['groups'][severity]
+        if items:
+            report.section(f'{label} ({len(items)})')
+            report.tasks(items, status)
 
-
-def _report_issues(box, success, errors, warnings, strict):
-    box.hr()
-    if success:
-        box.centered('✓  No issues')
-        return
-    if errors:
-        box.centered('✗  Errors')
-        box.lines(errors)
-    if warnings:
-        box.centered('⚠  Warnings (treated as errors)' if strict else '⚠  Warnings')
-        box.lines(warnings)
+    report.result(f'PREPUBLICATION AUDIT: {summary["status"]}',
+                  {'READY': OK, 'READY WITH REVIEW': WARN}.get(summary['status'], KO))
 
 
 def print_check_report(success, errors, warnings, n_pages, check_time, git_branch, git_commit, out_dir, strict):
-    box = _Box()
-    box.top()
-    box.empty()
-    box.centered(REPORT_BANNER)
-    box.empty()
-    box.hr()
-    box.centered('✓  CHECK PASSED' if success else '✗  CHECK FAILED')
-    box.hr()
-    box.centered('CHECK REPORT')
-    box.hr()
-    box.row('Status', '✓  PASSED' if success else '✗  FAILED')
-    box.row('Branch', git_branch)
-    box.row('Commit', git_commit)
-    box.row('Check Time', check_time)
-    box.row('Pages Checked', str(n_pages))
-    box.row('Output Dir', str(out_dir))
-    box.row('Strict Mode', str(strict))
-    _report_issues(box, success, errors, warnings, strict)
-    box.empty()
-    box.centered('Site checks passed' if success else 'Site checks failed — fix issues above')
-    box.empty()
-    box.bottom()
+    report = Report()
+    report.title(REPORT_BANNER)
+    report.section('CHECK REPORT')
+    report.row('Status', 'PASSED' if success else 'FAILED', OK if success else KO)
+    report.row('Branch', git_branch)
+    report.row('Commit', git_commit)
+    report.row('Check time', check_time)
+    report.row('Pages checked', str(n_pages))
+    report.row('Output folder', str(out_dir))
+    report.row('Strict mode', 'on' if strict else 'off')
+    report.findings(errors, warnings, strict)
+    report.result(('CHECK PASSED' + (f', {len(warnings)} warning(s)' if warnings else ', no issues')) if success
+                  else 'CHECK FAILED, fix the issues above', KO if not success else WARN if warnings else OK)
 
 
 def _argument_parser():
@@ -1810,9 +1773,21 @@ def _argument_parser():
                     help='minify generated CSS during --readiness build')
     ap.add_argument('--no-minify', dest='minify', action='store_false', default=None,
                     help='do not minify generated CSS during --readiness build')
+    ap.add_argument('--env-defaults', action='store_true',
+                    help='without --minify, --no-minify or --strict, take CSS_MINIFY and CHECK_STRICT (both on unless '
+                         'FALSE), as build.sh does; only used with --readiness')
     ap.add_argument('--allow-not-ready', action='store_true',
                     help='return success for local development when only publication tasks block readiness; technical failures still fail')
     return ap
+
+
+def _switch(name, given, env_defaults):
+    """`(value, source)` of an on/off setting: the option of the command line, then the variable, then the default."""
+    if given is not None:
+        return given, 'command line'
+    if env_defaults:
+        return env_enabled(name), 'environment' if os.environ.get(name, '').strip() else 'default'
+    return False, 'default'
 
 
 def _run_readiness(args):
@@ -1823,16 +1798,17 @@ def _run_readiness(args):
         return fail(BuildError('--show-build-report requires the text report format', label=''))
     try:
         import readiness
+        minify = _switch('CSS_MINIFY', args.minify, args.env_defaults)
+        strict = _switch('CHECK_STRICT', args.strict or None, args.env_defaults)
         report = readiness.create_readiness_report(
             REPO, out_dir=args.dir, site_url_override=args.site_url,
-            strict=args.strict, minify=args.minify,
+            strict=strict[0], minify=minify[0],
+            switches={'CSS_MINIFY': minify, 'CHECK_STRICT': strict},
         )
         exit_code = readiness.readiness_exit_code(report, allow_not_ready=args.allow_not_ready)
-        show_build_report = args.show_build_report or os.environ.get(
-            'LEGIBLE_SHOW_BUILD_REPORT', '').strip().lower() in {'1', 'true', 'yes', 'on'}
         readiness.print_readiness_report(
             report, args.format, exit_code=exit_code, allow_not_ready=args.allow_not_ready,
-            include_build_report=show_build_report)
+            include_build_report=args.show_build_report)
         return exit_code
     except (BuildError, OSError, ValueError, RuntimeError) as exc:
         return fail(exc)
@@ -1890,8 +1866,9 @@ def main(argv=None):
         args.dir = str(REPO / 'dist')
     if args.readiness:
         return _run_readiness(args)
-    if args.format != 'text' or args.minify is not None or args.allow_not_ready or args.show_build_report:
-        return fail(BuildError('--format, --minify, --no-minify, --show-build-report and --allow-not-ready are only available together with --readiness', label=''))
+    if args.format != 'text' or args.minify is not None or args.allow_not_ready or args.show_build_report \
+            or args.env_defaults:
+        return fail(BuildError('--format, --minify, --no-minify, --env-defaults, --show-build-report and --allow-not-ready are only available together with --readiness', label=''))
     if args.legal_review:
         return _run_legal_review()
     if args.design_review:

@@ -18,14 +18,14 @@ from urllib.parse import quote, unquote, urljoin, urlsplit
 
 sys.dont_write_bytecode = True  # importing check_site must not leave legible/__pycache__/
 
-from common import (__version__, BuildError, fail, get_git_commit_message, get_git_info, load_site_config, read_text,
+from common import (BuildError, env_enabled, fail, get_git_commit_message, get_git_info, load_site_config, read_text,
                     resolve_site_url, write_text)
 import check_site
 import accessibility
 import images as image_optimizer
 from minify import minify_css, minify_html
 import business
-from reporting import Box as _Box, REPORT_BANNER
+from reporting import KO, OK, Report, REPORT_BANNER, WARN
 
 
 # --------------------------------------------------------------------------- 1. configuration: languages, interface texts and the Site object
@@ -167,6 +167,7 @@ class BuildDiagnostics:
     output_dir: str = ''
     minify: bool | None = None
     image_report: image_optimizer.ImageReport | None = None
+    sizes: dict[str, tuple[int, int]] = field(default_factory=dict)
 
     def reset(self, output_dir, minify):
         self.success = None
@@ -177,6 +178,7 @@ class BuildDiagnostics:
         self.output_dir = str(output_dir)
         self.minify = minify
         self.image_report = None
+        self.sizes = {}
 
 
 def load_site(root, site_url_override=None):
@@ -1187,25 +1189,43 @@ def _format_savings_percent(saved, before):
     return f'{percentage:.1f}%'
 
 
-def _size_rows(box, name, before, after):
-    """The Before / After / Saved rows of one line of the size breakdown."""
-    saved = before - after
-    pct = _format_savings_percent(saved, before)
-    box.row(f'{name} Before', f'{before:,} bytes')
-    box.row(f'{name} After', f'{after:,} bytes')
-    box.row(f'{name} Saved', f'{saved:,} bytes ({pct})')
+def content_sizes(html_before, html_after, css_before, css_after, image_report=None):
+    """`{kind: (bytes before, bytes after)}` of what the build makes smaller. Images only if there are any."""
+    sizes = {'HTML': (html_before, html_after), 'CSS': (css_before, css_after)}
+    if image_report is not None and image_report.files:
+        sizes['Images'] = (image_report.before, image_report.after)
+    return sizes
 
 
-def _report_sizes(box, html_before, html_after, css_before, css_after, image_before=0, image_after=0):
-    box.hr()
-    box.centered('OPTIMISED CONTENT SIZE')
-    box.hr()
-    _size_rows(box, 'HTML', html_before, html_after)
-    _size_rows(box, 'CSS', css_before, css_after)
-    if image_before or image_after:
-        _size_rows(box, 'IMAGES', image_before, image_after)
-    _size_rows(box, 'CONTENT', html_before + css_before + image_before,
-               html_after + css_after + image_after)
+def image_counts(image_report):
+    """What the image optimiser did, as plain data; empty when the site has no image it can optimise."""
+    if image_report is None or not image_report.files:
+        return {}
+    return {'files': image_report.files, 'optimized': image_report.optimized, 'unchanged': image_report.unchanged,
+            'skipped': [{'file': item.path, 'message': item.detail} for item in image_report.results
+                        if item.status == 'skipped']}
+
+
+def _size_bar(before, after, width=20):
+    """`[#######...]`: the `#` are what is left of the original size, the dots what was saved."""
+    left = min(width, round(width * after / before)) if before else width
+    return f"[{'#' * left}{'.' * (width - left)}]"
+
+
+def report_sizes(report, sizes, minify, images):
+    """The section that says how much minifying and optimising saved."""
+    report.section('OPTIMISED CONTENT SIZE (BYTES)')
+    total = tuple(sum(values) for values in zip(*sizes.values(), strict=True))
+    report.table(('Content', '# left   . saved', 'Before', 'After', 'Saved', '%'),
+                 [(name, _size_bar(before, after), f'{before:,}', f'{after:,}', f'{before - after:,}',
+                   _format_savings_percent(before - after, before))
+                  for name, (before, after) in (*sizes.items(), ('Total', total))])
+    if not minify:
+        report.row('Minification', 'off, HTML and CSS were not minified in this build')
+    if images:
+        report.row('Image files', f"{images['optimized']} of {images['files']} made smaller without losing quality, "
+                                  f"{images['unchanged']} already optimal, {len(images['skipped'])} skipped.")
+        report.rows('Skipped images', (f"{item['file']}: {item['message']}" for item in images['skipped']), WARN)
 
 
 def _directory_size(directory):
@@ -1215,67 +1235,28 @@ def _directory_size(directory):
                if path.is_file() and not path.is_symlink())
 
 
-def _report_images(box, report):
-    if report is None or not report.files:
-        return
-    box.hr()
-    box.centered('IMAGE OPTIMIZATION (LOSSLESS)')
-    box.hr()
-    box.row('Eligible Images', str(report.files))
-    box.row('Optimized', str(report.optimized))
-    box.row('Unchanged', str(report.unchanged))
-    box.row('Skipped', str(report.skipped))
-    if report.skipped:
-        for item in report.results:
-            if item.status == 'skipped':
-                box.wrapped_row('Skip detail', f'{item.path}: {item.detail}')
-
-
-def _report_findings(box, success, errors, warnings, strict):
-    if errors:
-        box.centered('✗  Errors')
-        box.lines(errors)
-    if warnings:
-        box.centered('⚠  Warnings (treated as errors)' if strict else '⚠  Warnings')
-        box.lines(warnings)
-    elif success:
-        box.centered('✓  No build warnings')
-
-
 def print_report(banner, success, errors, warnings, generated, total_bytes, out, minify,
                  git_branch, git_commit, build_time,
                  total_html_before, total_html_after, css_size_before, css_size_after, strict=False,
                  git_commit_message='unknown', image_report=None, stream=None):
-    box = _Box(stream=stream)
-    box.top()
-    box.empty()
-    box.centered(banner)
-    box.empty()
-    box.hr()
-    box.centered('✓  BUILD SUCCESS' if success else '✗  BUILD FAILED')
-    box.hr()
-    box.centered('BUILD REPORT')
-    box.hr()
-    box.row('Status', '✓  SUCCESS' if success else '✗  FAILED')
-    box.row('Legible Version', __version__)
-    box.row('Branch', git_branch)
-    box.row('Commit', git_commit)
-    box.wrapped_row('Commit Message', git_commit_message or 'unknown')
-    box.row('Build Time', build_time)
-    box.row('Pages Generated', str(generated))
-    box.row('Total Size', f'{total_bytes:,} bytes')
-    box.row('Output Dir', str(out))
-    box.row('Minify', str(minify))
+    report = Report(stream=stream)
+    report.title(banner)
+    report.section('BUILD REPORT')
+    report.row('Status', 'SUCCESS' if success else 'FAILED', OK if success else KO)
+    report.row('Branch', git_branch)
+    report.row('Commit', git_commit)
+    report.row('Commit message', git_commit_message or 'unknown')
+    report.row('Build time', build_time)
+    report.row('Pages generated', str(generated))
+    report.row('Total size', f'{total_bytes:,} bytes')
+    report.row('Output folder', str(out))
+    report.row('Minified', 'yes' if minify else 'no')
     if success:
-        _report_images(box, image_report)
-        _report_sizes(box, total_html_before, total_html_after, css_size_before, css_size_after,
-                      image_report.before if image_report else 0, image_report.after if image_report else 0)
-    box.hr()
-    _report_findings(box, success, errors, warnings, strict)
-    box.empty()
-    box.centered('Build completed successfully' if success else 'Build aborted — fix errors above')
-    box.empty()
-    box.bottom()
+        report_sizes(report, content_sizes(total_html_before, total_html_after, css_size_before, css_size_after,
+                                           image_report), minify, image_counts(image_report))
+    report.findings(errors, warnings, strict)
+    report.result('BUILD SUCCESS' + (f', {len(warnings)} warning(s)' if warnings else ', no warnings') if success
+                  else 'BUILD FAILED, fix the errors above', KO if not success else WARN if warnings else OK)
 
 _OUTPUT_ROOTS = frozenset({'dist', '.dev-dist'})
 
@@ -1516,6 +1497,8 @@ def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site
         diagnostics.output_dir = str(out)
         diagnostics.minify = minify
         diagnostics.image_report = image_report
+        diagnostics.sizes = content_sizes(writer.html_before, writer.html_after, css_size_before, css_size_after,
+                                          image_report)
     print_report(
         banner=REPORT_BANNER,
         success=success,
@@ -1555,11 +1538,6 @@ options:
   --strict              warnings also fail the build
 
 environment: SITE_URL, PROJECT_MODE, CSS_MINIFY, CHECK_STRICT'''
-
-
-def _env_enabled(environ, name):
-    """CSS_MINIFY and CHECK_STRICT are on unless they say FALSE (any case)."""
-    return environ.get(name, 'TRUE').strip().upper() != 'FALSE'
 
 
 _FLAG_OPTIONS = {'--all': 'all', '--no-validate': 'no_validate', '--strict': 'strict'}
@@ -1608,9 +1586,9 @@ def _apply_all(options, environ):
         raise BuildError(f'--all always validates: drop --no-validate\n{USAGE}', label='')
     environ = os.environ if environ is None else environ
     if options['minify'] is None:
-        options['minify'] = _env_enabled(environ, 'CSS_MINIFY')
+        options['minify'] = env_enabled('CSS_MINIFY', environ)
     if options['strict'] is None:
-        options['strict'] = _env_enabled(environ, 'CHECK_STRICT')
+        options['strict'] = env_enabled('CHECK_STRICT', environ)
 
 
 def parse_args(args, environ=None):

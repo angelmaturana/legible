@@ -20,7 +20,7 @@ python3 legible/check_site.py --prelaunch
 
 The audit is read-only. It never edits `src/`, guesses business facts, or silently replaces sample values. It reports unique source-level tasks and attaches repeated occurrences in `dist/` to their originating source finding, so one placeholder copied into multiple pages is one correction task.
 
-Its terminal output uses the shared Legible report frame, including automatic wrapping of long source paths and corrective actions. See [`REPORTING.md`](REPORTING.md) for the common layout contract.
+Its terminal output uses the shared Legible report layout; tasks with the same message and action are listed once, with all their files. See [`REPORTING.md`](REPORTING.md) for the common layout contract.
 
 ## Readiness states
 

@@ -308,10 +308,10 @@ class TestTemplateStaticAssetContract(TemplateCopy):
         self.assertTrue(ok, stdout)
         output_bytes = sum(path.stat().st_size for path in (self.root / 'dist').rglob('*')
                            if path.is_file() and not path.is_symlink())
-        total_match = re.search(r'Total Size\s*:\s*([\d,]+) bytes', stdout)
+        total_match = re.search(r'Total size\s+([\d,]+) bytes', stdout)
         self.assertIsNotNone(total_match, stdout)
         self.assertEqual(int(total_match.group(1).replace(',', '')), output_bytes,
-                         'Total Size must include every published file, not just generated HTML')
+                         'Total size must include every published file, not just generated HTML')
         for relative in expected:
             self.assertTrue((self.root / 'dist' / relative).is_file(), f'missing dist/{relative}')
         source_logo = (static / 'images' / 'logo.svg').read_bytes()
@@ -368,12 +368,10 @@ class TestPrelaunchCommand(TemplateCopy):
         self.assertIn('CONDITIONAL — confirm applicability or conversion route (1)', result.stdout)
         self.assertIn('OPTIONAL — reusable source content excluded from publication (4)', result.stdout)
         self.assertIn('src/pages/example/index.html', result.stdout)
-        report_content = ' '.join(line.strip().strip('║').strip() for line in result.stdout.splitlines()
-                                  if line.startswith('║'))
-        normalized_output = ' '.join(report_content.split())
+        normalized_output = ' '.join(result.stdout.split())
         self.assertEqual(normalized_output.count('the output contains "YOUR-DOMAIN"'), 1)
         self.assertEqual(normalized_output.count('the output contains "Your Business"'), 1)
-        self.assertIn('12 unique task(s)', normalized_output)
+        self.assertIn('(12 in total)', normalized_output)
 
     def test_the_base_fails_and_names_its_keys_and_a_copy_with_real_data_passes(self):
         self.assertEqual(self.run_py('legible/build.py').returncode, 0)
@@ -759,8 +757,8 @@ class TestCommandLine(unittest.TestCase):
         self.assertEqual(r.returncode, 1, f'{r.stdout}\n{r.stderr}')
         self.assertIn('LEGIBLE STARTER PROJECT', r.stdout)
         self.assertIn('LEGIBLE PREVIEW READY — PUBLICATION PENDING', r.stdout)
-        self.assertIn('Build                : PASS', r.stdout)
-        self.assertIn('Exit code: 1', r.stdout)
+        self.assertRegex(r.stdout, r'(?m)^\[OK\]    Build +PASS$')
+        self.assertIn('(exit code 1)', r.stdout)
 
     def test_build_script_honours_environment_and_explicit_legacy_minify_argument(self):
         r = self._run_build_script(env_overrides={'CSS_MINIFY': 'TRUE', 'CHECK_STRICT': 'FALSE'},
@@ -768,6 +766,17 @@ class TestCommandLine(unittest.TestCase):
         self.assertEqual(r.returncode, 1, f'{r.stdout}\n{r.stderr}')
         self.assertIn('LEGIBLE STARTER PROJECT', r.stdout)
         self.assertIn('PUBLICATION PENDING', r.stdout)
+        self.assertRegex(r.stdout, r'(?m)^\[OK\]    CSS_MINIFY +FALSE \(command line\)$')
+        self.assertRegex(r.stdout, r'(?m)^\[OK\]    CHECK_STRICT +FALSE \(environment\)$')
+        self.assertIn('HTML and CSS were not minified', r.stdout)
+
+    def test_build_script_minifies_and_is_strict_unless_the_variables_say_false(self):
+        for value, minified, source in ((None, 'TRUE', 'default'), (' false ', 'FALSE', 'environment')):
+            with self.subTest(value=value):
+                r = self._run_build_script(env_overrides=value and {'CSS_MINIFY': value, 'CHECK_STRICT': value})
+                self.assertRegex(r.stdout, rf'(?m)^\[OK\]    CSS_MINIFY +{minified} \({source}\)$')
+                self.assertRegex(r.stdout, rf'(?m)^\[OK\]    CHECK_STRICT +{minified} \({source}\)$')
+                self.assertEqual('were not minified' in r.stdout, minified == 'FALSE')
 
     def test_build_script_maps_legacy_out_to_readiness_dir(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -18,7 +18,7 @@ The command reports:
 
 The report is an inventory of source indicators. It does not execute the website, inspect server-side code or provider dashboards, inspect network traffic, or determine the exact data flow. No match is not proof of absence. A plain external link is not evidence that the linked provider is embedded or receives data while the page is viewed.
 
-The text inventory uses the same width-aware terminal frame as the build, validator and readiness reports. See [`REPORTING.md`](REPORTING.md) for wrapping, terminal-width and ASCII-fallback behaviour.
+The text inventory uses the same plain-text layout as the build, validator and readiness reports. See [`REPORTING.md`](REPORTING.md) for its rules.
 
 ## 2. Establish the responsible party
 

@@ -22,9 +22,21 @@ python3 legible/check_site.py --readiness --no-minify
 python3 legible/check_site.py --readiness --allow-not-ready
 ```
 
-The command writes generated files to `dist/` (or to the folder selected by `--dir`). It does not edit `src/`. `--site-url` and `SITE_URL` are passed through to the build and audit. `--no-minify` explicitly disables CSS minification; with neither flag, the readiness CLI leaves CSS unminified. The `build.sh` and `run_all.py` wrappers preserve the historical `build.py --all` defaults by enabling minification and strict validation unless `CSS_MINIFY=FALSE` or `CHECK_STRICT=FALSE`. The JSON report has `schema_version: 1` and separates `build`, `validation`, `seo`, `accessibility`, `publication`, `identity`, `commercial`, `content`, `legal` and `optional` sections.
+The command writes generated files to `dist/` (or to the folder selected by `--dir`). It does not edit `src/`. `--site-url` and `SITE_URL` are passed through to the build and audit. `--no-minify` explicitly disables HTML and CSS minification; with neither flag, the readiness CLI leaves HTML and CSS unminified, unless `--env-defaults` tells it to follow `CSS_MINIFY` and `CHECK_STRICT`. The `build.sh` and `run_all.py` wrappers preserve the historical `build.py --all` defaults by enabling minification and strict validation unless `CSS_MINIFY=FALSE` or `CHECK_STRICT=FALSE`. The JSON report has `schema_version: 1` and separates `build`, `validation`, `seo`, `accessibility`, `publication`, `identity`, `commercial`, `content`, `legal` and `optional` sections, plus `source` (branch and commit) and `environment`.
 
-The text report uses the same framed, width-aware terminal layout as the build and validator reports. It includes the source project's output directory and wraps long findings within the shared frame. `--format json` remains plain machine-readable JSON without terminal borders; see [`REPORTING.md`](REPORTING.md).
+The text report goes from the general to the detail: summary, checks, bytes saved by minifying and optimising, environment variables, legal pages, tasks and notes. Each check starts with `[OK]`, `[WARN]` or `[KO]`. The end counts them and gives the result with the exit code.
+
+The environment section lists only the variables Legible reads. The source of each value is one of these:
+
+| Source | Meaning |
+|---|---|
+| `environment` | the variable is set |
+| `command line` | an option such as `--no-minify` or `--site-url`, which wins over the variable |
+| `site.json` | the variable is not set and the file gives the value |
+| `Git` | branch or commit asked to Git, because the host does not give them |
+| `default` | nothing sets it |
+
+No other variable of the environment is printed, because it may hold a secret. For the layout see [`REPORTING.md`](REPORTING.md).
 
 ## What the report combines
 

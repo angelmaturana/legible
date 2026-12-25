@@ -4,6 +4,23 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Added
+
+- The readiness report (`build.sh`, `run_all.py`, `check_site.py --readiness`) says how much the build saved: HTML, CSS and images, before and after. It also shows the total size, the page count and the commit.
+- The same report lists every environment variable Legible reads, the value in use and where it comes from: the environment, `site.json`, the command line, Git or the default. No other variable is ever listed, and a user or password inside `SITE_URL` is hidden. A `CSS_MINIFY` or `CHECK_STRICT` that is neither `TRUE` nor `FALSE` (such as `0` or `no`) is pointed out: it still counts as `TRUE`.
+- `check_site.py --readiness --env-defaults` takes `CSS_MINIFY` and `CHECK_STRICT` from the environment, as `build.sh` does. `--format json` gains `source`, `environment` and, inside `build`, `sizes`, `images`, `total_bytes` and `minified`.
+- The readiness report starts with the logo in basic characters, draws a bar for what each kind of content saved, and counts its `OK`, `WARN` and `KO`.
+
+### Changed
+
+- Every terminal report is plain text without a frame, so it stays aligned in the log of a hosting panel. Every section has the same three columns: status (`[OK]`, `[WARN]` or `[KO]`), label and value. The report starts with a summary, lists places with the same problem once, writes each value in one line without a maximum width, and ends with a `RESULT` section.
+- `check_site.py` lists the warnings also when they do not make it fail; before, it said "No issues".
+- `run_all.py` prints one report instead of two; `check_site.py --readiness --show-build-report` still adds the one of the build.
+
+### Removed
+
+- The `LEGIBLE_ASCII` variable: without a frame there is nothing to replace. A console that is not UTF-8 still gets plain ASCII.
+
 ## [2.2.0] - 2026-12-24
 
 The readiness report lists what makes a visit slow: heavy photographs, scripts and resources of other hosts.

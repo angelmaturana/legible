@@ -11,7 +11,7 @@ import json
 import re
 
 from common import read_text, srcset_urls
-from reporting import Box, REPORT_BANNER
+from reporting import OK, Report, REPORT_BANNER, WARN
 
 # The three legal page kinds. A page declares its kind with `legal_page: <kind>` in its front matter, so it can live
 # at any route (`/aviso-legal/`, `/privacidad/`...). A kind no page declares falls back to the folder of the same
@@ -432,61 +432,60 @@ def _legal_pages(root):
     return pages
 
 
+def page_status(page):
+    """Column 0 of a legal page: OK once a person decided about it."""
+    return OK if page['review'] in ('owner-reviewed', 'professional-reviewed', 'not-applicable') else WARN
+
+
 def format_legal_report(inventory):
     from io import StringIO
 
     output = StringIO()
-    box = Box(stream=output)
-    box.top()
-    box.empty()
-    box.centered(REPORT_BANNER)
-    box.empty()
-    box.section('LEGAL REVIEW INVENTORY')
-    box.paragraph('Technical inventory only — not legal advice or a compliance verdict.')
-    box.row('Legal data availability', inventory['legal_data_level'].upper())
+    report = Report(stream=output)
+    report.title(REPORT_BANNER)
+    report.section('LEGAL REVIEW INVENTORY')
+    report.row('Scope', 'Technical inventory only — not legal advice or a compliance verdict.')
+    report.row('Legal data', f"{inventory['legal_data_level'].upper()} (how much is filled in, not which details are legally required)")
     for channel in inventory.get('channels', []):
         named = 'named in the privacy policy' if channel['named_in_privacy_policy'] else 'NOT named in the privacy policy'
-        box.row('Third-party channel', f"{channel['label']} ({channel['source']}): {named}")
-    box.paragraph('(Availability label only; it does not determine which details are legally required.)')
-    box.section('OWNER / CONTROLLER INFORMATION')
+        report.row('Third-party channel', f"{channel['label']} ({channel['source']}): {named}")
+    report.section('OWNER / CONTROLLER INFORMATION')
     for key, state in inventory['identity'].items():
-        box.row(key, state)
-    box.section('LEGAL PAGES')
+        report.row(key, state)
+    report.section('LEGAL PAGES')
     for page in inventory['pages']:
         publication = 'PUBLIC' if page['published'] else 'EXCLUDED FROM BUILD' if page['exists'] else 'MISSING'
-        box.lines([(page['label'], f'{publication}; review={page["review"]} ({page["file"]})')])
+        action = ''
         if page['exists'] and (page['review'] in ('pending', 'not recorded', 'missing page') or page['review'].startswith('invalid status:')):
-            box.lines([('Action', 'Confirm applicability, complete from real practices and review before publication.')])
+            action = 'Confirm applicability, complete from real practices and review before publication.'
         elif page['exists'] and page['review'] == 'not-applicable':
-            box.lines([('Action', 'Owner has marked this disclosure as not applicable; retain the decision for human review.')])
+            action = 'Owner has marked this disclosure as not applicable; retain the decision for human review.'
         elif page['exists'] and page['review'] == 'owner-reviewed':
-            box.lines([('Action', 'Owner review recorded; this is not a legal-professional review.')])
-    box.section('SOURCE INDICATORS (PUBLISHED PAGES AND SHARED ASSETS)')
+            action = 'Owner review recorded; this is not a legal-professional review.'
+        report.row(page['label'], f'{publication}, review: {page["review"]} ({page["file"]})'
+                   + (f'. {action}' if action else ''), page_status(page))
+    report.section('SOURCE INDICATORS (PUBLISHED PAGES AND SHARED ASSETS)')
     if inventory['integrations']:
         for item in inventory['integrations']:
-            files = ', '.join(item['files'])
-            box.lines([(item['category'], f'{item["label"]} — {files}')])
-            box.lines([('Action', 'Confirm what data is collected, who receives it, purpose, retention, cookies/storage and any transfers.')])
+            report.row(item['category'], f"{item['label']} ({', '.join(item['files'])})")
+        report.row('Action', 'For each one, confirm what data is collected, who receives it, purpose, retention, cookies/storage and any transfers.')
     else:
-        box.paragraph('No source indicators for the tracked features/providers were detected.')
-        box.paragraph('This is not proof that none are used; check deployed behaviour and service providers.')
-    box.section('LIMITATIONS')
-    for item in inventory['limitations']:
-        box.lines([('Scope', item)])
-    box.section('OWNER CONFIRMATIONS STILL REQUIRED')
-    for item in (
+        report.row('Detected', 'No source indicators for the tracked features/providers were detected. '
+                   'This is not proof that none are used; check deployed behaviour and service providers.')
+    report.section('LIMITATIONS')
+    report.rows('Scope', inventory['limitations'])
+    report.section('OWNER CONFIRMATIONS STILL REQUIRED')
+    report.rows('To confirm', (
             'Identify the real controller/publisher and the applicable legal form and jurisdiction.',
             'Document actual purposes, data categories, collection sources, legal bases, recipients/processors and retention.',
             'Check forms, cookies, analytics, embeds, advertising, external tools and server-side services.',
             'Verify international transfers, contact routes, rights handling and any sector-specific requirements.',
             'Decide which legal pages apply; publish only pages completed from confirmed facts.',
-            'Obtain qualified legal review where the situation or applicable law requires it.'):
-        box.lines([('Owner action', item)])
-    box.hr()
-    box.paragraph('Review states in page front matter: pending | owner-reviewed | professional-reviewed | not-applicable.')
-    box.paragraph('A review marker records a human decision; it does not certify legal compliance.')
-    box.empty()
-    box.bottom()
+            'Obtain qualified legal review where the situation or applicable law requires it.'))
+    report.section('REVIEW STATES')
+    report.row('Where', 'Set legal_review in the front matter of the page: pending | owner-reviewed | professional-reviewed | not-applicable.')
+    report.row('Meaning', 'A review marker records a human decision; it does not certify legal compliance.')
+    report.result('INVENTORY ONLY, no compliance verdict')
     return output.getvalue()
 
 

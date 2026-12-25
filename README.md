@@ -211,7 +211,7 @@ Environment:        SITE_URL=https://your-domain.com
                     PROJECT_MODE=production
 ```
 
-The readiness gate exits non-zero for `NOT READY`, so a host that checks the exit code will not publish a project with blocking publication tasks. `build.sh` does not run tests or start a server. The included `wrangler.toml` serves `dist/` as static assets on Cloudflare Workers (`npx wrangler deploy` after a build); change its `name` or delete it if you deploy elsewhere. Details and alternatives (unminified output, non-fatal warnings) are in [`DOCUMENTATION.md`](DOCUMENTATION.md).
+The readiness gate exits non-zero for `NOT READY`, so a host that checks the exit code will not publish a project with blocking publication tasks. The report in the log of the host also says how many bytes the build saved and which environment variables it used. `build.sh` does not run tests or start a server. The included `wrangler.toml` serves `dist/` as static assets on Cloudflare Workers (`npx wrangler deploy` after a build); change its `name` or delete it if you deploy elsewhere. Details and alternatives (unminified output, non-fatal warnings) are in [`DOCUMENTATION.md`](DOCUMENTATION.md).
 
 ## Scope and limitations
 

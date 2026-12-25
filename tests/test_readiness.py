@@ -1,6 +1,8 @@
 """Unified Phase 5 readiness report tests."""
 import contextlib
 import io
+import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -13,7 +15,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fixtures  # noqa: E402
 import check_site  # noqa: E402
 import readiness  # noqa: E402
-from reporting import Box, display_width  # noqa: E402
 
 
 class ReadinessFixture(unittest.TestCase):
@@ -37,16 +38,22 @@ class ReadinessFixture(unittest.TestCase):
 
 
 class TestReadinessStates(ReadinessFixture):
-    def test_text_readiness_report_uses_the_shared_box_and_wraps_every_line(self):
+    def test_text_readiness_report_has_two_columns_and_ends_with_the_result(self):
         report = self.report()
         rendered = readiness.format_readiness_report(report)
-        box = Box()
         lines = rendered.splitlines()
-        self.assertTrue(lines[0].startswith('╔'))
-        self.assertTrue(lines[-1].startswith('╚'))
-        self.assertTrue(all(display_width(line) == box.W + 2 for line in lines), rendered)
+        self.assertIn('####', lines[0])  # the logo
+        self.assertRegex(lines[-1], r'^\[OK\]    Status +PROJECT READY \(exit code 0\)$')
+        rows = [line for line in lines[lines.index('LEGIBLE PROJECT READINESS'):] if line[:1] in (' ', '[')]
+        for line in rows:  # status at column 0, label at column 8 and value at column 31
+            self.assertIn(line[:8], ('[OK]    ', '[WARN]  ', '[KO]    ', ' ' * 8), line)
+            self.assertEqual(line[30], ' ', line)
+            self.assertTrue(line[8:9].strip() or not line[:31].strip(), line)
+        marks = [line[1:5].strip('] ') for line in rows if line.startswith('[')]
+        self.assertIn(f'{len(marks) - 2} OK, 0 WARN, 0 KO', rendered)  # all but the overall status and the result
+        self.assertIn(report['limitations'][-1], '\n'.join(lines))  # a long text is not cut
         self.assertIn('LEGIBLE PROJECT READINESS', rendered)
-        self.assertIn('Overall status: READY', rendered)
+        self.assertRegex(rendered, r'(?m)^\[OK\]    Overall status +READY$')
 
     def test_clean_project_can_reach_ready(self):
         report = self.report()
@@ -189,33 +196,18 @@ class TestReadinessValidatorCompatibility(ReadinessFixture):
         with contextlib.redirect_stdout(output), mock.patch.object(check_site, 'REPO', self.root):
             code = check_site.main(['--readiness', '--format', 'json', '--dir', str(self.root / 'dist')])
         self.assertEqual(code, 0)
-        import json
         parsed = json.loads(output.getvalue())
         self.assertEqual(parsed['status'], 'READY')
         self.assertEqual(parsed['build']['status'], 'PASS')
 
     def test_show_build_report_prints_the_actual_build_before_readiness(self):
         report = self.report()
-        report['_build_report_output'] = '╔════ ACTUAL SOURCE BUILD REPORT ════╗\n'
+        report['_build_report_output'] = 'ACTUAL SOURCE BUILD REPORT\n'
         output = io.StringIO()
         with mock.patch.object(check_site, 'REPO', self.root), \
                 mock.patch.object(readiness, 'create_readiness_report', return_value=report), \
                 contextlib.redirect_stdout(output):
             code = check_site.main(['--readiness', '--show-build-report'])
-        rendered = output.getvalue()
-        self.assertEqual(code, 0)
-        self.assertLess(rendered.index('ACTUAL SOURCE BUILD REPORT'),
-                        rendered.index('LEGIBLE PROJECT READINESS'))
-
-    def test_run_all_environment_switch_prints_build_report_without_changing_cli_args(self):
-        report = self.report()
-        report['_build_report_output'] = '╔════ ACTUAL SOURCE BUILD REPORT ════╗\n'
-        output = io.StringIO()
-        with mock.patch.object(check_site, 'REPO', self.root), \
-                mock.patch.object(readiness, 'create_readiness_report', return_value=report), \
-                mock.patch.dict(check_site.os.environ, {'LEGIBLE_SHOW_BUILD_REPORT': '1'}, clear=False), \
-                contextlib.redirect_stdout(output):
-            code = check_site.main(['--readiness'])
         rendered = output.getvalue()
         self.assertEqual(code, 0)
         self.assertLess(rendered.index('ACTUAL SOURCE BUILD REPORT'),
@@ -228,7 +220,6 @@ class TestReadinessValidatorCompatibility(ReadinessFixture):
         with contextlib.redirect_stdout(output):
             readiness.print_readiness_report(report, output_format='json')
         self.assertNotIn('MUST_NOT_APPEAR_IN_JSON', output.getvalue())
-        import json
         parsed = json.loads(output.getvalue())
         self.assertNotIn('_build_report_output', parsed)
 
@@ -240,9 +231,9 @@ class TestReadinessValidatorCompatibility(ReadinessFixture):
         with contextlib.redirect_stdout(output), mock.patch.object(check_site, 'REPO', self.root):
             code = check_site.main(['--readiness', '--allow-not-ready'])
         self.assertEqual(code, 0)
-        self.assertIn('Overall status: NOT READY', output.getvalue())
-        self.assertIn('LOCAL DEVELOPMENT NOTE', output.getvalue())
-        self.assertIn('Exit code: 0', output.getvalue())
+        self.assertRegex(output.getvalue(), r'(?m)^\[KO\]    Overall status +NOT READY$')
+        self.assertIn('Local development', output.getvalue())
+        self.assertIn('(exit code 0)', output.getvalue())
         # The default --dir follows the patched project, never the repository's own dist/.
         self.assertTrue((self.root / 'dist' / 'index.html').is_file())
 
@@ -276,11 +267,12 @@ class TestReadinessValidatorCompatibility(ReadinessFixture):
         self.assertEqual(check_site._prelaunch_severity(finding), 'blocking')
 
     def test_readiness_json_is_machine_readable(self):
-        import json
         report = self.report()
         encoded = json.dumps(report)
         decoded = json.loads(encoded)
         self.assertEqual(decoded['schema_version'], 1)
+        self.assertEqual(set(decoded['build']['sizes']['HTML']), {'before', 'after'})
+        self.assertEqual(decoded['environment'][0]['name'], 'SITE_URL')
         self.assertEqual(decoded['status'], 'READY')
         self.assertIn('legal', decoded)
 
@@ -293,6 +285,102 @@ class TestReadinessValidatorCompatibility(ReadinessFixture):
         detail = check_site.run_checks_detailed(out, 'https://fixture-site.dev')
         self.assertTrue(detail['accessibility_errors'])
         self.assertFalse(any(item[0] == 'css/site.css' for item in detail['seo_errors']))
+
+
+class TestReportSizesAndEnvironment(ReadinessFixture):
+    HOST = ('RENDER_GIT_BRANCH', 'WORKERS_CI_BRANCH', 'CF_PAGES_BRANCH',
+            'RENDER_GIT_COMMIT', 'WORKERS_CI_COMMIT_SHA', 'CF_PAGES_COMMIT_SHA')
+
+    def environ(self, **values):
+        names = ('SITE_URL', 'PROJECT_MODE', 'CSS_MINIFY', 'CHECK_STRICT', *self.HOST)
+        base = {key: value for key, value in os.environ.items() if key not in names}
+        return mock.patch.dict(os.environ, {**base, **values}, clear=True)
+
+    def cli(self, *args):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), mock.patch.object(check_site, 'REPO', self.root):
+            check_site.main(['--readiness', '--format', 'json', *args])
+        return json.loads(output.getvalue())
+
+    def settings(self, *args):
+        return {item['name']: item for item in self.cli(*args)['environment']}
+
+    def test_the_text_shows_what_minifying_saved(self):
+        report = self.report(minify=True)
+        size = report['build']['sizes']['CSS']
+        self.assertLess(size['after'], size['before'])
+        rendered = readiness.format_readiness_report(report)
+        self.assertRegex(rendered, rf"(?m)^        CSS +\[#+\.+\] +{size['before']:,} +{size['after']:,} +"
+                                   rf"{size['before'] - size['after']:,} ")
+        self.assertNotIn('were not minified', rendered)
+        self.assertIn('were not minified', readiness.format_readiness_report(self.report()))
+
+    def test_a_failed_build_has_no_sizes(self):
+        with mock.patch.object(readiness.build_engine, 'build', side_effect=readiness.BuildError('broken')):
+            rendered = readiness.format_readiness_report(self.report())
+        self.assertNotIn('OPTIMISED CONTENT SIZE', rendered)
+        self.assertIn('ENVIRONMENT VARIABLES', rendered)
+        self.assertRegex(rendered, r'(?m)^\[KO\]    Finding +broken')
+        self.assertRegex(rendered, r'(?m)^\[KO\]    Build +FAIL$')
+        self.assertRegex(rendered, r'(?m)^        Validation +NOT RUN$')
+
+    def test_without_variables_every_value_says_its_default_or_file(self):
+        with self.environ():
+            found = self.settings('--env-defaults')
+        self.assertEqual({name: item['source'] for name, item in found.items() if not name.startswith('Git ')},
+                         {'SITE_URL': 'site.json', 'PROJECT_MODE': 'default',
+                          'CSS_MINIFY': 'default', 'CHECK_STRICT': 'default'})
+        self.assertEqual((found['CSS_MINIFY']['value'], found['CHECK_STRICT']['value']), ('TRUE', 'TRUE'))
+        self.assertIn('WORKERS_CI_BRANCH', found['Git branch']['note'])
+
+    def test_values_read_from_the_environment_say_so(self):
+        with self.environ(SITE_URL='https://env.dev', PROJECT_MODE='Production', CSS_MINIFY='false',
+                          CHECK_STRICT='TRUE', WORKERS_CI_BRANCH='main', WORKERS_CI_COMMIT_SHA='0123456789'):
+            found = self.settings('--env-defaults')
+        self.assertEqual({name: (item['value'], item['source']) for name, item in found.items()}, {
+            'SITE_URL': ('https://env.dev', 'environment'), 'PROJECT_MODE': ('production', 'environment'),
+            'CSS_MINIFY': ('FALSE', 'environment'), 'CHECK_STRICT': ('TRUE', 'environment'),
+            'WORKERS_CI_BRANCH': ('main', 'environment'), 'WORKERS_CI_COMMIT_SHA': ('0123456', 'environment')})
+        self.assertFalse(any(item['note'] for item in found.values()))
+
+    def test_an_option_of_the_command_line_wins_over_the_variable(self):
+        with self.environ(SITE_URL='https://env.dev', CSS_MINIFY='TRUE', CHECK_STRICT='FALSE'):
+            found = self.settings('--env-defaults', '--no-minify', '--strict', '--site-url', 'https://option.dev')
+        for name, value in (('SITE_URL', 'https://option.dev'), ('CSS_MINIFY', 'FALSE'), ('CHECK_STRICT', 'TRUE')):
+            self.assertEqual((found[name]['value'], found[name]['source']), (value, 'command line'))
+
+    def test_a_value_that_is_not_true_or_false_is_noted_without_printing_it(self):
+        with self.environ(CSS_MINIFY='no'):
+            row = self.settings('--env-defaults')['CSS_MINIFY']
+        self.assertEqual((row['value'], row['source']), ('TRUE', 'environment'))
+        self.assertEqual(row['status'], 'WARN')
+        self.assertIn('not TRUE or FALSE', row['note'])
+
+    def test_a_variable_the_command_does_not_read_is_noted(self):
+        with self.environ(CSS_MINIFY='TRUE'):
+            row = self.settings()['CSS_MINIFY']
+        self.assertEqual((row['value'], row['source']), ('FALSE', 'default'))
+        self.assertIn('does not read it', row['note'])
+
+    def test_secrets_never_reach_the_report(self):
+        with self.environ(SITE_URL='https://user:hunter2@env.dev', MY_API_TOKEN='tok-123'):
+            rendered = readiness.format_readiness_report(self.report())
+        self.assertIn('https://***@env.dev', rendered)
+        for secret in ('hunter2', 'MY_API_TOKEN', 'tok-123'):
+            self.assertNotIn(secret, rendered)
+        with self.environ(SITE_URL='sk-secret', PROJECT_MODE='pw-secret'):
+            settings = readiness.environment_settings(self.root)
+        self.assertNotIn('secret', json.dumps(settings))
+        self.assertEqual([item['status'] for item in settings[:2]], ['KO', 'KO'])
+
+    def test_a_build_warning_is_ko_only_in_strict_mode(self):
+        report = self.report()
+        report['build']['warnings'] = ['a.png: skipped']
+        for strict, mark in ((False, 'WARN'), (True, 'KO')):
+            report['strict'] = strict
+            rendered = readiness.format_readiness_report(report)
+            self.assertRegex(rendered, rf'(?m)^\[{mark}\] +Build +PASS, 1 warning\(s\)$')
+            self.assertRegex(rendered, rf'(?m)^\[{mark}\] +Finding +a\.png: skipped$')
 
 
 if __name__ == '__main__':

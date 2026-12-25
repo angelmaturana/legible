@@ -1,140 +1,129 @@
 ### CLEAN
-╔═════════════════════════════════════════════════════════════════════════════╗
-║                                                                             ║
-║                       Legible • Static site generator                       ║
-║                                                                             ║
-╠═════════════════════════════════════════════════════════════════════════════╣
-║                               ✓  CHECK PASSED                               ║
-╠═════════════════════════════════════════════════════════════════════════════╣
-║                                 CHECK REPORT                                ║
-╠═════════════════════════════════════════════════════════════════════════════╣
-║  Status               : ✓  PASSED                                           ║
-║  Branch               : main                                                ║
-║  Commit               : abc1234                                             ║
-║  Check Time           : 2026-01-01 00:00:00                                 ║
-║  Pages Checked        : 4                                                   ║
-║  Output Dir           : dist                                                ║
-║  Strict Mode          : False                                               ║
-╠═════════════════════════════════════════════════════════════════════════════╣
-║                                 ✓  No issues                                ║
-║                                                                             ║
-║                              Site checks passed                             ║
-║                                                                             ║
-╚═════════════════════════════════════════════════════════════════════════════╝
+Legible X.Y.Z - Static site generator
+=====================================
+
+CHECK REPORT
+------------
+[OK]    Status                 PASSED
+        Branch                 main
+        Commit                 abc1234
+        Check time             2026-01-01 00:00:00
+        Pages checked          4
+        Output folder          dist
+        Strict mode            off
+
+RESULT
+------
+[OK]    Status                 CHECK PASSED, no issues
 
 ### ERROR_AND_WARNING
-╔═════════════════════════════════════════════════════════════════════════════╗
-║                                                                             ║
-║                       Legible • Static site generator                       ║
-║                                                                             ║
-╠═════════════════════════════════════════════════════════════════════════════╣
-║                               ✗  CHECK FAILED                               ║
-╠═════════════════════════════════════════════════════════════════════════════╣
-║                                 CHECK REPORT                                ║
-╠═════════════════════════════════════════════════════════════════════════════╣
-║  Status               : ✗  FAILED                                           ║
-║  Branch               : main                                                ║
-║  Commit               : abc1234                                             ║
-║  Check Time           : 2026-01-01 00:00:00                                 ║
-║  Pages Checked        : 4                                                   ║
-║  Output Dir           : dist                                                ║
-║  Strict Mode          : False                                               ║
-╠═════════════════════════════════════════════════════════════════════════════╣
-║                                  ✗  Errors                                  ║
-║  • robots.txt → required file missing                                       ║
-║                                 ⚠  Warnings                                 ║
-║  • llms.txt → recommended file missing                                      ║
-║                                                                             ║
-║                    Site checks failed — fix issues above                    ║
-║                                                                             ║
-╚═════════════════════════════════════════════════════════════════════════════╝
+Legible X.Y.Z - Static site generator
+=====================================
+
+CHECK REPORT
+------------
+[KO]    Status                 FAILED
+        Branch                 main
+        Commit                 abc1234
+        Check time             2026-01-01 00:00:00
+        Pages checked          4
+        Output folder          dist
+        Strict mode            off
+
+ERRORS (1)
+----------
+[KO]    File                   robots.txt
+        Finding                required file missing
+
+WARNINGS (1)
+------------
+[WARN]  File                   llms.txt
+        Finding                recommended file missing
+
+RESULT
+------
+[KO]    Status                 CHECK FAILED, fix the issues above
 
 ### PRELAUNCH_CLEAN
-╔═════════════════════════════════════════════════════════════════════════════╗
-║                                                                             ║
-║                       Legible • Static site generator                       ║
-║                                                                             ║
-╠═════════════════════════════════════════════════════════════════════════════╣
-║                         PREPUBLICATION AUDIT: READY                         ║
-╠═════════════════════════════════════════════════════════════════════════════╣
-║  No blocking or conditional tasks remain; no optional source-only resources ║
-║  were found.                                                                ║
-║                                                                             ║
-╚═════════════════════════════════════════════════════════════════════════════╝
+Legible X.Y.Z - Static site generator
+=====================================
+
+PREPUBLICATION AUDIT
+--------------------
+        Tasks                  0 blocking, 0 conditional, 0 optional (0 in total)
+        Next step              None. No tasks remain.
+
+RESULT
+------
+[OK]    Status                 PREPUBLICATION AUDIT: READY
 
 ### PRELAUNCH_FINDINGS
-╔═════════════════════════════════════════════════════════════════════════════╗
-║                                                                             ║
-║                       Legible • Static site generator                       ║
-║                                                                             ║
-╠═════════════════════════════════════════════════════════════════════════════╣
-║                       PREPUBLICATION AUDIT: NOT READY                       ║
-╠═════════════════════════════════════════════════════════════════════════════╣
-║  One finding represents one source-level task; repeated generated           ║
-║  occurrences are shown with that task.                                      ║
-╠═════════════════════════════════════════════════════════════════════════════╣
-║                  BLOCKING — must fix before publication (2)                 ║
-╠═════════════════════════════════════════════════════════════════════════════╣
-║  • src/data/site.json → "site_name" still has the example value "Your       ║
-║    Business"                                                                ║
-║  • Action → write the real value of "site_name"                             ║
-║  • dist/ → the output contains "YOUR-DOMAIN" (in index.html,                ║
-║    about/index.html and 1 more)                                             ║
-║  • Action → fix it in src/ (data or page) and rebuild                       ║
-╠═════════════════════════════════════════════════════════════════════════════╣
-║  Summary              : 2 blocking, 0 conditional, 0 optional (2 unique     ║
-║                         task(s))                                            ║
-║  Publication is not ready. Resolve blocking tasks, rebuild, and run the     ║
-║  audit again.                                                               ║
-║                                                                             ║
-╚═════════════════════════════════════════════════════════════════════════════╝
+Legible X.Y.Z - Static site generator
+=====================================
+
+PREPUBLICATION AUDIT
+--------------------
+        Tasks                  2 blocking, 0 conditional, 0 optional (2 in total)
+        Counting               Each task is one thing to change in the source, even if it shows on several pages.
+        Next step              Resolve the blocking tasks, rebuild, and run the audit again.
+
+BLOCKING — must fix before publication (2)
+------------------------------------------
+[KO]    File                   src/data/site.json
+        Finding                "site_name" still has the example value "Your Business"
+        Action                 write the real value of "site_name"
+
+[KO]    File                   dist/
+        Finding                the output contains "YOUR-DOMAIN" (in index.html, about/index.html and 1 more)
+        Action                 fix it in src/ (data or page) and rebuild
+
+RESULT
+------
+[KO]    Status                 PREPUBLICATION AUDIT: NOT READY
 
 ### WARNING_ONLY_NOT_STRICT
-╔═════════════════════════════════════════════════════════════════════════════╗
-║                                                                             ║
-║                       Legible • Static site generator                       ║
-║                                                                             ║
-╠═════════════════════════════════════════════════════════════════════════════╣
-║                               ✓  CHECK PASSED                               ║
-╠═════════════════════════════════════════════════════════════════════════════╣
-║                                 CHECK REPORT                                ║
-╠═════════════════════════════════════════════════════════════════════════════╣
-║  Status               : ✓  PASSED                                           ║
-║  Branch               : main                                                ║
-║  Commit               : abc1234                                             ║
-║  Check Time           : 2026-01-01 00:00:00                                 ║
-║  Pages Checked        : 4                                                   ║
-║  Output Dir           : dist                                                ║
-║  Strict Mode          : False                                               ║
-╠═════════════════════════════════════════════════════════════════════════════╣
-║                                 ✓  No issues                                ║
-║                                                                             ║
-║                              Site checks passed                             ║
-║                                                                             ║
-╚═════════════════════════════════════════════════════════════════════════════╝
+Legible X.Y.Z - Static site generator
+=====================================
+
+CHECK REPORT
+------------
+[OK]    Status                 PASSED
+        Branch                 main
+        Commit                 abc1234
+        Check time             2026-01-01 00:00:00
+        Pages checked          4
+        Output folder          dist
+        Strict mode            off
+
+WARNINGS (1)
+------------
+[WARN]  File                   llms.txt
+        Finding                recommended file missing
+
+RESULT
+------
+[WARN]  Status                 CHECK PASSED, 1 warning(s)
 
 ### WARNING_ONLY_STRICT
-╔═════════════════════════════════════════════════════════════════════════════╗
-║                                                                             ║
-║                       Legible • Static site generator                       ║
-║                                                                             ║
-╠═════════════════════════════════════════════════════════════════════════════╣
-║                               ✗  CHECK FAILED                               ║
-╠═════════════════════════════════════════════════════════════════════════════╣
-║                                 CHECK REPORT                                ║
-╠═════════════════════════════════════════════════════════════════════════════╣
-║  Status               : ✗  FAILED                                           ║
-║  Branch               : main                                                ║
-║  Commit               : abc1234                                             ║
-║  Check Time           : 2026-01-01 00:00:00                                 ║
-║  Pages Checked        : 4                                                   ║
-║  Output Dir           : dist                                                ║
-║  Strict Mode          : True                                                ║
-╠═════════════════════════════════════════════════════════════════════════════╣
-║                       ⚠  Warnings (treated as errors)                       ║
-║  • llms.txt → recommended file missing                                      ║
-║                                                                             ║
-║                    Site checks failed — fix issues above                    ║
-║                                                                             ║
-╚═════════════════════════════════════════════════════════════════════════════╝
+Legible X.Y.Z - Static site generator
+=====================================
+
+CHECK REPORT
+------------
+[KO]    Status                 FAILED
+        Branch                 main
+        Commit                 abc1234
+        Check time             2026-01-01 00:00:00
+        Pages checked          4
+        Output folder          dist
+        Strict mode            on
+
+WARNINGS (1, treated as errors)
+-------------------------------
+[KO]    File                   llms.txt
+        Finding                recommended file missing
+
+RESULT
+------
+[KO]    Status                 CHECK FAILED, fix the issues above
 

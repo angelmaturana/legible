@@ -412,8 +412,7 @@ class TestStaticTreeAndBuildIntegration(unittest.TestCase):
                 self.assertEqual(image.read_bytes(), original)
                 self.assertLess(len((out / 'images/logo.svg').read_bytes()), len(make_pretty_svg()))
                 self.assertEqual(logo.read_bytes(), make_pretty_svg())
-                self.assertIn('IMAGE OPTIMIZATION', stream.getvalue())
-                self.assertRegex(stream.getvalue(), r'Eligible Images\s*:\s*2')
+                self.assertRegex(stream.getvalue(), r'Image files +\d of 2 made smaller without losing quality')
 
 
 class TestNoThirdPartyImageDependencies(unittest.TestCase):

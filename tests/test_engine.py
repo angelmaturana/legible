@@ -164,7 +164,7 @@ class TestBuildWithTheFixture(Project):
     def test_builds_a_project_that_is_not_the_repository(self):
         ok, stdout, _ = self.run_build()
         self.assertTrue(ok)
-        self.assertIn('Build completed successfully', stdout)
+        self.assertIn('BUILD SUCCESS', stdout)
         dist = self.root / 'dist'
         self.assertEqual(sorted(p.relative_to(dist).as_posix() for p in dist.rglob('*') if p.is_file()),
                          ['404.html', 'css/site.css', 'index.html', 'robots.txt', 'sitemap.xml'])
@@ -1179,11 +1179,11 @@ class TestNoBashAndOldPython(unittest.TestCase):
         done = mock.Mock(returncode=0)
         env = {'CSS_MINIFY': 'FALSE', 'CHECK_STRICT': 'FALSE'}
         with mock.patch.object(run_all.subprocess, 'run', side_effect=lambda cmd, **kw: calls.append(cmd) or done), \
-                mock.patch.dict(run_all.os.environ, env, clear=True), \
+                mock.patch.dict(os.environ, env, clear=True), \
                 mock.patch.object(sys, 'argv', ['run_all.py', '--skip-tests', '--no-dev']), \
                 contextlib.redirect_stdout(io.StringIO()):
             run_all.main()
-        self.assertEqual(calls, [[sys.executable, str(LEGIBLE / 'check_site.py'), '--readiness']])
+        self.assertEqual(calls, [[sys.executable, str(LEGIBLE / 'check_site.py'), '--readiness', '--env-defaults']])
         self.assertFalse(hasattr(run_all, 'shutil'))
 
     def test_run_all_development_mode_allows_publication_only_blockers_and_starts_server(self):
@@ -1191,23 +1191,23 @@ class TestNoBashAndOldPython(unittest.TestCase):
         calls = []
         done = mock.Mock(returncode=0)
         with mock.patch.object(run_all.subprocess, 'run', side_effect=lambda cmd, **kw: calls.append(cmd) or done), \
-                mock.patch.dict(run_all.os.environ, {}, clear=True), \
+                mock.patch.dict(os.environ, {}, clear=True), \
                 mock.patch.object(sys, 'argv', ['run_all.py', '--skip-tests']), \
                 contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaises(SystemExit) as raised:
                 run_all.main()
         self.assertEqual(raised.exception.code, 0)
         self.assertEqual(calls, [
-            [sys.executable, str(LEGIBLE / 'check_site.py'), '--readiness', '--allow-not-ready', '--minify', '--strict'],
+            [sys.executable, str(LEGIBLE / 'check_site.py'), '--readiness', '--env-defaults', '--allow-not-ready'],
             [sys.executable, str(LEGIBLE / 'dev.py'), '--port', '3001'],
         ])
 
     def test_run_all_applies_default_all_build_options_to_readiness(self):
         import run_all
-        with mock.patch.dict(run_all.os.environ, {}, clear=True):
+        with mock.patch.dict(os.environ, {}, clear=True):
             command = run_all.readiness_command(allow_not_ready=True)
         self.assertEqual(command, [sys.executable, str(LEGIBLE / 'check_site.py'),
-                                   '--readiness', '--allow-not-ready', '--minify', '--strict'])
+                                   '--readiness', '--env-defaults', '--allow-not-ready'])
 
     def test_build_sh_uses_the_same_readiness_entry_point(self):
         script = (LEGIBLE / 'build.sh').read_text(encoding='utf-8')
@@ -1808,7 +1808,7 @@ class TestSpecialCharactersAndReports(Project):
             'Short', '<a href="/path-that-does-not-exist-with-a-fairly-long-name/">x</a>' + self.LD, description='Short.'))
         ok, stdout, _ = self.run_build(no_validate=False)
         self.assertFalse(ok)
-        self.assertIn('Errors', stdout)
+        self.assertIn('ERRORS (', stdout)
         self.assertIn('broken internal link', stdout)
         self.assertIn('description too short', stdout)
 
@@ -1816,8 +1816,8 @@ class TestSpecialCharactersAndReports(Project):
         fixtures.write(self.root, 'src/pages/index.html', fixtures.page(
             'Fixture home page', '<a href="/path-that-does-not-exist-with-a-fairly-long-name/">x</a>' + self.LD))
         _, stdout, _ = self.run_build(no_validate=False)
-        flat = ''.join(line.strip('║ ').strip() for line in stdout.splitlines())
-        self.assertIn('/path-that-does-not-exist-with-a-fairly-long-name/', flat.replace('•', '').replace(' ', ''))
+        flat = ''.join(line.strip() for line in stdout.splitlines())
+        self.assertIn('/path-that-does-not-exist-with-a-fairly-long-name/', flat.replace(' ', ''))
 
     def test_a_duplicate_json_ld_id_fails_the_build_and_names_the_id_and_the_page(self):
         """A page node that repeats an entity @id used to drop the whole JSON-LD silently."""
