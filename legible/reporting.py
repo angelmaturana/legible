@@ -20,17 +20,17 @@ REPORT_BANNER = f'Legible {__version__} - Static site generator'
 
 # The logo of Legible (readme-logo.svg) with basic characters, so that every log viewer draws it.
 LOGO = r"""
-         ####  ####                        ##    ##       ####             ####
-         ##      ##                              ##         ##               ##
-##       ##      ##     #####    ######  ####    ######     ##     #####     ##
-  ###    ##      ##    ##   ##  ##   ##    ##    ##   ##    ##    ##   ##    ##
-    ###  ##      ##    #######  ##   ##    ##    ##   ##    ##    #######    ##
-  ###    ##      ##    ##       ##   ##    ##    ##   ##    ##    ##         ##
-##       ##       ###   #####    ######  ######  ######      ###   #####     ##
-         ####                        ##                                    ####
-                                 #####                                           ########
+         ####    ####                        ##    ##       ####               ####
+         ##        ##                              ##         ##                 ##
+##       ##        ##     #####    ######  ####    ######     ##     #####       ##
+  ###    ##        ##    ##   ##  ##   ##    ##    ##   ##    ##    ##   ##      ##
+    ###  ##        ##    #######  ##   ##    ##    ##   ##    ##    #######      ##
+  ###    ##        ##    ##       ##   ##    ##    ##   ##    ##    ##           ##
+##       ##         ###   #####    ######  ######  ######      ###   #####       ##
+         ####                          ##                                      ####
+                                   #####                                             ########
 
-             I M P O R T   N O T H I N G .   S H I P   E V E R Y T H I N G .
+               I M P O R T   N O T H I N G .   S H I P   E V E R Y T H I N G .
 """
 
 # Column 0 of a report: checked and right, worth a look, or broken.
