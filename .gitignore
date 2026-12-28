@@ -4,6 +4,7 @@ intake/
 # Build output
 dist/
 .dev-dist/
+.legible-cache/
 
 # Python
 __pycache__/
