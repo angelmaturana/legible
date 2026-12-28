@@ -354,9 +354,18 @@ class TestCommand(unittest.TestCase):
                     self.assertIn('<a href="tel:+{{phone_digits}}">', text)
         looks.apply_look(self.root, 'hospitality', replace=True)
         text = self.page.read_text(encoding='utf-8')
-        self.assertIn('>Calle Mayor, 3</h2>', text)
-        self.assertIn('<li><b>L</b><span>8:00 – 14:30<br>17:00 – 0:30</span></li>', text)
-        self.assertIn('<b>D</b><span>Cerrado</span>', text)
+        self.assertIn('>{{street_address}}</h2>', text)
+        self.assertIn('<ul class="ho-week">{{opening_week}}</ul>', text)
+
+    def test_no_fact_of_the_site_is_written_as_fixed_text(self):
+        self.set_site(phone_e164='+34961234567', phone_display='961 234 567', contact_email='hola@fixture-site.dev',
+                      street_address='Calle Mayor, 3', opening_hours=[{'days': ['Mo'], 'opens': '08:15', 'closes': '14:30'}])
+        for look in looks.look_names():
+            with self.subTest(look=look):
+                looks.apply_look(self.root, look, replace=True)
+                text = self.page.read_text(encoding='utf-8')
+                for fact in ('961 234 567', '34961234567', 'hola@fixture-site.dev', 'Calle Mayor', '8:15'):
+                    self.assertNotIn(fact, text)
 
     def test_a_fact_that_arrives_later_is_filled_without_touching_the_text(self):
         self.set_site(phone_e164='')
@@ -457,6 +466,46 @@ class TestCommand(unittest.TestCase):
         self.assertFalse([item for item in check_site._prelaunch_pages(self.root)
                           if item[0].endswith('pages/index.html')])
 
+    def price_findings(self, text):
+        self.page.write_text(text, encoding='utf-8')
+        return [item for item in check_site._prelaunch_pages(self.root)
+                if item[0].endswith('pages/index.html') and 'sample price' in item[1]]
+
+    def test_every_sample_price_of_a_look_blocks_once_its_mark_is_gone(self):
+        samples = re.compile(r'(?<![\d.,])0[0.,]*0 €')
+        seen = set()
+        for look in looks.look_names():
+            for form in looks.read_look(look)['forms']:
+                with self.subTest(look=look, form=form):
+                    looks.apply_look(self.root, look, form=form, replace=True)
+                    text = self.page.read_text(encoding='utf-8')
+                    self.assertEqual(self.price_findings(text), [])  # data-sample reports them already
+                    prices = samples.findall(re.sub(r'<!--.*?-->', '', text, flags=re.S))
+                    seen.update(prices)
+                    found = self.price_findings(text.replace(' data-sample', ''))
+                    self.assertEqual(len(found), 1 if prices else 0, found)
+                    if prices:
+                        self.assertTrue(found[0][1].startswith(f'{len(prices)} sample price(s)'), found)
+                        self.assertEqual(check_site.prelaunch_severity(found[0]), 'blocking')
+        self.assertEqual(seen, {'0,00 €', '00 €', '000 €', '000.000 €'})
+
+    def test_only_the_prices_without_a_mark_are_counted(self):
+        dish = '<li{}><p class="ho-dish"><span>Tostada</span><span{}>{}</span></p></li>'
+        for item, mark, price, expected in (('', '', '0,00 €', 1), ('', '', '0,00&nbsp;&euro;', 1), ('', '', '0,00€', 1),
+                                            ('', ' data-sample', '0,00 €', 0), (' data-sample', '', '0,00 €', 0),
+                                            ('', '', '10,00 €', 0), ('', '', '2,50 €', 0)):
+            with self.subTest(item=item, mark=mark, price=price):
+                self.assertEqual(len(self.price_findings(f'<ul>{dish.format(item, mark, price)}</ul>')), expected)
+        found = self.price_findings(dish.format(' data-sample', '', '0,00 €') + dish.format('', '', '0,00 €'))
+        self.assertTrue(found[0][1].startswith('1 sample price(s)'), found)
+
+    def test_a_real_amount_or_a_text_about_zero_euros_is_not_a_sample_price(self):
+        for text in ('<p>Si dejas «0,00 €» en la carta, nadie te avisa.</p>', '<td>0,00 €</td>', '<p>Envío: 0 €</p>',
+                     '<p>10,00 €, 100 €, 1.000 €, 1 000 €, 10&nbsp;000 €, 300.000 € y 1.000.000 €</p>',
+                     '<!-- <p>000 €</p> -->', '<script type="application/ld+json">{"name": "000 €"}</script>'):
+            with self.subTest(text=text):
+                self.assertEqual(self.price_findings(text), [])
+
     def test_a_sample_sentence_left_behind_blocks_after_the_comments_are_gone(self):
         self.set_site(language='es')
         for look, sentence in (('product-showcase', 'Qué haces, con qué material y dónde lo haces.'),
@@ -465,7 +514,8 @@ class TestCommand(unittest.TestCase):
             text = re.sub(r'\s*<!-- SAMPLE COPY.*?-->', '', self.page.read_text(encoding='utf-8'))
             # Everything else is written: only the element with the forgotten sentence keeps its mark.
             text = re.sub(r' data-sample(?: data-fill="\w+")?(?!>' + re.escape(sentence) + ')', '', text)
-            self.page.write_text(text.replace('900 000 000', '961 234 567'), encoding='utf-8')
+            text = text.replace('900 000 000', '961 234 567').replace('>00 €<', '>45 €<')
+            self.page.write_text(text, encoding='utf-8')
             found = [item[1] for item in check_site._prelaunch_pages(self.root) if item[0].endswith('pages/index.html')]
             self.assertEqual(len(found), 1, found)
             self.assertIn(sentence, found[0])
