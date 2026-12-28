@@ -31,6 +31,7 @@ from reporting import KO, OK, Report, REPORT_BANNER, WARN
 # --------------------------------------------------------------------------- 1. configuration: languages, interface texts and the Site object
 
 TEXT_STATIC_SUFFIXES = {'.txt', '.xml', '.json', '.html', '.css', '.js', '.webmanifest'}
+PNG_CACHE_DIR = '.legible-cache'  # results of earlier builds, in the project root: never in src/ nor in dist/
 
 # language -> (html lang, og:locale, inLanguage); add a row here and an entry in UI below to support another language.
 LANGUAGES = {'en': ('en', 'en_US', 'en-US'), 'es': ('es', 'es_ES', 'es-ES')}
@@ -1363,12 +1364,12 @@ def _empty_output(out):
     out.mkdir(parents=True, exist_ok=True)
 
 
-def _copy_static_file(p, target, image_report, relative):
+def _copy_static_file(p, target, image_report, relative, png_cache):
     target.parent.mkdir(parents=True, exist_ok=True)
     if p.suffix.lower() in TEXT_STATIC_SUFFIXES:
         write_text(target, read_text(p))  # text files leave with LF even if the source has CRLF
     elif p.suffix.lower() in image_optimizer.IMAGE_SUFFIXES:
-        image_optimizer.optimize_static_file(p, target, image_report, relative.as_posix())
+        image_optimizer.optimize_static_file(p, target, image_report, relative.as_posix(), png_cache)
     else:
         target.write_bytes(p.read_bytes())
 
@@ -1388,20 +1389,23 @@ def _write_css(root, out, minify):
 def _prepare_output(root, out, minify):
     """Empty the output folder, copy src/static/ (optimising PNG/JPEG/WebP/SVG) and write CSS.
 
-    Source assets are read-only: only files in the destination tree are optimised. Returns CSS sizes and the
-    image optimisation report.
+    Source assets are read-only: only files in the destination tree are optimised. A PNG that an earlier build
+    already processed comes from the cache in PNG_CACHE_DIR. Returns CSS sizes and the image
+    optimisation report.
     """
     check_out_dir(out, root)
     static_src = root / 'src' / 'static'
     _check_static_tree(root, static_src)
     _empty_output(out)
     image_report = image_optimizer.ImageReport()
+    png_cache = image_optimizer.PngCache(root / PNG_CACHE_DIR)
     for p in static_src.rglob('*'):
         if p.is_symlink():
             raise _static_symlink_error(p, root)
         if p.is_file():
             relative = p.relative_to(static_src)
-            _copy_static_file(p, out / relative, image_report, relative)
+            _copy_static_file(p, out / relative, image_report, relative, png_cache)
+    png_cache.prune()
     css_size_before, css_size_after = _write_css(root, out, minify)
     return css_size_before, css_size_after, image_report
 
