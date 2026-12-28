@@ -4,6 +4,10 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Fixed
+
+- One page can hold the legal notice, the privacy policy and the cookie policy: `legal_page` takes several kinds separated by commas (`legal_page: legal-notice, privacy-policy, cookie-policy`). The page counts for each one, and the check that the privacy policy names WhatsApp and other third-party channels reads it. Before, the other two were reported as missing.
+
 ## [2.3.0] - 2026-12-25
 
 A readiness report that reads well in any log: plain text, what the build saved and the environment variables in use.

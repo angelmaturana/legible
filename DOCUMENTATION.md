@@ -266,7 +266,13 @@ Each legal page declares what it is with `legal_page`, so it can live at any rou
 | `privacy-policy` | Privacy policy |
 | `cookie-policy` | Cookie policy |
 
-The starter drafts already carry it; keep it when you rename their folders. A kind that no page declares falls back to the folder of the same name (`src/pages/legal-notice/` and so on), so projects written before `legal_page` existed keep working. An unknown value is reported as an invalid review state.
+A small site can keep the three texts on one page. Declare every kind it holds, separated by commas, and the page counts for each of them; its `legal_review` state applies to all, and the check of third-party channels reads it as the privacy policy:
+
+```yaml
+legal_page: legal-notice, privacy-policy, cookie-policy
+```
+
+The starter drafts already carry the key; keep it when you rename their folders. A kind that no page declares falls back to the folder of the same name (`src/pages/legal-notice/` and so on), so projects written before `legal_page` existed keep working. An unknown value is reported as an invalid review state.
 
 Each legal page also supports this review marker:
 
