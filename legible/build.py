@@ -7,7 +7,6 @@ import os
 import posixpath
 import re
 import shutil
-import struct
 import sys
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -26,6 +25,8 @@ import images as image_optimizer
 from minify import minify_css, minify_html
 import business
 from reporting import KO, OK, Report, REPORT_BANNER, WARN
+import social
+from social import read_jpeg_size
 
 
 # --------------------------------------------------------------------------- 1. configuration: languages, interface texts and the Site object
@@ -278,6 +279,7 @@ RESERVED_MARKERS = frozenset((
     'logo_header_width logo_header_height logo_footer_width logo_footer_height '
     'address llms_details postal_address opening_hours_spec '
     'page_title page_description page_url page_updated '
+    'page_type page_image page_image_type page_image_width page_image_height page_image_alt article_dates '
     'nav footer_nav legal_nav legal_footer_nav contact_methods footer_contact whatsapp_float llms_pages '
     'title description robots canonical og_url jsonld header content footer').split())
 
@@ -516,7 +518,7 @@ def render_nav_markers(config, ui=None):
     }
 
 
-# --------------------------------------------------------------------------- 4. contact channels and og:image size
+# --------------------------------------------------------------------------- 4. contact channels and logo size
 
 _ICON_ATTRS = ('viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
                'stroke-linejoin="round" aria-hidden="true" focusable="false"')
@@ -575,50 +577,6 @@ def render_contact_markers(email, phone_digits, whatsapp_link, ui, phone_display
     return {'{{contact_methods}}': methods, '{{footer_contact}}': footer, '{{whatsapp_float}}': float_button}
 
 
-_JPEG_SOF_MARKERS = frozenset({0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF})
-
-
-def _jpeg_next_segment(data, pos):
-    """`(marker, payload_start, length)` of the segment at `pos`, or None at the end of the headers or on damage.
-    A standalone marker (no payload) has length 0."""
-    if data[pos] != 0xFF:
-        return None
-    while pos < len(data) and data[pos] == 0xFF:
-        pos += 1
-    if pos >= len(data) or data[pos] in (0xD9, 0xDA):
-        return None
-    marker = data[pos]
-    pos += 1
-    if marker == 0x01 or 0xD0 <= marker <= 0xD7:
-        return marker, pos, 0
-    if pos + 2 > len(data):
-        return None
-    length = struct.unpack_from('>H', data, pos)[0]
-    if length < 2 or pos + length > len(data):
-        return None
-    return marker, pos, length
-
-
-def _jpeg_sof_size(data):
-    """`(width, height)` from the first Start Of Frame marker after SOI, or None."""
-    pos = 2
-    try:
-        while pos < len(data):
-            segment = _jpeg_next_segment(data, pos)
-            if segment is None:
-                return None
-            marker, pos, length = segment
-            if marker in _JPEG_SOF_MARKERS:
-                if length < 8:
-                    return None
-                height, width = struct.unpack_from('>HH', data, pos + 3)
-                return (width, height) if width and height else None
-            pos += length
-    except (IndexError, struct.error):
-        return None
-    return None
-
-
 # The box each logo is drawn in, in CSS pixels (width, height). The logo keeps its own proportion and fills the
 # box in one direction: a wide logo takes the full width, a square or tall one the full height.
 LOGO_BOXES = {'header': (295, 72), 'footer': (240, 57)}
@@ -666,25 +624,6 @@ def logo_sizes(width, height):
         sizes[f'{{{{logo_{part}_width}}}}'] = str(w)
         sizes[f'{{{{logo_{part}_height}}}}'] = str(h)
     return sizes
-
-
-def read_jpeg_size(path):
-    """Read JPEG dimensions from a Start Of Frame marker using only marker parsing.
-
-    The function does not decode pixels. It skips length-delimited markers and stops at the first valid SOF;
-    malformed, truncated or non-JPEG files return a useful warning instead of guessed dimensions.
-    """
-    try:
-        data = Path(path).read_bytes()
-    except OSError:
-        return None, None, 'the image does not exist: add a JPEG of 1200×630 px'
-    if not data.startswith(b'\xff\xd8'):
-        return None, None, ('the image is not a JPEG (og:image:type is image/jpeg), so its size cannot be published: '
-                            'save it as a JPEG of 1200×630 px')
-    size = _jpeg_sof_size(data)
-    if size:
-        return size[0], size[1], None
-    return None, None, 'the JPEG dimensions could not be read: use a valid JPEG of 1200×630 px'
 
 
 # --------------------------------------------------------------------------- 5. page composition and writing
@@ -794,7 +733,7 @@ def check_unrendered(html_text, path):
                  f'src/data/entity.json or src/data/site.json instead.')
 
 def compose_page(front, content, layout_text, header_text, footer_text, entity_nodes, page_rel, site_url,
-                 jsonld_replacements, default_robots):
+                 jsonld_replacements, default_robots, static_dir):
     """Compose one page: its front matter, content and JSON-LD inside the layout. The layout, the partials and the
     content arrive with the site's markers already resolved; here the page's own markers are filled, in ONE pass
     over the layout (a value is never expanded again), and any marker left over is a build error."""
@@ -812,6 +751,11 @@ def compose_page(front, content, layout_text, header_text, footer_text, entity_n
     elif '{{page_updated}}' in content:
         raise BuildError(f'page {page_rel}: uses {{{{page_updated}}}} but its front matter has no "updated: YYYY-MM-DD". '
                          f'Add the date to the front matter.')
+    article_dates = ''
+    if social.uses_card(layout_text) or social.uses_card(content):  # an older layout ignores these keys, as before
+        image_alt = _apply_markers(front.get('image_alt', ''), jsonld_replacements)
+        card, article_dates = social.card_values(front, page_rel, title_raw, image_alt, static_dir, jsonld_replacements)
+        page_values.update(card)
     page_json = None
     m = re.search(r'<script type="application/ld\+json">(.*?)</script>', content, re.DOTALL)
     if m:
@@ -822,8 +766,10 @@ def compose_page(front, content, layout_text, header_text, footer_text, entity_n
             raise BuildError(f'page {page_rel}: the JSON-LD block is not valid JSON ({e}). '
                              f'Fix the block in the page, or the value a marker inserts into it.') from e
         content = (content[:m.start()] + content[m.end():]).strip()
-    content = _apply_markers(content, {k: html.escape(v, quote=True) for k, v in page_values.items()})
+    page_html = {k: html.escape(v, quote=True) for k, v in page_values.items()}
+    content = _apply_markers(content, page_html)
     table = {
+        **page_html, '{{article_dates}}': article_dates,
         '{{title}}': html.escape(title_raw, quote=True), '{{description}}': html.escape(description_raw, quote=True),
         '{{robots}}': html.escape(robots, quote=True),
         '{{canonical}}': render_canonical(site_url, page_rel, canonical_mode),
@@ -1480,7 +1426,8 @@ def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site
     default_robots = ('noindex, follow' if site.project_mode == 'starter' else
                       'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1')
     shared = dict(layout_text=layout, header_text=header, footer_text=footer, entity_nodes=entity_nodes,
-                  site_url=site.site_url, jsonld_replacements=replacements, default_robots=default_robots)
+                  site_url=site.site_url, jsonld_replacements=replacements, default_robots=default_robots,
+                  static_dir=root / 'src' / 'static')
     writer = _PageWriter(out, minify, shared, html_replacements, {k: _json_str(v) for k, v in replacements.items()})
     excluded_routes = _write_pages(writer, errors, root, discovered_pages)
     errors.extend(_excluded_reference_errors(writer.pages_data, excluded_routes, site.site_url))

@@ -4,6 +4,15 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Added
+
+- A page can have its own social card: `type` (`website` or `article`), `published`, `image` (JPEG or PNG) and `image_alt` in its front matter, with the markers `{{page_type}}`, `{{page_image}}`, `{{page_image_type}}`, `{{page_image_width}}`, `{{page_image_height}}`, `{{page_image_alt}}` and `{{article_dates}}`. Without the keys nothing changes. A site that keeps its `src/layout.html` builds as before; to use them, copy the lines of "Social card of a page" in `DOCUMENTATION.md`. The readiness report says so, as a conditional task, when a page declares a card that the layout does not publish.
+- The validator warns when `og:image` declares a size that is not the one of the file, and checks the size of the image of every page that has its own.
+
+### Changed
+
+- `new_page.py` writes `type: article` and `published` in the front matter of an article, so it is no longer shared as a `website`.
+
 ## [2.3.0] - 2026-12-25
 
 A readiness report that reads well in any log: plain text, what the build saved and the environment variables in use.

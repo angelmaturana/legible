@@ -63,6 +63,10 @@ A sample value detected in generated public output is **blocking**, even when th
 - Optional location/legal values may be omitted or left empty when they do not apply. If a sample value is still rendered in public output, it is promoted to a blocking finding.
 - The audit does not require phone/email for every project. The primary conversion action may use another real route, but the owner must verify it.
 
+### Social card (conditional)
+
+A published page declares `type: article` or its own `image` in the front matter, but `src/layout.html` was made before those keys existed and does not publish them. The task names the pages; "Social card of a page" in `DOCUMENTATION.md` has the lines to copy.
+
 ### Page load (conditional)
 
 The audit reads the built pages and stylesheet and lists what slows down a visit or contacts another company. None of it blocks: the owner may have a reason to keep it.
