@@ -96,6 +96,22 @@ class TestReadinessStates(ReadinessFixture):
         self.assertIn('ACCESSIBILITY TASKS (2)', rendered)
         self.assertIn('LEGIBLE PREVIEW READY', rendered)
 
+    def test_one_page_with_the_three_legal_texts_is_one_review_task(self):
+        for slug in ('legal-notice', 'privacy-policy', 'cookie-policy'):
+            (self.root / f'src/pages/{slug}/index.html').unlink()
+        fixtures.write(self.root, 'src/pages/legal/index.html', '''---
+title: Legal
+description: The legal notice, the privacy policy and the cookie policy of this site.
+publish: false
+legal_page: legal-notice, privacy-policy, cookie-policy
+legal_review: pending
+---
+<p>Draft.</p>
+''')
+        findings = [f for f in self.report()['legal']['findings'] if f['file'].startswith('src/pages/')]
+        self.assertEqual([f['file'] for f in findings], ['src/pages/legal/index.html'])
+        self.assertIn('Legal notice, Privacy policy, Cookie policy: ', findings[0]['message'])
+
     def test_pending_legal_pages_result_in_ready_with_review_not_failure(self):
         path = self.root / 'src/pages/privacy-policy/index.html'
         path.write_text(path.read_text(encoding='utf-8').replace('legal_review: not-applicable', 'legal_review: pending'),
