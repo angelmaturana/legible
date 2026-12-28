@@ -6,6 +6,7 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ### Fixed
 
+- `--readiness` and `--prelaunch` no longer block a site because a text contains "XX", such as "siglo XX" or "talla XXL". The example country is now looked for only in `country_code` of `site.json` and in `addressCountry` of the published JSON-LD.
 - Optimising a large PNG is two to nine times faster, with the same result byte for byte, and a PNG that has not changed since the last build is not processed again. Its result is kept in `.legible-cache/`, in the project root: Git ignores the folder, it is never published, and it can be deleted at any time.
 
 ## [2.3.0] - 2026-12-25
