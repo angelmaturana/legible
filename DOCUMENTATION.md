@@ -528,6 +528,8 @@ Other gradient syntaxes, CSS background images and effects that do not match thi
 python3 legible/check_site.py --dir dist
 ```
 
+**Colours outside `:root` and removed focus outlines.** The pairs above are pairs of tokens, so they say nothing of a colour written in another rule. `stylesheet_findings(css)` lists those colours and every `outline: none` or `0` of `src/css/site.css`. They are conditional tasks of `--prelaunch` and `--readiness`, not errors or validator warnings, so they never fail a build. See [`docs/PRELAUNCH.md`](docs/PRELAUNCH.md#stylesheet-conditional).
+
 `check_site.py --prelaunch` is the focused prepublication audit; it does not run the generated-CSS audit. `check_site.py --readiness` builds the current source and combines build, generated-output validation, SEO/site integrity, automated accessibility, publication, commercial and legal review in one report, reusing the existing checks. See [`docs/READINESS.md`](docs/READINESS.md) for the report contract and [`docs/PRELAUNCH.md`](docs/PRELAUNCH.md) for publication finding rules.
 
 #### Mandatory enforcement points

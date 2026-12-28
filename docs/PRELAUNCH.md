@@ -77,6 +77,15 @@ The looks up to 2.3.0 wrote the opening hours, the address and the spoken label 
 
 A page with `{{opening_week}}` has another task, a **blocking** one, while a day has no hours and `opening_hours_closed` is not `true`: the sign says "Closed" and nobody has confirmed it.
 
+### Stylesheet (conditional)
+
+The contrast audit compares tokens of `:root`, so it cannot see a colour written anywhere else. The prepublication audit reads `src/css/site.css` and lists, with the selector and the line:
+
+- **Colour outside `:root`:** a hexadecimal value, a function such as `rgb()` or `color-mix()`, or a colour name in any other rule. There is one task per colour, with every place that uses it. `transparent`, `currentColor`, system colours, masks, `@property` and `@media print` do not count.
+- **Focus outline removed:** `outline: none` or `0` (also `outline-style` and `outline-width`). A rule for `:focus:not(:focus-visible)` does not count, because it leaves the outline for the keyboard.
+
+The audit does not measure the contrast of those colours or evaluate the cascade, and it does not read `style` attributes or `<style>` elements. None of it blocks.
+
 ### Optional resources
 
 The reusable `src/pages/example/` reference page ships with `publish: false`. The build keeps the original file in the source tree but does not copy it to `dist/`, sitemap, `llms.txt`, navigation or canonical metadata. This is the intended way to keep a reusable page layout without exposing it as public sample content. Change `publish` to `true` only after replacing all sample content. A published page that still links to an excluded route (including via menus, canonical/social metadata or JSON-LD page references) fails the build with an actionable error.

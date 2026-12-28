@@ -66,6 +66,36 @@ class TestReadinessStates(ReadinessFixture):
         self.assertEqual(report['legal']['status'], 'PASS')
         self.assertEqual(report['publication']['counts']['blocking'], 0)
 
+    def unreadable_css(self):
+        path = self.root / 'src/css/site.css'
+        path.write_text(path.read_text(encoding='utf-8')
+                        + '\nmain p { color: #111827 }\n:focus-visible { outline: none }\n', encoding='utf-8')
+
+    def test_a_colour_outside_root_and_a_removed_outline_are_tasks_that_never_fail(self):
+        self.unreadable_css()
+        report = self.report(strict=True, minify=True)
+        self.assertEqual(report['status'], 'READY WITH REVIEW')
+        self.assertEqual(readiness.readiness_exit_code(report), 0)
+        self.assertEqual(report['accessibility']['status'], 'REVIEW')
+        self.assertEqual(report['accessibility']['errors'], [])
+        self.assertEqual(report['validation']['warnings'], [])
+        self.assertEqual([item['severity'] for item in report['accessibility']['findings']], ['conditional'] * 2)
+        self.assertEqual(report['content']['findings'], [])
+        rendered = readiness.format_readiness_report(report)
+        self.assertIn('ACCESSIBILITY TASKS (2)', rendered)
+        self.assertIn('#111827 in main p { color }', rendered)
+        self.assertIn(':focus-visible { outline: none }', rendered)
+
+    def test_the_preview_shows_the_stylesheet_tasks_and_is_still_ready(self):
+        self.unreadable_css()
+        path = self.root / 'src/data/site.json'
+        config = json.loads(path.read_text(encoding='utf-8'))
+        config['project_mode'] = 'starter'
+        path.write_text(json.dumps(config), encoding='utf-8')
+        rendered = readiness.format_readiness_report(self.report())
+        self.assertIn('ACCESSIBILITY TASKS (2)', rendered)
+        self.assertIn('LEGIBLE PREVIEW READY', rendered)
+
     def test_pending_legal_pages_result_in_ready_with_review_not_failure(self):
         path = self.root / 'src/pages/privacy-policy/index.html'
         path.write_text(path.read_text(encoding='utf-8').replace('legal_review: not-applicable', 'legal_review: pending'),

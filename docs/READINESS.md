@@ -45,7 +45,7 @@ No other variable of the environment is printed, because it may hold a secret. F
 | Build | `legible/build.py` | Whether source files could be rendered and publication dependencies resolved. |
 | Generated-output validation | `check_site.run_checks_detailed()` | Whether the generated site passes the current validator. |
 | SEO and site integrity | Existing page, metadata, JSON-LD, link, sitemap and robots checks | Technical SEO/integrity errors and warnings; not a ranking prediction. |
-| Accessibility | `legible/accessibility.py` through the generated-output validator | Automated stylesheet contrast checks and unresolved visual-review notes; not full WCAG conformance. |
+| Accessibility | `legible/accessibility.py` through the generated-output validator | Automated stylesheet contrast checks and unresolved visual-review notes, plus the stylesheet tasks of the prepublication audit (colours outside `:root`, removed focus outlines); not full WCAG conformance. |
 | Publication | `check_site.prelaunch_findings()` | Starter values, public sample copy, pending markers and grouped publication tasks. |
 | Identity/configuration | Prepublication findings from `site.json` | Public identity and applicable location/configuration tasks. |
 | Commercial conversion | Prepublication contact/conversion findings | Sample contact channels or the need to confirm an alternative real conversion route. |
@@ -74,7 +74,7 @@ Detected source integrations are shown with their files and the disclosures they
 - **Build PASS** means the source was rendered and the build's own structural checks passed. It does not mean the site is ready to publish.
 - **Generated-output validation PASS** means the current checks passed against the actual files in `dist/`.
 - **SEO and site integrity PASS** means the automated metadata, structure, internal links, structured data, sitemap and robots checks found no errors. Warnings can still produce `REVIEW`.
-- **Accessibility PASS** is limited to the automated stylesheet contrast rules. `REVIEW` means there are unresolved visual effects that require inspection. Neither status certifies complete WCAG conformance.
+- **Accessibility PASS** is limited to the automated stylesheet contrast rules. `REVIEW` means there are unresolved visual effects that require inspection, or a colour outside `:root` or a removed focus outline in `src/css/site.css`; these two are conditional tasks and never change the exit code. Neither status certifies complete WCAG conformance.
 - **Publication/identity/commercial/content** sections retain the blocking, conditional and optional rules defined in [`PRELAUNCH.md`](PRELAUNCH.md). Generated copies are grouped with their source-level task.
 - **Legal REVIEW** means the tracked page states or detected source indicators still need human confirmation. The report never writes legal copy or infers compliance.
 - **Optional source-only resources** do not affect the overall state while they remain excluded from `dist/`.
