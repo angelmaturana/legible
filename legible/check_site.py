@@ -32,6 +32,7 @@ from common import (BuildError, env_enabled, fail, get_git_info, load_site_confi
                     srcset_urls)
 from reporting import KO, OK, Report, REPORT_BANNER, WARN
 import accessibility
+import fixed_facts
 import layouts
 import legal_review
 import page_load
@@ -1605,6 +1606,14 @@ def _prelaunch_page_load(root, out, site_url_override=None):
     return page_load.findings(root, out, site_url)
 
 
+def _prelaunch_fixed_facts(root, out):
+    """Hours, address and phone that a page states differently from site.json. Wrong hours are the build's error."""
+    try:
+        return fixed_facts.findings(root, out, load_site_config(root))
+    except BuildError:
+        return []
+
+
 def prelaunch_severity(finding):
     """Classify a finding without changing the stable public (file, message, action) tuple shape."""
     file, message, _action = finding
@@ -1612,7 +1621,7 @@ def prelaunch_severity(finding):
         return 'optional'
     if message.startswith('thin content:'):
         return 'conditional'
-    if message.startswith(page_load.PREFIXES):
+    if message.startswith((*page_load.PREFIXES, fixed_facts.STALE)):
         return 'conditional'
     if message.startswith('brand file size:') or 'is a provisional logo made by design.py logo' in message:
         return 'conditional'
@@ -1679,6 +1688,7 @@ def prelaunch_findings(root, out, site_url_override=None):
     found += _prelaunch_thin(root, load_site_config(root), out)
     found += _prelaunch_entity_name(out)
     found += _prelaunch_page_load(root, out, site_url_override)
+    found += _prelaunch_fixed_facts(root, out)
 
     # Generated occurrences are evidence for their source-level task, not additional tasks.
     for output_file, message, action, key in _prelaunch_output(out):

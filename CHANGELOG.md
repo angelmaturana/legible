@@ -4,6 +4,15 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Added
+
+- `{{opening_week}}`: the seven days of a door sign as list items, written on every build from `opening_hours`. A day that no period covers and that `opening_hours_closed` does not confirm as closed is a blocking task of the prepublication audit.
+- `--readiness` and `--prelaunch` list, as conditional tasks, what a page made with an earlier look still holds as fixed text and `site.json` no longer says: the hours of the day sign, the address and the spoken label of the large phone. They never make a build fail; each task says which marker to write instead.
+
+### Fixed
+
+- The day sign of the `hospitality` look kept the old hours after `opening_hours` changed, while the JSON-LD and `llms.txt` showed the new ones. The look now writes a marker; so it does with the address (`hospitality`, `clinic`) and with the label that a screen reader says for the large phone (`local-service`). A site already made keeps its fixed text until the marker is put in.
+
 ## [2.3.0] - 2026-12-25
 
 A readiness report that reads well in any log: plain text, what the build saved and the environment variables in use.
