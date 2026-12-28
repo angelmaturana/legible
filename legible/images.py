@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import hashlib
 import os
 import re
 import shutil
@@ -26,6 +27,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 import zlib
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from typing import Iterable
 
@@ -36,6 +38,7 @@ MAX_DECODED_BYTES = 512 * 1024 * 1024
 MAX_METADATA_BYTES = 32 * 1024 * 1024
 MAX_PNG_CHUNKS = 100_000
 IDAT_CHUNK_SIZE = 1024 * 1024
+DEFLATE_STEP = 64 * 1024
 
 
 class ImageOptimizationError(ValueError):
@@ -145,60 +148,151 @@ def _png_chunks(data: bytes) -> tuple[list[tuple[bytes, bytes, bytes]], bytes]:
     return chunks, trailing
 
 
-def _paeth(a: int, b: int, c: int) -> int:
-    p = a + b - c
-    pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
-    if pa <= pb and pa <= pc:
-        return a
-    if pb <= pc:
-        return b
-    return c
+# Rows are filtered as one big integer instead of byte by byte: CPython then does the arithmetic in C. The helpers
+# below add and subtract every byte of two rows at once, modulo 256, without a carry reaching the next byte.
+# Integers are little-endian, so a shift of 8 * bpp bits to the left gives each byte its left neighbour.
+
+@lru_cache(maxsize=64)
+def _byte_masks(length: int) -> tuple[int, int, int, int]:
+    """Repeated masks for rows of `length` bytes: 0x7F, 0x80 and 0xFE per byte, and 0x00FF per pair of bytes."""
+    low, high, even = (int.from_bytes(bytes((value,)) * length, "little") for value in (0x7F, 0x80, 0xFE))
+    alternate = int.from_bytes((b"\xff\x00" * (length // 2 + 1))[:length], "little")
+    return low, high, even, alternate
 
 
-def _unfilter_row(filtered: bytes, previous: bytes, bpp: int, filter_type: int) -> bytearray:
-    if filter_type > 4:
-        raise ImageOptimizationError(f"unsupported PNG filter type {filter_type}")
+def _add_bytes(x: int, y: int, low: int, high: int) -> int:
+    return ((x & low) + (y & low)) ^ ((x ^ y) & high)
+
+
+def _subtract_bytes(x: int, y: int, low: int, high: int) -> int:
+    return ((x | high) - (y & low)) ^ ((x ^ y ^ high) & high)
+
+
+def _absolute_lanes(difference: int, sign: int) -> int:
+    """Absolute value of each 16-bit lane of (x | sign) - y: the sign bit stays set where x >= y."""
+    negative = (~difference & sign) >> 15
+    return ((difference & (sign - (sign >> 15))) ^ ((negative << 15) - negative)) + negative
+
+
+def _paeth_lanes(left: int, up: int, corner: int, sign: int) -> int:
+    """Paeth predictor of the bytes held one per 16-bit lane; `sign` has bit 15 of every lane set."""
+    ones = sign >> 15
+    distance_left = _absolute_lanes((up | sign) - corner, sign)
+    distance_up = _absolute_lanes((left | sign) - corner, sign)
+    distance_corner = _absolute_lanes(((left + up) | sign) - 2 * corner, sign)
+    # The sign bit of (y | sign) - x tells where x <= y.
+    use_left = ((distance_up | sign) - distance_left) & ((distance_corner | sign) - distance_left) & sign
+    use_up = ((distance_corner | sign) - distance_up) & sign & ~use_left
+    left_mask = (use_left >> 15) * 0xFF
+    up_mask = (use_up >> 15) * 0xFF
+    return (left & left_mask) | (up & up_mask) | (corner & (ones * 0xFF ^ left_mask ^ up_mask))
+
+
+def _paeth_predictor(left: int, up: int, corner: int, length: int) -> int:
+    alternate = _byte_masks(length)[3]
+    sign = (int.from_bytes(b"\x01\x00" * ((length + 1) // 2), "little")) << 15
+    first = _paeth_lanes(left & alternate, up & alternate, corner & alternate, sign)
+    second = _paeth_lanes(left >> 8 & alternate, up >> 8 & alternate, corner >> 8 & alternate, sign)
+    return first | second << 8
+
+
+def _unfilter_sub(filtered: bytes, bpp: int) -> bytes:
+    """Undo the Sub filter: a running sum per channel, computed by doubling the distance at each step."""
+    length = len(filtered)
+    low, high, _even, _alternate = _byte_masks(length)
+    whole = low | high
+    value = int.from_bytes(filtered, "little")
+    distance = bpp
+    while distance < length:
+        value = _add_bytes(value, value << 8 * distance & whole, low, high)
+        distance *= 2
+    return value.to_bytes(length, "little")
+
+
+def _unfilter_average(filtered: bytes, previous: bytes, bpp: int) -> bytearray:
     row = bytearray(len(filtered))
-    for i, value in enumerate(filtered):
-        left = row[i - bpp] if i >= bpp else 0
-        up = previous[i] if previous else 0
-        upper_left = previous[i - bpp] if previous and i >= bpp else 0
-        if filter_type == 0:
-            predictor = 0
-        elif filter_type == 1:
-            predictor = left
-        elif filter_type == 2:
-            predictor = up
-        elif filter_type == 3:
-            predictor = (left + up) // 2
-        else:
-            predictor = _paeth(left, up, upper_left)
-        row[i] = (value + predictor) & 0xFF
+    for channel in range(min(bpp, len(filtered))):
+        left = 0
+        output = bytearray()
+        for value, up in zip(filtered[channel::bpp], previous[channel::bpp], strict=True):
+            left = (value + (left + up >> 1)) & 0xFF
+            output.append(left)
+        row[channel::bpp] = output
     return row
 
 
-def _filter_candidate(row: bytes | bytearray, previous: bytes | bytearray, bpp: int, filter_type: int) -> tuple[bytes, int]:
-    encoded = bytearray(len(row))
-    score = 0
-    for i, value in enumerate(row):
-        left = row[i - bpp] if i >= bpp else 0
-        up = previous[i] if previous else 0
-        upper_left = previous[i - bpp] if previous and i >= bpp else 0
-        if filter_type == 0:
-            predictor = 0
-        elif filter_type == 1:
-            predictor = left
-        elif filter_type == 2:
-            predictor = up
-        elif filter_type == 3:
-            predictor = (left + up) // 2
-        else:
-            predictor = _paeth(left, up, upper_left)
-        residual = (value - predictor) & 0xFF
-        encoded[i] = residual
-        signed = residual if residual < 128 else residual - 256
-        score += abs(signed)
-    return bytes(encoded), score
+def _unfilter_paeth(filtered: bytes, previous: bytes, bpp: int) -> bytearray:
+    row = bytearray(len(filtered))
+    for channel in range(min(bpp, len(filtered))):
+        left = corner = 0
+        output = bytearray()
+        for value, up in zip(filtered[channel::bpp], previous[channel::bpp], strict=True):
+            distance_left = up - corner
+            distance_up = left - corner
+            distance_corner = abs(distance_left + distance_up)
+            distance_left = abs(distance_left)
+            distance_up = abs(distance_up)
+            if distance_left > distance_up or distance_left > distance_corner:
+                left = up if distance_up <= distance_corner else corner
+            left = (value + left) & 0xFF
+            corner = up
+            output.append(left)
+        row[channel::bpp] = output
+    return row
+
+
+def _unfilter_row(filtered: bytes, previous: bytes, bpp: int, filter_type: int) -> bytes | bytearray:
+    if filter_type > 4:
+        raise ImageOptimizationError(f"unsupported PNG filter type {filter_type}")
+    if filter_type == 0:
+        return filtered
+    if filter_type == 1:
+        return _unfilter_sub(filtered, bpp)
+    previous = previous or bytes(len(filtered))
+    if filter_type == 2:
+        low, high, _even, _alternate = _byte_masks(len(filtered))
+        value = _add_bytes(int.from_bytes(filtered, "little"), int.from_bytes(previous, "little"), low, high)
+        return value.to_bytes(len(filtered), "little")
+    if filter_type == 3:
+        return _unfilter_average(filtered, previous, bpp)
+    return _unfilter_paeth(filtered, previous, bpp)
+
+
+# Distance to zero of each residual read as a signed byte: the score of a row is the sum over its bytes.
+_RESIDUAL_COST = bytes(min(value, 256 - value) for value in range(256))
+
+
+def _filter_candidate(row: bytes | bytearray, previous: bytes | bytearray, bpp: int, filter_type: int) -> bytes:
+    if filter_type == 0:
+        return bytes(row)
+    length = len(row)
+    low, high, even, _alternate = _byte_masks(length)
+    whole = low | high
+    value = int.from_bytes(row, "little")
+    up = int.from_bytes(previous, "little")
+    left = value << 8 * bpp & whole
+    if filter_type == 1:
+        predictor = left
+    elif filter_type == 2:
+        predictor = up
+    elif filter_type == 3:
+        predictor = (left & up) + (((left ^ up) & even) >> 1)
+    else:
+        predictor = _paeth_predictor(left, up, up << 8 * bpp & whole, length)
+    return _subtract_bytes(value, predictor, low, high).to_bytes(length, "little")
+
+
+def _best_filter(row: bytes | bytearray, previous: bytes, bpp: int, source_type: int, source: bytes) -> tuple[int, bytes]:
+    """The filter with the lowest score (the first one on a tie). `source` is the row as filtered in the file."""
+    best_type, best_data, best_score = 0, b"", -1
+    for kind in range(5):
+        encoded = source if kind == source_type else _filter_candidate(row, previous, bpp, kind)
+        score = sum(encoded.translate(_RESIDUAL_COST))
+        if best_score < 0 or score < best_score:
+            best_type, best_data, best_score = kind, encoded, score
+        if best_score == 0:
+            break
+    return best_type, best_data
 
 
 def _pass_geometry(width: int, height: int, interlace: int) -> Iterable[tuple[int, int, int, int, int, int]]:
@@ -239,8 +333,7 @@ def _rebuild_png_filters(raw: bytes, width: int, height: int, channels: int,
             filter_type = raw[offset]
             filtered = raw[offset + 1:end]
             reconstructed = _unfilter_row(filtered, previous, bpp, filter_type)
-            candidates = [_filter_candidate(reconstructed, previous, bpp, kind) for kind in range(5)]
-            best_type, (best_data, _score) = min(enumerate(candidates), key=lambda item: (item[1][1], item[0]))
+            best_type, best_data = _best_filter(reconstructed, previous, bpp, filter_type, filtered)
             result.append(best_type)
             result.extend(best_data)
             previous = bytes(reconstructed)
@@ -250,23 +343,27 @@ def _rebuild_png_filters(raw: bytes, width: int, height: int, channels: int,
     return bytes(result)
 
 
-def _deflate_candidates(data: bytes) -> bytes:
-    strategies = (
-        zlib.Z_DEFAULT_STRATEGY,
-        zlib.Z_FILTERED,
-        zlib.Z_RLE,
-        zlib.Z_HUFFMAN_ONLY,
-        zlib.Z_FIXED,
-    )
-    best: bytes | None = None
-    for strategy in strategies:
-        compressor = zlib.compressobj(level=9, method=zlib.DEFLATED, wbits=15,
-                                      memLevel=9, strategy=strategy)
-        candidate = compressor.compress(data) + compressor.flush(zlib.Z_FINISH)
-        if best is None or len(candidate) < len(best):
-            best = candidate
-    assert best is not None
+def _smallest_deflate(data: bytes, best: bytes) -> bytes:
+    """The shortest level-9 zlib stream of `data`, or `best` when none is shorter.
+
+    Z_FIXED is not tried: Z_DEFAULT_STRATEGY finds the same matches and already uses fixed codes in each block
+    where they are shorter.
+    """
+    for strategy in (zlib.Z_DEFAULT_STRATEGY, zlib.Z_FILTERED, zlib.Z_RLE, zlib.Z_HUFFMAN_ONLY):
+        best = _deflate_if_shorter(data, strategy, best)
     return best
+
+
+def _deflate_if_shorter(data: bytes, strategy: int, best: bytes) -> bytes:
+    """Compress in steps and give up as soon as the output is as long as `best`."""
+    compressor = zlib.compressobj(level=9, method=zlib.DEFLATED, wbits=15, memLevel=9, strategy=strategy)
+    output = bytearray()
+    for start in range(0, len(data), DEFLATE_STEP):
+        output += compressor.compress(data[start:start + DEFLATE_STEP])
+        if len(output) >= len(best):
+            return best
+    output += compressor.flush(zlib.Z_FINISH)
+    return bytes(output) if len(output) < len(best) else best
 
 
 def _png_chunk(kind: bytes, payload: bytes) -> bytes:
@@ -289,68 +386,54 @@ def _inflate_metadata_stream(compressed: bytes) -> bytes | None:
     return expanded
 
 
+def _metadata_stream_start(kind: bytes, payload: bytes) -> int | None:
+    """Where the zlib stream of an iCCP, zTXt or iTXt payload starts; None when it has none we can read."""
+    separator = payload.find(b'\x00')
+    if separator < 1 or separator > 79:
+        return None
+    if kind != b'iTXt':
+        # Profile name (iCCP) or keyword (zTXt) NUL, compression method 0, zlib stream.
+        return separator + 2 if payload[separator + 1:separator + 2] == b'\x00' else None
+    # Keyword NUL, compression flag, method, language NUL, translated keyword NUL, text.
+    if payload[separator + 1:separator + 3] != b'\x01\x00':
+        return None
+    language_end = payload.find(b'\x00', separator + 3)
+    translated_end = payload.find(b'\x00', language_end + 1) if language_end >= 0 else -1
+    return translated_end + 1 if translated_end >= 0 else None
+
+
 def _optimise_png_compressed_metadata(kind: bytes, payload: bytes) -> bytes:
     """Recompress iCCP/zTXt/iTXt payloads without changing their uncompressed contents."""
     if kind not in (b'iCCP', b'zTXt', b'iTXt'):
         return payload
-
-    separator = payload.find(b'\x00')
-    if separator < 1 or separator > 79:
+    start = _metadata_stream_start(kind, payload)
+    if start is None or start >= len(payload):
         return payload
-
-    if kind == b'iCCP':
-        # Profile name NUL, compression method 0, zlib-compressed ICC profile.
-        start = separator + 2
-        if start > len(payload) or payload[separator + 1:separator + 2] != b'\x00':
-            return payload
-    elif kind == b'zTXt':
-        # Keyword NUL, compression method 0, zlib-compressed Latin-1 text.
-        start = separator + 2
-        if start > len(payload) or payload[separator + 1:separator + 2] != b'\x00':
-            return payload
-    else:
-        # Keyword NUL, compression flag, method, language NUL, translated keyword NUL, text.
-        flags_at = separator + 1
-        if flags_at + 2 > len(payload) or payload[flags_at] != 1 or payload[flags_at + 1] != 0:
-            return payload
-        language_end = payload.find(b'\x00', flags_at + 2)
-        if language_end < 0:
-            return payload
-        translated_end = payload.find(b'\x00', language_end + 1)
-        if translated_end < 0:
-            return payload
-        start = translated_end + 1
-
-    compressed = payload[start:]
-    if not compressed:
-        return payload
-    expanded = _inflate_metadata_stream(compressed)
+    expanded = _inflate_metadata_stream(payload[start:])
     if expanded is None:
         return payload
-    candidate = _deflate_candidates(expanded)
-    if len(candidate) >= len(compressed):
-        return payload
-    return payload[:start] + candidate
+    return payload[:start] + _smallest_deflate(expanded, payload[start:])
 
 
-def optimize_png(data: bytes) -> tuple[bytes, str]:
-    chunks, trailing = _png_chunks(data)
-    ihdr = chunks[0][1]
+_PNG_CHANNELS = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
+_PNG_DEPTHS = {0: {1, 2, 4, 8, 16}, 2: {8, 16}, 3: {1, 2, 4, 8}, 4: {8, 16}, 6: {8, 16}}
+
+
+def _png_layout(ihdr: bytes) -> tuple[int, int, int, int, int]:
+    """Validate IHDR and return (width, height, channels, bit depth, interlace)."""
     if len(ihdr) != 13:
         raise ImageOptimizationError("PNG IHDR must contain 13 bytes")
     width, height, bit_depth, color_type, compression, filtering, interlace = struct.unpack(">IIBBBBB", ihdr)
-    channels_by_type = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
-    if not width or not height or color_type not in channels_by_type:
+    if not width or not height or color_type not in _PNG_CHANNELS:
         raise ImageOptimizationError("PNG has invalid dimensions or colour type")
     if compression != 0 or filtering != 0 or interlace not in (0, 1):
         raise ImageOptimizationError("PNG uses unsupported compression, filter or interlace method")
-    valid_depths = {0: {1, 2, 4, 8, 16}, 2: {8, 16}, 3: {1, 2, 4, 8},
-                    4: {8, 16}, 6: {8, 16}}
-    if bit_depth not in valid_depths[color_type]:
+    if bit_depth not in _PNG_DEPTHS[color_type]:
         raise ImageOptimizationError("PNG has an invalid bit depth for its colour type")
-    channels = channels_by_type[color_type]
-    expected = _png_expected_size(width, height, channels, bit_depth, interlace)
-    compressed = b"".join(payload for kind, payload, _raw in chunks if kind == b"IDAT")
+    return width, height, _PNG_CHANNELS[color_type], bit_depth, interlace
+
+
+def _inflate_png_scanlines(compressed: bytes, expected: int) -> bytes:
     inflater = zlib.decompressobj()
     try:
         raw = inflater.decompress(compressed, expected + 1)
@@ -361,37 +444,47 @@ def optimize_png(data: bytes) -> tuple[bytes, str]:
         raise ImageOptimizationError(f"PNG image stream is invalid: {exc}") from exc
     if len(raw) != expected or not inflater.eof or inflater.unused_data:
         raise ImageOptimizationError("PNG image stream length does not match its dimensions")
+    return raw
 
-    filtered = _rebuild_png_filters(raw, width, height, channels, bit_depth, interlace)
-    candidates = (_deflate_candidates(raw), _deflate_candidates(filtered))
-    compressed_best = min(candidates, key=len)
-    new_idat = b"".join(_png_chunk(b"IDAT", compressed_best[i:i + IDAT_CHUNK_SIZE])
-                         for i in range(0, len(compressed_best), IDAT_CHUNK_SIZE))
+
+def _rebuild_png(chunks: list[tuple[bytes, bytes, bytes]], idat: bytes) -> tuple[bytes, bool]:
+    """The PNG with `idat` as its image stream and compact metadata, and whether any metadata changed."""
     rebuilt = bytearray(PNG_SIGNATURE)
     inserted = False
     metadata_changed = False
     for kind, payload, original in chunks:
         if kind == b"IDAT":
             if not inserted:
-                rebuilt.extend(new_idat)
+                for start in range(0, len(idat), IDAT_CHUNK_SIZE):
+                    rebuilt.extend(_png_chunk(b"IDAT", idat[start:start + IDAT_CHUNK_SIZE]))
                 inserted = True
+            continue
+        metadata = _optimise_png_compressed_metadata(kind, payload)
+        if metadata != payload:
+            metadata_changed = True
+            rebuilt.extend(_png_chunk(kind, metadata))
         else:
-            metadata = _optimise_png_compressed_metadata(kind, payload)
-            if metadata != payload:
-                metadata_changed = True
-                rebuilt.extend(_png_chunk(kind, metadata))
-            else:
-                rebuilt.extend(original)
+            rebuilt.extend(original)
+    return bytes(rebuilt), metadata_changed
+
+
+def optimize_png(data: bytes) -> tuple[bytes, str]:
+    chunks, trailing = _png_chunks(data)
+    layout = _png_layout(chunks[0][1])
+    expected = _png_expected_size(*layout)
+    compressed = b"".join(payload for kind, payload, _raw in chunks if kind == b"IDAT")
+    raw = _inflate_png_scanlines(compressed, expected)
+    filtered = _rebuild_png_filters(raw, *layout)
+    best = _smallest_deflate(raw, compressed)
+    if filtered != raw:  # Equal when the file already has the best filters: do not compress the same bytes twice.
+        best = _smallest_deflate(filtered, best)
     # Bytes after IEND are not part of a PNG image. Dropping them is lossless for the decoded image.
-    output = bytes(rebuilt)
+    output, metadata_changed = _rebuild_png(chunks, best)
     if len(output) < len(data):
-        method = "png-filter-and-deflate" + ("-metadata" if metadata_changed else "")
-        return output, method
+        return output, "png-filter-and-deflate" + ("-metadata" if metadata_changed else "")
     if trailing:
         # Even if the image stream itself does not shrink, invalid trailing bytes can be removed.
-        clean = data[:-len(trailing)]
-        if len(clean) < len(data):
-            return clean, "png-trailing-data-removal"
+        return data[:-len(trailing)], "png-trailing-data-removal"
     return data, "already-compact"
 
 
@@ -727,7 +820,7 @@ def detect_format(data: bytes) -> str | None:
     return None
 
 
-def optimize_bytes(data: bytes, suffix: str) -> tuple[bytes, str, str]:
+def optimize_bytes(data: bytes, suffix: str, cache: PngCache | None = None) -> tuple[bytes, str, str]:
     """Return (possibly smaller bytes, detected format, method). Never transcodes or resizes."""
     if len(data) > MAX_INPUT_BYTES:
         raise ImageOptimizationError(f"file exceeds the {MAX_INPUT_BYTES // (1024 * 1024)} MiB safety limit")
@@ -741,7 +834,7 @@ def optimize_bytes(data: bytes, suffix: str) -> tuple[bytes, str, str]:
     if allowed.get(suffix) != image_format:
         raise ImageOptimizationError(f"extension {suffix or '(none)'} does not match detected {image_format.upper()} data")
     if image_format == "png":
-        result, method = optimize_png(data)
+        result, method = cache.optimize(data) if cache is not None else optimize_png(data)
     elif image_format == "jpeg":
         result, method = optimize_jpeg(data)
     elif image_format == "webp":
@@ -772,10 +865,62 @@ def _write_atomic(path: Path, data: bytes) -> None:
         raise
 
 
-def optimize_static_file(source: Path, target: Path, report: ImageReport, relative: str) -> None:
+class PngCache:
+    """Results of earlier builds, so a PNG that has not changed is not processed again.
+
+    One file per source image, named by the SHA-256 of its bytes, of this module and of the zlib version: a change in
+    any of them is a new name, never a stale result. An entry holds the method, the SHA-256 of the result and the
+    result itself, which is empty for an image that was already compact. A damaged entry is ignored. The folder can be
+    deleted at any time, and a folder that cannot be written only means that nothing is remembered.
+    """
+
+    def __init__(self, folder: Path) -> None:
+        self.folder = Path(folder)
+        self._used: set[str] = set()
+        self._engine = hashlib.sha256(Path(__file__).read_bytes() + zlib.ZLIB_RUNTIME_VERSION.encode()).digest()
+
+    def optimize(self, data: bytes) -> tuple[bytes, str]:
+        """The same answer as optimize_png(), from the cache when it is there."""
+        name = hashlib.sha256(self._engine + data).hexdigest()
+        self._used.add(name)
+        known = self._read(name, data)
+        if known is not None:
+            return known
+        result, method = optimize_png(data)
+        self._write(name, b"" if result == data else result, method)
+        return result, method
+
+    def _read(self, name: str, data: bytes) -> tuple[bytes, str] | None:
+        try:
+            method, digest, result = (self.folder / name).read_bytes().split(b"\n", 2)
+        except (OSError, ValueError):
+            return None
+        if hashlib.sha256(method + result).hexdigest().encode() != digest:
+            return None
+        return result or data, method.decode("ascii", "replace")
+
+    def _write(self, name: str, result: bytes, method: str) -> None:
+        digest = hashlib.sha256(method.encode() + result).hexdigest().encode()
+        with contextlib.suppress(OSError):
+            self.folder.mkdir(parents=True, exist_ok=True)
+            ignore = self.folder / ".gitignore"
+            if not ignore.exists():
+                ignore.write_text("*\n", encoding="utf-8")
+            _write_atomic(self.folder / name, b"\n".join((method.encode(), digest, result)))
+
+    def prune(self) -> None:
+        """Forget the images that this build did not use."""
+        with contextlib.suppress(OSError):
+            for path in self.folder.iterdir():
+                if re.fullmatch(r"[0-9a-f]{64}", path.name) and path.name not in self._used:
+                    path.unlink()
+
+
+def optimize_static_file(source: Path, target: Path, report: ImageReport, relative: str,
+                         cache: PngCache | None = None) -> None:
     original = source.read_bytes()
     try:
-        optimized, image_format, method = optimize_bytes(original, source.suffix)
+        optimized, image_format, method = optimize_bytes(original, source.suffix, cache)
     except ImageOptimizationError as exc:
         _write_atomic(target, original)
         report.add(ImageResult(relative, source.suffix.lower().lstrip(".") or "unknown", len(original), len(original),
