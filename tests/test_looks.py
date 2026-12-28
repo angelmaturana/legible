@@ -354,9 +354,18 @@ class TestCommand(unittest.TestCase):
                     self.assertIn('<a href="tel:+{{phone_digits}}">', text)
         looks.apply_look(self.root, 'hospitality', replace=True)
         text = self.page.read_text(encoding='utf-8')
-        self.assertIn('>Calle Mayor, 3</h2>', text)
-        self.assertIn('<li><b>L</b><span>8:00 – 14:30<br>17:00 – 0:30</span></li>', text)
-        self.assertIn('<b>D</b><span>Cerrado</span>', text)
+        self.assertIn('>{{street_address}}</h2>', text)
+        self.assertIn('<ul class="ho-week">{{opening_week}}</ul>', text)
+
+    def test_no_fact_of_the_site_is_written_as_fixed_text(self):
+        self.set_site(phone_e164='+34961234567', phone_display='961 234 567', contact_email='hola@fixture-site.dev',
+                      street_address='Calle Mayor, 3', opening_hours=[{'days': ['Mo'], 'opens': '08:15', 'closes': '14:30'}])
+        for look in looks.look_names():
+            with self.subTest(look=look):
+                looks.apply_look(self.root, look, replace=True)
+                text = self.page.read_text(encoding='utf-8')
+                for fact in ('961 234 567', '34961234567', 'hola@fixture-site.dev', 'Calle Mayor', '8:15'):
+                    self.assertNotIn(fact, text)
 
     def test_a_fact_that_arrives_later_is_filled_without_touching_the_text(self):
         self.set_site(phone_e164='')

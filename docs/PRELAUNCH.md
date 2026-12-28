@@ -71,6 +71,12 @@ The audit reads the built pages and stylesheet and lists what slows down a visit
 - **JavaScript:** a script file, a `<script>` written in the page, an `on...` attribute or a `javascript:` address. A `<script>` that holds data (JSON-LD, `importmap`) does not count.
 - **External resource:** any other host the browser contacts when it opens the page: fonts, stylesheets, scripts, images, maps, videos, embedded pages. An ordinary link does not count: nothing is loaded until the visitor follows it.
 
+### Facts that no longer match `site.json` (conditional)
+
+The looks up to 2.3.0 wrote the opening hours, the address and the spoken label of the large phone into the page as fixed text. When `site.json` changes, that text stays behind. The audit compares it and names the days, the address or the phone that differ, with the marker to write instead (`{{opening_week}}`, `{{street_address}}`, `{{phone_display}}`). The same hours written another way (`8.00-16.00`, `8 am – 4 pm`) are not reported. An address is only compared when the text reads as one.
+
+A page with `{{opening_week}}` has another task, a **blocking** one, while a day has no hours and `opening_hours_closed` is not `true`: the sign says "Closed" and nobody has confirmed it.
+
 ### Optional resources
 
 The reusable `src/pages/example/` reference page ships with `publish: false`. The build keeps the original file in the source tree but does not copy it to `dist/`, sitemap, `llms.txt`, navigation or canonical metadata. This is the intended way to keep a reusable page layout without exposing it as public sample content. Change `publish` to `true` only after replacing all sample content. A published page that still links to an excluded route (including via menus, canonical/social metadata or JSON-LD page references) fails the build with an actionable error.

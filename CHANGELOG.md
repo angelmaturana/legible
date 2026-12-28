@@ -4,11 +4,17 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Added
+
+- `{{opening_week}}`: the seven days of a door sign as list items, written on every build from `opening_hours`. A day that no period covers and that `opening_hours_closed` does not confirm as closed is a blocking task of the prepublication audit.
+- `--readiness` and `--prelaunch` list, as conditional tasks, what a page made with an earlier look still holds as fixed text and `site.json` no longer says: the hours of the day sign, the address and the spoken label of the large phone. They never make a build fail; each task says which marker to write instead.
+
 ### Fixed
 
 - `--readiness` and `--prelaunch` no longer block a site because a text contains "XX", such as "siglo XX" or "talla XXL". The example country is now looked for only in `country_code` of `site.json` and in `addressCountry` of the published JSON-LD.
 - Optimising a large PNG is two to nine times faster, with the same result byte for byte, and a PNG that has not changed since the last build is not processed again. Its result is kept in `.legible-cache/`, in the project root: Git ignores the folder, it is never published, and it can be deleted at any time.
 - `--readiness` and `--prelaunch` now block a page that shows a sample price of a look whose `data-sample` mark was deleted: a dish of the menu at `0,00 €`, or a `00 €`, `000 €` or `000.000 €` anywhere. Real amounts such as `10,00 €` and texts that mention `0,00 €` are not reported.
+- The day sign of the `hospitality` look kept the old hours after `opening_hours` changed, while the JSON-LD and `llms.txt` showed the new ones. The look now writes a marker; so it does with the address (`hospitality`, `clinic`) and with the label that a screen reader says for the large phone (`local-service`). A site already made keeps its fixed text until the marker is put in.
 
 ## [2.3.0] - 2026-12-25
 

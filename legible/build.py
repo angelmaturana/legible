@@ -277,7 +277,7 @@ def replace_placeholders_in_content(content, html_replacements, json_replacement
 RESERVED_MARKERS = frozenset((
     'lang og_locale in_language location whatsapp_link whatsapp_base phone_digits year og_image_width og_image_height '
     'logo_header_width logo_header_height logo_footer_width logo_footer_height '
-    'address llms_details postal_address opening_hours_spec '
+    'address llms_details postal_address opening_hours_spec opening_week '
     'page_title page_description page_url page_updated '
     'nav footer_nav legal_nav legal_footer_nav contact_methods footer_contact whatsapp_float llms_pages '
     'title description robots canonical og_url jsonld header content footer').split())
@@ -362,7 +362,9 @@ def _site_values(site):
     structured = {'{{postal_address}}': business.postal_address(config),
                   '{{opening_hours_spec}}': business.opening_hours_spec(periods)}
     generated_html = {'{{opening_hours}}': business.opening_hours_html(periods, site.lang, show_closed,
-                                                                             site.ui['closed'])}
+                                                                             site.ui['closed']),
+                      '{{opening_week}}': business.opening_week_html(periods, site.lang, show_closed,
+                                                                     site.ui['closed'])}
     return SimpleNamespace(derived=derived, og_problem=og_problem, logo_problem=logo_problem,
                            structured=structured, generated_html=generated_html)
 
@@ -860,7 +862,8 @@ class _PageWriter:
         if '{{contact_email}}' in content and not self.html_replacements.get('{{contact_email}}'):
             raise BuildError(f'page {page_rel}: uses {{{{contact_email}}}} but "contact_email" in src/data/site.json is empty. '
                              f'Write the email in site.json, or take the marker out of the page.')
-        for marker, source in (('{{address}}', '"street_address"'), ('{{opening_hours}}', '"opening_hours"')):
+        for marker, source in (('{{address}}', '"street_address"'), ('{{opening_hours}}', '"opening_hours"'),
+                               ('{{opening_week}}', '"opening_hours"')):
             if marker in content and not self.html_replacements.get(marker):
                 raise BuildError(f'page {page_rel}: uses {marker} but {source} in src/data/site.json is empty. '
                                  f'Write it in site.json, or take the marker out of the page.')
