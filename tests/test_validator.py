@@ -169,6 +169,51 @@ class TestPrelaunch(FixtureProject):
         self.assertIn('generated occurrences:', legal_finding[1])
         self.assertEqual(check_site._prelaunch_severity(legal_finding), 'blocking')
 
+    def test_the_letters_of_the_example_country_in_a_text_are_not_a_finding(self):
+        fixtures.make_project(self.root, site={'country_code': 'ES'})
+        fixtures.write(self.root, 'src/pages/historia/index.html',
+                       fixtures.page('Historia del siglo XX', '<p>Un oficio del siglo XX, en talla XXL.</p>'))
+        findings = self.findings()
+        self.assertIn('siglo XX', (self.root / 'dist' / 'historia' / 'index.html').read_text(encoding='utf-8'))
+        self.assertEqual(findings, [])
+
+    def test_the_example_country_in_site_json_is_reported_and_a_text_does_not_make_it_block(self):
+        fixtures.make_project(self.root, site={'country_code': 'XX'})
+        fixtures.write(self.root, 'src/pages/historia/index.html',
+                       fixtures.page('Historia', '<p>Un oficio del siglo XX.</p>'))
+        findings = self.findings()
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0][0], 'src/data/site.json')
+        self.assertIn('location field(s) "country_code"', findings[0][1])
+        self.assertEqual(check_site.prelaunch_severity(findings[0]), 'conditional')
+
+    def test_the_example_country_published_in_the_json_ld_blocks(self):
+        for country in ('XX', {'@type': 'Country', 'name': 'XX'}):
+            with self.subTest(country=country):
+                fixtures.make_project(self.root, site={'country_code': 'ES'})
+                out = self.build()
+                node = {'@context': 'https://schema.org', '@graph': [
+                    {'@type': 'Place', 'address': {'@type': 'PostalAddress', 'addressCountry': country}}]}
+                home = out / 'index.html'
+                home.write_text(home.read_text(encoding='utf-8').replace(
+                    '</head>', f'<script type="application/ld+json">{json.dumps(node)}</script></head>'),
+                    encoding='utf-8')
+                findings = check_site.prelaunch_findings(self.root, out)
+                self.assertEqual(len(findings), 1)
+                self.assertIn('example value for "country_code" (in index.html)', findings[0][1])
+                self.assertEqual(check_site.prelaunch_severity(findings[0]), 'blocking')
+
+    def test_every_other_example_value_is_still_found_in_the_output(self):
+        for key, sample in check_site.SAMPLE_VALUES.items():
+            if key == 'country_code':
+                continue
+            with self.subTest(key=key):
+                fixtures.make_project(self.root)
+                fixtures.write(self.root, 'src/pages/historia/index.html',
+                               fixtures.page('Historia', f'<p>Texto con {sample} dentro.</p>'))
+                out = self.build()
+                self.assertIn(key, [item[3] for item in check_site._prelaunch_output(out)])
+
     def test_sample_copy_on_a_public_example_page_and_contact_page_blocks(self):
         fixtures.write(self.root, 'src/pages/example/index.html',
                        fixtures.page('Example page', '<!-- SAMPLE COPY: reusable example -->'))
