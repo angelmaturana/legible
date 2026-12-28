@@ -14,6 +14,7 @@ import os
 import sys
 from pathlib import Path
 
+import accessibility
 import build as build_engine
 import check_site
 import legal_review
@@ -54,13 +55,15 @@ def _is_pending_legal_finding(finding, pending):
 
 
 def _prelaunch_groups(findings):
-    grouped = {'identity': [], 'commercial': [], 'content': [], 'legal': [], 'optional': []}
+    grouped = {'identity': [], 'commercial': [], 'content': [], 'legal': [], 'accessibility': [], 'optional': []}
     for finding in findings:
         file, message, _action = finding[:3]
         severity = check_site.prelaunch_severity(finding)
         item = {'file': file, 'message': message, 'action': _action, 'severity': severity}
         if severity == 'optional':
             grouped['optional'].append(item)
+        elif message.startswith(accessibility.PREFIXES):
+            grouped['accessibility'].append(item)
         elif file == 'src/data/site.json' and (
                 'no real email or phone is configured' in message
                 or 'contact_email' in message or 'phone_e164' in message):
@@ -76,14 +79,17 @@ def _prelaunch_groups(findings):
 
 def _legal_actions(inventory):
     actions = [inventory['identity_notice']] if inventory.get('identity_notice') else []
+    to_review = {}  # a page that holds several legal texts is one task
     for page in inventory['pages']:
         review = page['review']
         if review in ('pending', 'not recorded', 'missing page') or review.startswith('invalid status:'):
-            actions.append({
-                'file': page['file'],
-                'message': f"{page['label']}: legal applicability/content review is {review}.",
-                'action': 'Complete and review the page if applicable, or record legal_review: not-applicable and keep it unpublished.',
-            })
+            to_review.setdefault((page['file'], review), []).append(page['label'])
+    for (file, review), labels in to_review.items():
+        actions.append({
+            'file': file,
+            'message': f"{', '.join(labels)}: legal applicability/content review is {review}.",
+            'action': 'Complete and review the page if applicable, or record legal_review: not-applicable and keep it unpublished.',
+        })
     unnamed = [channel['label'] for channel in inventory.get('channels', []) if not channel['named_in_privacy_policy']]
     if unnamed:
         actions.append({
@@ -139,7 +145,7 @@ def create_readiness_report(root, out_dir=None, site_url_override=None, strict=F
                   'sizes': {}, 'images': {}, 'warnings': [], 'errors': []},
         'validation': {'status': 'NOT RUN', 'errors': [], 'warnings': []},
         'seo': {'status': 'NOT RUN', 'errors': [], 'warnings': []},
-        'accessibility': {'status': 'NOT RUN', 'errors': [], 'review_notes': [],
+        'accessibility': {'status': 'NOT RUN', 'errors': [], 'review_notes': [], 'findings': [],
                           'scope': 'Automated stylesheet checks only; not a full WCAG conformance audit.'},
         'publication': {'status': 'NOT RUN', 'counts': {'blocking': 0, 'conditional': 0, 'optional': 0},
                         'findings': []},
@@ -206,7 +212,7 @@ def create_readiness_report(root, out_dir=None, site_url_override=None, strict=F
             report['build']['errors'] = [str(exc)]
 
     findings = []
-    grouped = {'identity': [], 'commercial': [], 'content': [], 'legal': [], 'optional': []}
+    grouped = {'identity': [], 'commercial': [], 'content': [], 'legal': [], 'accessibility': [], 'optional': []}
     legal_inventory_data = None
     try:
         legal_inventory_data = legal_review.legal_inventory(root)
@@ -285,6 +291,9 @@ def create_readiness_report(root, out_dir=None, site_url_override=None, strict=F
             report['commercial'] = {'status': group_status(grouped['commercial']), 'findings': grouped['commercial']}
             report['content'] = {'status': group_status(grouped['content']), 'findings': grouped['content']}
             report['optional'] = grouped['optional']
+            report['accessibility']['findings'] = grouped['accessibility']
+            if grouped['accessibility'] and report['accessibility']['status'] == 'PASS':
+                report['accessibility']['status'] = 'REVIEW'
             # Legal source placeholders/identity tasks from prelaunch are presented with the legal inventory.
             if grouped['legal']:
                 report['legal']['findings'].extend(grouped['legal'])
@@ -426,7 +435,7 @@ def _legal_section(report, data, starter):
     pages = legal['pages']
     report.section('LEGAL PAGES')
     if starter:
-        published = sum(1 for page in pages if page['published'])
+        published = len({page['file'] for page in pages if page['published']})
         report.check('Local preview', 'NO BLOCKER — ' + (
             f'{published} legal page(s) published; review below' if published
             else 'legal pages remain unpublished drafts' if any(page['exists'] for page in pages)
@@ -470,6 +479,7 @@ def _findings_sections(report, data, starter):
     section('SEO / SITE INTEGRITY ERRORS', data['seo']['errors'], KO)
     section('ACCESSIBILITY ERRORS', data['accessibility']['errors'], KO)
     section('ACCESSIBILITY VISUAL REVIEW NOTES', as_items(data['accessibility']['review_notes'], 'css/site.css'))
+    section('ACCESSIBILITY TASKS', data['accessibility']['findings'])
     legal_tasks = data['legal']['findings']
     if starter:
         # What the preview publishes that is not the owner's yet: base residue, provisional or wrong-size brand
@@ -522,7 +532,10 @@ def format_readiness_report(data, exit_code=None, allow_not_ready=False):
     _notes_section(report, data, starter, allow_not_ready and data['status'] == 'NOT READY' and exit_code == 0)
 
     if starter:
-        technical_ok = all(data[key]['status'] == 'PASS' for key in ('build', 'validation', 'seo', 'accessibility'))
+        # The accessibility tasks of the stylesheet are for the owner to review: like the content tasks, they do not
+        # make the preview fail.
+        technical_ok = all(data[key]['status'] == 'PASS' for key in ('build', 'validation', 'seo')) and (
+            data['accessibility']['status'] != 'FAIL' and not data['accessibility']['review_notes'])
         status = WARN if technical_ok else KO
         result = ('LEGIBLE PREVIEW READY — PUBLICATION PENDING' if technical_ok
                   else 'LEGIBLE PREVIEW NEEDS ATTENTION')

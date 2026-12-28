@@ -32,6 +32,7 @@ from common import (BuildError, env_enabled, fail, get_git_info, load_site_confi
                     srcset_urls)
 from reporting import KO, OK, Report, REPORT_BANNER, WARN
 import accessibility
+import fixed_facts
 import layouts
 import legal_review
 import page_load
@@ -1431,6 +1432,50 @@ def _prelaunch_thin(root, config, out):
 # A photograph nobody has replaced yet: the social image used as a picture, or the alt text of a catalogue stand-in.
 _STAND_IN = re.compile(r'<img\b(?=[^<>]*(?:\bsrc="/images/og-image\.jpg"|\balt="(?:Stand-in image|Imagen provisional)))[^<>]*>')
 _SAMPLE_PHONE = re.compile(r'\b900 000 000\b')
+# The prices the looks carry until the owner gives the real ones. "00 €", "000 €" and "000.000 €" are not a way to write
+# any amount; "0,00 €" is (a fee, an article), so it only counts as the price of a dish. Never the end of "10,00 €".
+_NOT_AN_AMOUNT = re.compile(r"(?<![\d.,:'’])(?<!\d\s)0{2,3}(?:\.000)*\s?€")
+_ZERO_PRICE = re.compile(r"(?<![\d.,:'’])(?<!\d\s)0,00\s?€")
+
+
+class _SamplePrices(HTMLParser):
+    """The sample prices of a page source that no `data-sample`, on their element or around it, reports already."""
+
+    def __init__(self, source):
+        super().__init__()
+        self.open = []  # (tag, inside data-sample or code that is not shown, inside the line of a dish)
+        self.found = []
+        self.feed(source)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        if tag in VOID:
+            return
+        attrs = dict(attrs)
+        _tag, skipped, dish = self.open[-1] if self.open else ('', False, False)
+        self.open.append((tag, skipped or 'data-sample' in attrs or tag in ('script', 'style', 'template'),
+                          dish or 'ho-dish' in (attrs.get('class') or '').split()))
+
+    def handle_startendtag(self, tag, attrs):
+        pass
+
+    def handle_endtag(self, tag):
+        for index in range(len(self.open) - 1, -1, -1):
+            if self.open[index][0] == tag:
+                del self.open[index:]
+                return
+
+    def handle_data(self, data):
+        _tag, skipped, dish = self.open[-1] if self.open else ('', False, False)
+        if skipped:
+            return
+        self.found += _NOT_AN_AMOUNT.findall(data) + (_ZERO_PRICE.findall(data) if dish else [])
+
+
+def _sample_price_finding(rel, prices):
+    shown = ', '.join(f'"{price}"' for price in dict.fromkeys(' '.join(price.split()) for price in prices))
+    return (rel, f'{len(prices)} sample price(s) of a look shown as if they were real: {shown}',
+            'write the confirmed price, or take the element out')
 
 
 def _sample_names(source):
@@ -1459,7 +1504,8 @@ def _prelaunch_pages(root, out=None):
         sample_facts = len(re.findall(r'<[a-z][^<>]*\sdata-sample\b', source))
         stand_ins = len(_STAND_IN.findall(source))
         phone = _SAMPLE_PHONE.search(re.sub(r'<[a-z][^<>]*\sdata-sample\b[^<>]*>[^<]*', '', source))
-        if '<!-- SAMPLE COPY' not in source and not sample_facts and not stand_ins and not phone:
+        prices = _SamplePrices(source).found
+        if not ('<!-- SAMPLE COPY' in source or sample_facts or stand_ins or phone or prices):
             continue
         rel = str(page.relative_to(root))
         output_rel = page.relative_to(pages_root)
@@ -1479,10 +1525,35 @@ def _prelaunch_pages(root, out=None):
         if phone:
             found.append((rel, 'the page shows the sample phone 900 000 000 as if it were real',
                           'write the owner\'s number with a tel: link, or take the element out'))
+        if prices:
+            found.append(_sample_price_finding(rel, prices))
         if '<!-- SAMPLE COPY' in source:
             found.append((rel, 'the page still contains the <!-- SAMPLE COPY --> comment and is included in the built output',
                           'replace the sample text with real content and delete the comment, or exclude the page from publication'))
     return found
+
+
+def _publishes_country(path, sample):
+    """Whether the JSON-LD of a built page has `sample` as its `addressCountry` (a code or a Country with a name)."""
+    for data, error in parse_page(path).ld_docs:
+        if error is not None:
+            continue
+        for node in walk_nodes(data):
+            country = node.get('addressCountry')
+            if sample in (country, _get(country, 'name')):
+                return True
+    return False
+
+
+def _sample_keys_in(path, text):
+    """The `site.json` keys whose example value is in one built file.
+
+    The example country, "XX", is also ordinary text ("siglo XX", "talla XXL"): only `addressCountry` counts.
+    """
+    keys = [key for key, sample in SAMPLE_VALUES.items() if key != 'country_code' and sample in text]
+    if path.suffix == '.html' and _publishes_country(path, SAMPLE_VALUES['country_code']):
+        keys.append('country_code')
+    return keys
 
 
 def _prelaunch_output(out):
@@ -1491,9 +1562,8 @@ def _prelaunch_output(out):
     for path in sorted(p for p in out.rglob('*') if p.is_file() and p.suffix in ('.html', '.txt', '.xml')):
         text = read_text(path)
         rel = str(path.relative_to(out))
-        for key, sample in SAMPLE_VALUES.items():
-            if sample and sample in text:
-                where.setdefault((key, sample), []).append(rel)
+        for key in _sample_keys_in(path, text):
+            where.setdefault((key, SAMPLE_VALUES[key]), []).append(rel)
         if path.suffix == '.html':
             visible = re.sub(r'<[^>]+>', ' ', _NOT_VISIBLE.sub(' ', text))
             for match in sorted(set(_PENDING_TEXT.findall(visible))):
@@ -1623,6 +1693,20 @@ def _prelaunch_page_load(root, out, site_url_override=None):
     return page_load.findings(root, out, site_url)
 
 
+def _prelaunch_fixed_facts(root, out):
+    """Hours, address and phone that a page states differently from site.json. Wrong hours are the build's error."""
+    try:
+        return fixed_facts.findings(root, out, load_site_config(root))
+    except BuildError:
+        return []
+
+
+def _prelaunch_stylesheet(root):
+    """What the contrast audit cannot see in the source stylesheet. A missing one already stops the build."""
+    css_file = Path(root) / 'src' / 'css' / 'site.css'
+    return accessibility.stylesheet_findings(read_text(css_file)) if css_file.is_file() else []
+
+
 def prelaunch_severity(finding):
     """Classify a finding without changing the stable public (file, message, action) tuple shape."""
     file, message, _action = finding
@@ -1630,7 +1714,7 @@ def prelaunch_severity(finding):
         return 'optional'
     if message.startswith('thin content:'):
         return 'conditional'
-    if message.startswith((*page_load.PREFIXES, social.UNUSED_CARD)):
+    if message.startswith((*page_load.PREFIXES, *accessibility.PREFIXES, fixed_facts.STALE, social.UNUSED_CARD)):
         return 'conditional'
     if message.startswith('brand file size:') or 'is a provisional logo made by design.py logo' in message:
         return 'conditional'
@@ -1689,6 +1773,7 @@ def prelaunch_findings(root, out, site_url_override=None):
     root, out = Path(root), Path(out)
     url_given = bool(site_url_override or os.environ.get('SITE_URL'))
     found = _prelaunch_site_json(root, url_given, site_url_override) + _prelaunch_pages(root, out) + _prelaunch_brand(root)
+    found += _prelaunch_stylesheet(root)
     found += _prelaunch_social(root)
     incomplete = _incomplete_output_finding(out)
     if incomplete:
@@ -1698,6 +1783,7 @@ def prelaunch_findings(root, out, site_url_override=None):
     found += _prelaunch_thin(root, load_site_config(root), out)
     found += _prelaunch_entity_name(out)
     found += _prelaunch_page_load(root, out, site_url_override)
+    found += _prelaunch_fixed_facts(root, out)
 
     # Generated occurrences are evidence for their source-level task, not additional tasks.
     for output_file, message, action, key in _prelaunch_output(out):

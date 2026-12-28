@@ -6,12 +6,23 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ### Added
 
+- `{{opening_week}}`: the seven days of a door sign as list items, written on every build from `opening_hours`. A day that no period covers and that `opening_hours_closed` does not confirm as closed is a blocking task of the prepublication audit.
+- `--readiness` and `--prelaunch` list, as conditional tasks, what a page made with an earlier look still holds as fixed text and `site.json` no longer says: the hours of the day sign, the address and the spoken label of the large phone. They never make a build fail; each task says which marker to write instead.
+- `--readiness` and `--prelaunch` list, as conditional tasks, each colour written outside `:root` in `src/css/site.css`, which the contrast audit cannot see, and every rule that removes the focus outline (`outline: none` or `0`), with the selector and the line. They never make a build fail, not even with `--strict`; a site that has one goes from `READY` to `READY WITH REVIEW` and its accessibility from `PASS` to `REVIEW`. `--format json` gains `findings` inside `accessibility`.
 - A page can have its own social card: `type` (`website` or `article`), `published`, `image` (JPEG or PNG) and `image_alt` in its front matter, with the markers `{{page_type}}`, `{{page_image}}`, `{{page_image_type}}`, `{{page_image_width}}`, `{{page_image_height}}`, `{{page_image_alt}}` and `{{article_dates}}`. Without the keys nothing changes. A site that keeps its `src/layout.html` builds as before; to use them, copy the lines of "Social card of a page" in `DOCUMENTATION.md`. The readiness report says so, as a conditional task, when a page declares a card that the layout does not publish.
 - The validator warns when `og:image` declares a size that is not the one of the file, and checks the size of the image of every page that has its own.
 
 ### Changed
 
 - `new_page.py` writes `type: article` and `published` in the front matter of an article, so it is no longer shared as a `website`.
+
+### Fixed
+
+- `--readiness` and `--prelaunch` no longer block a site because a text contains "XX", such as "siglo XX" or "talla XXL". The example country is now looked for only in `country_code` of `site.json` and in `addressCountry` of the published JSON-LD.
+- Optimising a large PNG is two to nine times faster, with the same result byte for byte, and a PNG that has not changed since the last build is not processed again. Its result is kept in `.legible-cache/`, in the project root: Git ignores the folder, it is never published, and it can be deleted at any time.
+- `--readiness` and `--prelaunch` now block a page that shows a sample price of a look whose `data-sample` mark was deleted: a dish of the menu at `0,00 €`, or a `00 €`, `000 €` or `000.000 €` anywhere. Real amounts such as `10,00 €` and texts that mention `0,00 €` are not reported.
+- The day sign of the `hospitality` look kept the old hours after `opening_hours` changed, while the JSON-LD and `llms.txt` showed the new ones. The look now writes a marker; so it does with the address (`hospitality`, `clinic`) and with the label that a screen reader says for the large phone (`local-service`). A site already made keeps its fixed text until the marker is put in.
+- One page can hold the legal notice, the privacy policy and the cookie policy: `legal_page` takes several kinds separated by commas (`legal_page: legal-notice, privacy-policy, cookie-policy`). The page counts for each one, and the check that the privacy policy names WhatsApp and other third-party channels reads it. Before, the other two were reported as missing.
 
 ## [2.3.0] - 2026-12-25
 

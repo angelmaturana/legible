@@ -32,6 +32,7 @@ from social import read_jpeg_size
 # --------------------------------------------------------------------------- 1. configuration: languages, interface texts and the Site object
 
 TEXT_STATIC_SUFFIXES = {'.txt', '.xml', '.json', '.html', '.css', '.js', '.webmanifest'}
+PNG_CACHE_DIR = '.legible-cache'  # results of earlier builds, in the project root: never in src/ nor in dist/
 
 # language -> (html lang, og:locale, inLanguage); add a row here and an entry in UI below to support another language.
 LANGUAGES = {'en': ('en', 'en_US', 'en-US'), 'es': ('es', 'es_ES', 'es-ES')}
@@ -277,7 +278,7 @@ def replace_placeholders_in_content(content, html_replacements, json_replacement
 RESERVED_MARKERS = frozenset((
     'lang og_locale in_language location whatsapp_link whatsapp_base phone_digits year og_image_width og_image_height '
     'logo_header_width logo_header_height logo_footer_width logo_footer_height '
-    'address llms_details postal_address opening_hours_spec '
+    'address llms_details postal_address opening_hours_spec opening_week '
     'page_title page_description page_url page_updated '
     'page_type page_image page_image_type page_image_width page_image_height page_image_alt article_dates '
     'nav footer_nav legal_nav legal_footer_nav contact_methods footer_contact whatsapp_float llms_pages '
@@ -363,7 +364,9 @@ def _site_values(site):
     structured = {'{{postal_address}}': business.postal_address(config),
                   '{{opening_hours_spec}}': business.opening_hours_spec(periods)}
     generated_html = {'{{opening_hours}}': business.opening_hours_html(periods, site.lang, show_closed,
-                                                                             site.ui['closed'])}
+                                                                             site.ui['closed']),
+                      '{{opening_week}}': business.opening_week_html(periods, site.lang, show_closed,
+                                                                     site.ui['closed'])}
     return SimpleNamespace(derived=derived, og_problem=og_problem, logo_problem=logo_problem,
                            structured=structured, generated_html=generated_html)
 
@@ -805,7 +808,8 @@ class _PageWriter:
         if '{{contact_email}}' in content and not self.html_replacements.get('{{contact_email}}'):
             raise BuildError(f'page {page_rel}: uses {{{{contact_email}}}} but "contact_email" in src/data/site.json is empty. '
                              f'Write the email in site.json, or take the marker out of the page.')
-        for marker, source in (('{{address}}', '"street_address"'), ('{{opening_hours}}', '"opening_hours"')):
+        for marker, source in (('{{address}}', '"street_address"'), ('{{opening_hours}}', '"opening_hours"'),
+                               ('{{opening_week}}', '"opening_hours"')):
             if marker in content and not self.html_replacements.get(marker):
                 raise BuildError(f'page {page_rel}: uses {marker} but {source} in src/data/site.json is empty. '
                                  f'Write it in site.json, or take the marker out of the page.')
@@ -1309,12 +1313,12 @@ def _empty_output(out):
     out.mkdir(parents=True, exist_ok=True)
 
 
-def _copy_static_file(p, target, image_report, relative):
+def _copy_static_file(p, target, image_report, relative, png_cache):
     target.parent.mkdir(parents=True, exist_ok=True)
     if p.suffix.lower() in TEXT_STATIC_SUFFIXES:
         write_text(target, read_text(p))  # text files leave with LF even if the source has CRLF
     elif p.suffix.lower() in image_optimizer.IMAGE_SUFFIXES:
-        image_optimizer.optimize_static_file(p, target, image_report, relative.as_posix())
+        image_optimizer.optimize_static_file(p, target, image_report, relative.as_posix(), png_cache)
     else:
         target.write_bytes(p.read_bytes())
 
@@ -1334,20 +1338,23 @@ def _write_css(root, out, minify):
 def _prepare_output(root, out, minify):
     """Empty the output folder, copy src/static/ (optimising PNG/JPEG/WebP/SVG) and write CSS.
 
-    Source assets are read-only: only files in the destination tree are optimised. Returns CSS sizes and the
-    image optimisation report.
+    Source assets are read-only: only files in the destination tree are optimised. A PNG that an earlier build
+    already processed comes from the cache in PNG_CACHE_DIR. Returns CSS sizes and the image
+    optimisation report.
     """
     check_out_dir(out, root)
     static_src = root / 'src' / 'static'
     _check_static_tree(root, static_src)
     _empty_output(out)
     image_report = image_optimizer.ImageReport()
+    png_cache = image_optimizer.PngCache(root / PNG_CACHE_DIR)
     for p in static_src.rglob('*'):
         if p.is_symlink():
             raise _static_symlink_error(p, root)
         if p.is_file():
             relative = p.relative_to(static_src)
-            _copy_static_file(p, out / relative, image_report, relative)
+            _copy_static_file(p, out / relative, image_report, relative, png_cache)
+    png_cache.prune()
     css_size_before, css_size_after = _write_css(root, out, minify)
     return css_size_before, css_size_after, image_report
 
