@@ -36,6 +36,7 @@ import fixed_facts
 import layouts
 import legal_review
 import page_load
+import social
 
 REPO = Path(__file__).resolve().parent.parent
 OUT_DEFAULT = REPO / 'dist'
@@ -529,9 +530,17 @@ def _social_tags(ctx):
         W(f'unrecognised twitter:card: {p.metas["twitter:card"]}')
 
 
+def _og_image_file(ctx):
+    """The published file behind og:image, or None when it is on another host."""
+    og_img = ctx.p.metas.get('og:image', '')
+    return resolve_internal(og_img, ctx.out, ctx.site_url)[0] if og_img.startswith(ctx.site_url) else None
+
+
 def _og_image_size(ctx):
     W, p = ctx.W, ctx.p
-    if ctx.rel_file == 'index.html' and 'og:image:width' in p.metas:  # the layout is shared: reported once
+    own_image = p.metas.get('og:image') not in (None, ctx.site_url + social.DEFAULT_IMAGE)
+    # The general image is the same on every page: reported once, on the home page.
+    if (ctx.rel_file == 'index.html' or own_image) and 'og:image:width' in p.metas:
         try:
             og_w, og_h = int(p.metas['og:image:width']), int(p.metas.get('og:image:height', ''))
         except ValueError:
@@ -541,14 +550,18 @@ def _og_image_size(ctx):
               'og-image.jpg (see the build warning)')
         elif og_w < OG_IMAGE_MIN_WIDTH or abs(og_w / og_h - OG_IMAGE_RATIO) > OG_IMAGE_RATIO_TOLERANCE:
             W(f'og:image is {og_w}x{og_h}: use at least {OG_IMAGE_MIN_WIDTH} px wide and a 1.91:1 ratio (1200x630)')
+        else:
+            file = _og_image_file(ctx)
+            real = social.image_size(file) if file is not None else None
+            if real and real != (og_w, og_h):
+                W(f'og:image declares {og_w}x{og_h}, but the file is {real[0]}x{real[1]}: '
+                  f'{p.metas["og:image"]}')
 
 
 def _og_image_exists(ctx):
-    og_img = ctx.p.metas.get('og:image', '')
-    if og_img.startswith(ctx.site_url):
-        t, _, _ = resolve_internal(og_img, ctx.out, ctx.site_url)
-        if t is not None and not t.exists():
-            ctx.E(f'og:image does not exist in the output: {og_img}')
+    file = _og_image_file(ctx)
+    if file is not None and not file.exists():
+        ctx.E(f'og:image does not exist in the output: {ctx.p.metas["og:image"]}')
 
 
 def rules_social(ctx):
@@ -1591,12 +1604,6 @@ def _ico_sizes(data):
     return sizes
 
 
-def _png_size(data):
-    if len(data) < 24 or data[:8] != b'\x89PNG\r\n\x1a\n' or data[12:16] != b'IHDR':
-        return None
-    return int.from_bytes(data[16:20], 'big'), int.from_bytes(data[20:24], 'big')
-
-
 def _prelaunch_brand(root):
     """Brand files of the wrong size, and a provisional logo still in place. Conditional: they do not break the
     site, but each one shows in a browser tab, a phone's home screen or the header."""
@@ -1612,7 +1619,7 @@ def _prelaunch_brand(root):
                           'make a multi-size ICO from the logo (see "Starter brand asset contract" in DOCUMENTATION.md)'))
     touch = images / 'images' / 'apple-touch-icon.png'
     if touch.is_file():
-        size = _png_size(touch.read_bytes())
+        size = social.png_size(touch.read_bytes())
         if size != TOUCH_ICON_SIZE:
             shown = f'{size[0]}x{size[1]}' if size else 'not a PNG'
             found.append(('src/static/images/apple-touch-icon.png',
@@ -1623,6 +1630,17 @@ def _prelaunch_brand(root):
         found.append(('src/static/images/logo.svg', 'is a provisional logo made by design.py logo',
                       "replace it with the owner's own logo, or confirm with the owner that this wordmark is the logo"))
     return found
+
+
+def _prelaunch_social(root):
+    """Pages that declare a social card the layout does not publish."""
+    layout = Path(root) / 'src' / 'layout.html'
+    if not layout.is_file():
+        return []
+    fronts = [(page.relative_to(root).as_posix(), legal_review._front_matter(read_text(page)))
+              for page in sorted((Path(root) / 'src' / 'pages').rglob('*.html'))]
+    return social.unused_card(read_text(layout), [(rel, front) for rel, front in fronts
+                                                  if legal_review._is_published(front)])
 
 
 BASE_FINGERPRINTS = Path(__file__).resolve().parent / 'resources' / 'base' / 'fingerprints.json'
@@ -1696,7 +1714,7 @@ def prelaunch_severity(finding):
         return 'optional'
     if message.startswith('thin content:'):
         return 'conditional'
-    if message.startswith((*page_load.PREFIXES, *accessibility.PREFIXES, fixed_facts.STALE)):
+    if message.startswith((*page_load.PREFIXES, *accessibility.PREFIXES, fixed_facts.STALE, social.UNUSED_CARD)):
         return 'conditional'
     if message.startswith('brand file size:') or 'is a provisional logo made by design.py logo' in message:
         return 'conditional'
@@ -1756,6 +1774,7 @@ def prelaunch_findings(root, out, site_url_override=None):
     url_given = bool(site_url_override or os.environ.get('SITE_URL'))
     found = _prelaunch_site_json(root, url_given, site_url_override) + _prelaunch_pages(root, out) + _prelaunch_brand(root)
     found += _prelaunch_stylesheet(root)
+    found += _prelaunch_social(root)
     incomplete = _incomplete_output_finding(out)
     if incomplete:
         found.append(incomplete)

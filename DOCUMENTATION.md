@@ -29,6 +29,7 @@ legible/
   check_site.py      validates dist/ and runs publication, legal or unified readiness reports
   page_load.py       heavy images, scripts and external resources of the built site
   fixed_facts.py     hours, address and phone that a page of a look states differently from site.json
+  social.py          type, image and dates of a page's social card; JPEG and PNG sizes
   minify.py          CSS and HTML minifiers
   dev.py             local server that rebuilds
   run_all.py         tests, build and server
@@ -221,11 +222,11 @@ Write `{{name}}` in a page, a partial, `layout.html`, `entity.json`, `src/static
 
 - **Site texts:** every top-level key of `site.json` whose value is text is a marker. A value that contains `{{` is an error; a key that takes a reserved name or starts with `ui_` is an error.
 - **Derived from the site:** `lang`, `og_locale`, `in_language`, `location` (city and region, only the parts that exist), `whatsapp_link`, `whatsapp_base`, `phone_digits`, `phone_display` (the text, or `+` and the digits), `year`, `og_image_width`, `og_image_height`, `logo_header_width`, `logo_header_height`, `logo_footer_width`, `logo_footer_height` (the logo's `viewBox` proportion fitted in a 295×72 header box and a 240×57 footer box).
-- **Derived from the page:** `page_title`, `page_description`, `page_url` (`site_url` plus the path), `page_updated` (its `updated`; an error naming the page if used and missing).
+- **Derived from the page:** `page_title`, `page_description`, `page_url` (`site_url` plus the path), `page_updated` (its `updated`; an error naming the page if used and missing), and its social card: `page_type`, `page_image` (the full address), `page_image_type`, `page_image_width`, `page_image_height`, `page_image_alt` (see [Social card of a page](#social-card-of-a-page)).
 - **Generated HTML:** `nav`, `footer_nav`, `legal_nav`, `legal_footer_nav` (the complete footer legal navigation, omitted when empty), `contact_methods`, `footer_contact` (address and channels), `whatsapp_float`, `opening_hours`, `opening_week` (seven `<li>`, for a `<ul class="ho-week">`; a day without hours reads "Closed", and stays a sample to confirm unless `opening_hours_closed` is `true`), `llms_pages`, `llms_details` (the "Contact and location" section of `llms.txt`, empty without data). `llms.txt` is written in the site's language like the pages: its headings and labels are interface texts (`ui_llms_*`).
 - **Address:** `address` (one line: street, postal code and city, region; empty without `street_address`), `street_address`, `postal_code`. A page that prints `{{address}}`, `{{opening_hours}}` or `{{opening_week}}` while the data is missing is a build error.
 - **Whole JSON-LD values (only in `entity.json`):** a string that is exactly `{{postal_address}}` or `{{opening_hours_spec}}` becomes an object or a list; without the data the property is left out.
-- **Layout:** `title`, `description`, `robots`, `canonical`, `og_url`, `jsonld`, `header`, `content`, `footer`.
+- **Layout:** `title`, `description`, `robots`, `canonical`, `og_url`, `article_dates`, `jsonld`, `header`, `content`, `footer`.
 - **Interface:** `ui_<key>` (below).
 
 Escaping follows the place: HTML-escaped in a page, a JSON string inside JSON-LD. A marker with no value is a build error. A page that uses `{{contact_email}}` while `contact_email` is empty is also an error.
@@ -242,10 +243,40 @@ A page starts with a block between `---` lines of `key: value` pairs, then its H
 | `robots` | no | `index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1` | A `noindex` page is still public, but stays out of the sitemap and `llms.txt` |
 | `canonical` | no | `auto` | `none` omits the canonical and `og:url` (used by `404.html`) |
 | `active` | no | the page's own menu entry, or its closest parent | Menu link to highlight |
+| `type` | no | `website` | `og:type`: `website` or `article` |
+| `published` | no | | `YYYY-MM-DD`, only with `type: article`: `article:published_time`. `updated` gives `article:modified_time` |
+| `image` | no | `/images/og-image.jpg` | The page's own social image: a JPEG or PNG of `src/static/`, 1200×630, written as `/images/my-page.jpg` |
+| `image_alt` | no | the page's `title` with its own `image`, otherwise `site_name` | `og:image:alt`: what the image shows |
 
 The `updated` date and the JSON-LD `dateModified` must agree; writing `{{page_updated}}` in both makes that automatic.
 
 `publish` accepts only `true` or `false`. It defaults to `true`, so existing sites continue to publish their pages unchanged. Set `publish: false` for a draft or reusable reference that must remain in `src/pages/` but must not be copied to `dist/`. The home page and `404.html` cannot be excluded. This is different from `robots: noindex`: a noindex page is still publicly reachable, while `publish: false` produces no public page at all. The build rejects published navigation, HTML links, canonical/social URLs or JSON-LD page references that point to an excluded route; remove or update those references before building. Excluded pages are omitted from navigation only when the owner removes those entries from `nav`/`legal_nav`; the engine does not silently rewrite menus.
+
+### Social card of a page
+
+A page without `type`, `published`, `image` and `image_alt` shares the general card of the site: `og:type` `website` and `og-image.jpg`. An article with its own image declares:
+
+```text
+type: article
+published: 2026-01-31
+image: /images/my-article.jpg
+image_alt: What the image shows
+```
+
+The build reads the format and the size from the file. It stops, naming the page, when `type` has another value, a date is not `YYYY-MM-DD`, `published` is on a page that is not an article, or the image does not exist, cannot be read or is neither JPEG nor PNG. The validator checks the published page: the image exists, its declared size is the real one and it has the size networks need. `new_page.py` writes `type` and `published` in every article. Write the same date in `published` and in the JSON-LD `datePublished`.
+
+These keys work through `src/layout.html`. A site made before they existed keeps its layout, builds as before and ignores them; the readiness report lists it as a conditional task when a page declares a type or an image that the layout does not publish. To use them, put these lines in its `<head>` in place of the ones with the same `property` or `name`:
+
+```html
+<meta property="og:type" content="{{page_type}}">
+{{article_dates}}
+<meta property="og:image" content="{{page_image}}">
+<meta property="og:image:type" content="{{page_image_type}}">
+<meta property="og:image:width" content="{{page_image_width}}">
+<meta property="og:image:height" content="{{page_image_height}}">
+<meta property="og:image:alt" content="{{page_image_alt}}">
+<meta name="twitter:image" content="{{page_image}}">
+```
 
 ## Guided legal review
 
@@ -314,7 +345,7 @@ Legible does not provide legal advice, certify compliance or replace qualified r
 |---|---|---|
 | `title`, `slug`, `description`, `lead`, `blocks`, `related` | yes | `title` plus ` \| <site_name>` must be 20-60 characters and `description` 70-160, as the validator demands. `slug` is lowercase letters, digits and hyphens, never `index` or `404`. `lead` is the sentence under the title. `related` is a list of `{"text", "url"}` internal links, shown under "Keep reading" |
 | `section` | no | A folder under `src/pages/` (also `--section`, which wins). The page goes to `/<section>/<slug>/` and into that section's index. Without it, to `/<slug>/` |
-| `kind` | no | `page` (default) or `article`. An article adds `Article` JSON-LD and a visible date |
+| `kind` | no | `page` (default) or `article`. An article adds `Article` JSON-LD, a visible date, and `type: article` and `published` in the front matter |
 | `published` | no | `YYYY-MM-DD`; only with `article`, default today, never later than the run date. `--date` replaces today as the run date and as `updated` |
 | `eyebrow`, `short_title` | no | The small text above the title (default: the section's name) and the last crumb of the breadcrumb (default: the title) |
 
@@ -381,7 +412,7 @@ Every page the base ships, and every page an adapted site adds by copying `examp
 
 | Area | Errors | Warnings |
 |---|---|---|
-| Metadata | missing `lang`, viewport, `title`, description or `robots`; non-HTTPS or mismatched canonical; `og:url` ≠ canonical; missing `og:image` file; the 404 with a canonical or `og:url` | title/description out of range; missing `og:*`/`twitter:*`; `og:title` ≠ `<title>`; missing `og:image:alt`; `og:image` under 1200 px wide or off the 1.91:1 ratio; unusual `lang`/`og:locale`/`twitter:card` |
+| Metadata | missing `lang`, viewport, `title`, description or `robots`; non-HTTPS or mismatched canonical; `og:url` ≠ canonical; missing `og:image` file; the 404 with a canonical or `og:url` | title/description out of range; missing `og:*`/`twitter:*`; `og:title` ≠ `<title>`; missing `og:image:alt`; `og:image` under 1200 px wide or off the 1.91:1 ratio, or with a declared size that is not the file's; unusual `lang`/`og:locale`/`twitter:card` |
 | Structure | not exactly one `h1`; empty heading | first heading not `h1`; skipped level; fewer than 250 words in `<main>` of an indexable page (120 on the home page) |
 | Images | `<img>` without `alt` | `alt` over 125 characters; missing `width`/`height`; `<img>` without `src`/`srcset` |
 | Links | broken internal link, anchor or resource; missing trailing slash; malformed `mailto:`/`tel:`; empty `href`; internal link using `http://` | external `http://` link; relative link; `target="_blank"` without `rel="noopener"`/`"noreferrer"`; no contextual inbound link |
@@ -561,7 +592,7 @@ This audit guarantees only the known colour relationships represented in the des
 ## Brand and design notes
 
 - **Logo:** the starter site has one `src/static/images/logo.svg`, used in the header, footer and Schema.org `logo`. It retains its vector paths, viewBox, transparent background and intrinsic ratio. The optimiser removes only insignificant XML formatting whitespace; it does not rewrite path coordinates, attributes, CSS, comments or textual content. `--logo-ratio` in `:root` is the displayed logo's width/height and `.brand-logo` / `.footer-logo img` read it. Applying a theme never modifies this file or any other brand asset.
-- **Social image:** `src/static/images/og-image.jpg` is JPEG at 1200×630 (the 1.91:1 ratio social networks crop to); the build reads its dimensions from JPEG SOF markers without decoding it. **`apple-touch-icon.png`** is 180×180; **`favicon.ico`** is at the static root and carries 16, 32 and 48 px. Open Graph declares `image/jpeg`. If the JPEG is missing or unreadable, the build warns and leaves `{{og_image_width}}`/`{{og_image_height}}` empty instead of guessing.
+- **Social image:** `src/static/images/og-image.jpg` is JPEG at 1200×630 (the 1.91:1 ratio social networks crop to); the build reads its dimensions from JPEG SOF markers without decoding it. **`apple-touch-icon.png`** is 180×180; **`favicon.ico`** is at the static root and carries 16, 32 and 48 px. Open Graph declares `image/jpeg`. A page can have its own image, JPEG or PNG: see [Social card of a page](#social-card-of-a-page). If the JPEG is missing or unreadable, the build warns and leaves `{{og_image_width}}`/`{{og_image_height}}` empty instead of guessing.
 - **Static image optimisation:** see [Lossless image optimisation](#lossless-image-optimisation) and [`docs/IMAGE_OPTIMIZER.md`](docs/IMAGE_OPTIMIZER.md).
 - **Light themes:** nine ship in the catalogue (`orchard`, `desk`, `sticker`, `atelier`, `coast`, `swiss`, `mediterranean`, `estate`, `play`); `terminal`, `cobalt` and `noir` are dark. A new palette is expressed by overriding tokens in `:root` (no selector elsewhere sets a colour). `legible/accessibility.py` owns the shared contrast policy and audits every semantic role, including text, states, surfaces, functional controls and translucent overlays. The catalogue tests run that same engine for every theme/composition combination; do not maintain a separate contrast checklist in tests or documentation.
 

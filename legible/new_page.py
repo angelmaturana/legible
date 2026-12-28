@@ -390,7 +390,8 @@ def build_page(ctx, d, m):
     if words < MIN_WORDS:
         ctx.err(f'the page has about {words} words in <main>; indexable pages need at least {MIN_WORDS}')
     front = ('---\ntitle: ' + d['title'] + ' | {{site_name}}\ndescription: ' + d['description']
-             + f'\nupdated: {ctx.today.isoformat()}\n---\n\n')
+             + f'\nupdated: {ctx.today.isoformat()}\n'
+             + (f'type: article\npublished: {m["published"]}\n' if d.get('kind') == 'article' else '') + '---\n\n')
     return front + json_ld(d, m) + '\n\n' + main, words
 
 
