@@ -142,18 +142,24 @@ The theme tool changes CSS tokens and theme metadata only; it never creates, swa
 
 ### Dependency contract
 
-The implementation uses Python 3.10+ standard-library modules only (including `argparse`, `dataclasses`, `os`, `pathlib`, `re`, `struct`, `sys`, `tempfile`, `typing`, `xml.etree.ElementTree` and `zlib`). There is no Pillow, NumPy, OpenCV, pyvips, ImageMagick, `jpegtran`, subprocess or external service. `zlib` provides the DEFLATE primitive required by PNG; all PNG parsing, CRC checking, scanline reconstruction, filter selection and chunk rebuilding are implemented in `legible/images.py`. SVG validation uses the standard-library XML parser; its conservative minifier only removes insignificant formatting whitespace between structural elements.
+The implementation uses Python 3.10+ standard-library modules only (including `argparse`, `dataclasses`, `functools`, `hashlib`, `os`, `pathlib`, `re`, `struct`, `sys`, `tempfile`, `typing`, `xml.etree.ElementTree` and `zlib`). There is no Pillow, NumPy, OpenCV, pyvips, ImageMagick, `jpegtran`, subprocess or external service. `zlib` provides the DEFLATE primitive required by PNG; all PNG parsing, CRC checking, scanline reconstruction, filter selection and chunk rebuilding are implemented in `legible/images.py`. SVG validation uses the standard-library XML parser; its conservative minifier only removes insignificant formatting whitespace between structural elements.
 
 ### Per-format behaviour
 
 | Format | Lossless work performed | What is deliberately not done |
 |---|---|---|
-| PNG | Validates signature, chunk boundaries and CRCs; decompresses the image stream; supports all standard colour types/depths and Adam7; reconstructs scanlines; chooses the lowest-scoring PNG filter per row; tests several level-9 DEFLATE strategies; rebuilds IDAT and CRCs while preserving other chunks/metadata. | No resize, palette quantisation, colour conversion, metadata removal or alpha flattening. |
+| PNG | Validates signature, chunk boundaries and CRCs; decompresses the image stream; supports all standard colour types/depths and Adam7; reconstructs scanlines; chooses the lowest-scoring PNG filter per row; tests several level-9 DEFLATE strategies, dropping each one as soon as it is no shorter than the best; rebuilds IDAT and CRCs while preserving other chunks/metadata. | No resize, palette quantisation, colour conversion, metadata removal or alpha flattening. |
 | JPEG (`.jpg`, `.jpeg`) | Parses marker/scan structure; removes duplicate active DQT/DHT table definitions and bytes after EOI; preserves image scans, quantisation, metadata, ICC profile and orientation information. | No coefficient requantisation, entropy re-encoding or quality reduction. |
 | WebP | Validates RIFF/WebP chunk boundaries and trims bytes outside the declared RIFF extent; keeps image, animation and metadata chunks untouched. | No VP8/VP8L encoding or re-encoding, quality reduction, metadata stripping or dimension change. |
 | SVG | Validates a supported UTF-8 SVG/XML document and removes indentation-only whitespace between structural elements; preserves attributes, geometry, text, styles, comments, namespaces and metadata. | No path simplification, attribute rewriting, coordinate rounding, rasterisation or visual redesign. DTD/entity-based or unsupported documents are left unchanged and reported as skipped. |
 
 **Important limit:** JPEG and WebP payloads are already entropy-compressed formats. Python's standard library does not include JPEG or WebP encoders. A general, meaningful reduction of their pixel payloads without loss would require implementing the full relevant codecs; lowering JPEG/WebP quality would be lossy. Therefore the in-house optimiser performs safe structural compaction for these formats and can legitimately leave a valid file byte-for-byte unchanged. It never claims to have compressed pixel data when it has not. PNG is the format for which the standard library provides a lossless recompression path through DEFLATE.
+
+### Speed and the PNG cache
+
+Rows are filtered with whole-row integer arithmetic instead of byte by byte. A PNG that already has the best filters is compressed once per strategy, not twice.
+
+Every build keeps the result of each PNG in `.legible-cache/`, in the project root, and does not process it again while its bytes stay the same. Each entry is named by the SHA-256 of the image, of `legible/images.py` and of the zlib version, so changing any of them discards it, and a damaged entry is ignored. The build deletes the entries it did not use. The folder carries its own `.gitignore`, is never copied to `dist/` and can be deleted at any time. If it cannot be written, the build works without it. A hosting service that starts every build from a clean clone starts without the cache; there, only the faster processing applies.
 
 ### Safety and reporting
 
@@ -170,7 +176,7 @@ Run the standalone optimiser without modifying source files:
 python3 -B legible/images.py --source src/static --out /tmp/legible-static-optimised
 ```
 
-The regular `python3 legible/build.py --all` invokes the same implementation automatically. The standalone command requires an explicit `--out` destination because it replaces that directory with a clean mirror of the static tree; this prevents an accidental default run from overwriting a complete `dist/` site. The output folder must not be the source folder or a parent/child of it. Tests live in `tests/test_images.py` and cover PNG filters/Adam7/pixel equality, JPEG table deduplication, WebP RIFF boundaries, nested static discovery, original preservation and build integration.
+The regular `python3 legible/build.py --all` invokes the same implementation automatically. The standalone command requires an explicit `--out` destination because it replaces that directory with a clean mirror of the static tree; this prevents an accidental default run from overwriting a complete `dist/` site. The output folder must not be the source folder or a parent/child of it. Tests live in `tests/test_images.py` and cover PNG filters/Adam7/pixel equality, the PNG cache, JPEG table deduplication, WebP RIFF boundaries, nested static discovery, original preservation and build integration.
 
 ## Data model
 
