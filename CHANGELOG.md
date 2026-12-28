@@ -4,6 +4,10 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Fixed
+
+- `--readiness` and `--prelaunch` now block a page that shows a sample price of a look whose `data-sample` mark was deleted: a dish of the menu at `0,00 €`, or a `00 €`, `000 €` or `000.000 €` anywhere. Real amounts such as `10,00 €` and texts that mention `0,00 €` are not reported.
+
 ## [2.3.0] - 2026-12-25
 
 A readiness report that reads well in any log: plain text, what the build saved and the environment variables in use.
