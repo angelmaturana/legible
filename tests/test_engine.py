@@ -1405,6 +1405,12 @@ class TestMinifyHtml(unittest.TestCase):
         self.assertNotIn('\n', inner)
         self.assertLess(len(out), len(src))
 
+    def test_jsonld_text_with_a_closing_script_tag_stays_escaped(self):
+        inner = '{"name":"The \\u003c/script> tag"}'
+        src = '<script type="application/ld+json">' + inner + '</script>'
+        self.assertEqual(self.m(src), src)
+        self.assertEqual(json.loads(inner)['name'], 'The </script> tag')
+
     def test_broken_jsonld_is_untouched(self):
         src = '<script type="application/ld+json">{ broken:   unclosed </script>'
         self.assertEqual(self.m(src), src)

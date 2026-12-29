@@ -170,7 +170,8 @@ def minify_html(html_text: str) -> str:
             return original
         try:
             parsed = json.loads(match.group(1))
-            minified_inner = json.dumps(parsed, ensure_ascii=False, separators=(',', ':'))
+            # `<` stays escaped, as build.py writes it: a text with "</script>" must not close the block.
+            minified_inner = json.dumps(parsed, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
             gt_pos = original.find('>')
             close_pos = original.rfind('</script>')
             if gt_pos != -1 and close_pos != -1:
