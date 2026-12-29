@@ -528,7 +528,7 @@ python3 legible/check_site.py --dir dist
 The same `audit_stylesheet()` is called at three boundaries:
 
 1. **Theme application — `design.py theme NAME`.** It audits the complete candidate stylesheet before staging any source-file change. An inaccessible theme is rejected transactionally; `site.json`, `layout.html` and `site.css` remain untouched.
-2. **Build preflight — `build.py`.** It audits `src/css/site.css` before `_prepare_output()` can clear or create the destination directory. This is mandatory even with `--no-validate`; that flag skips the ordinary site validator only. A failed audit leaves an existing output directory untouched.
+2. **Build preflight — `build.py`.** It audits `src/css/site.css` before anything is written. This is mandatory even with `--no-validate`; that flag skips the ordinary site validator only. A failed audit leaves an existing output directory untouched.
 3. **Generated-site validation — `check_site.py`.** The normal validation path independently audits `dist/css/site.css`, so a manually copied or modified build is covered too. A missing generated stylesheet is an error because accessibility cannot be checked.
 
 #### Tests and limits
