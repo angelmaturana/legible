@@ -4,6 +4,10 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-29
+
+The audit sees colours and focus outlines it used to miss, one page can hold every legal text, and two errors say what to do. A site built with 2.4.0 needs no change, unless it publishes a dish at the sample price `0,00 €`: that now blocks publication.
+
 ### Added
 
 - `--readiness` and `--prelaunch` list, as conditional tasks, each colour written outside `:root` in `src/css/site.css`, which the contrast audit cannot see, and every rule that removes the focus outline (`outline: none` or `0`), with the selector and the line. They never make a build fail, not even with `--strict`; a site that has one goes from `READY` to `READY WITH REVIEW` and its accessibility from `PASS` to `REVIEW`. `--format json` gains `findings` inside `accessibility`.
@@ -12,6 +16,8 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 ### Fixed
 
 - `--readiness` and `--prelaunch` block a page that publishes a dish of the `hospitality` menu at the sample price `0,00 €` after its `data-sample` mark was deleted. Real prices such as `10,00 €`, and `0,00 €` anywhere else, are not reported.
+- The error of a link with an empty `href` names the usual cause, a `{{whatsapp_link}}` without `whatsapp_e164` in `site.json`, and what to do. The validator fails in the same cases as before.
+- A translucent `--bg-header`, or any other surface that has to be opaque, gives one error that asks for an opaque colour, instead of one per pair of colours ("translucent but no backdrop was specified"). The build stops in the same cases as before.
 
 ## [2.4.0] - 2026-12-29
 
@@ -129,7 +135,7 @@ The design release: twelve themes, ten page blueprints and twenty section compos
 - **Breaking:** the colour-accessibility audit now runs before every build, also with `--no-validate`, and stops it before `dist/` is touched when `src/css/site.css` lacks a required token or a required pair fails its WCAG ratio. The 1.0.x base stylesheet fails it: it has no `--whatsapp-icon`, and its `--info-soft` reads at 4.13:1 over the body glow. Add the missing tokens and fix the pairs the report names (see [Upgrading from 1.0.x](docs/COMPATIBILITY.md#upgrading-from-10x)).
 - **Breaking:** the social image is `src/static/images/og-image.jpg`. The build no longer reads `og-image.png`; without the JPEG it emits a warning and leaves `og:image:width`/`og:image:height` empty, which fails `--strict`, `build.py --all` and `build.sh`. Convert the image to a 1200×630 JPEG and point the layout's `og:image` and `twitter:image` and the `image` in `entity.json` at it.
 - **Breaking:** `build.sh` is now a readiness gate (`check_site.py --readiness --minify --strict`). It exits 1 while the project is `NOT READY`, for example with sample values left or in `starter` mode, where 1.0.x finished with a non-blocking pre-launch notice; it also rejects `--no-validate`. Hosts that run it as their build command stop deploying such a project. Resolve the publication tasks, or use `check_site.py --readiness --allow-not-ready` for local work only.
-- **Breaking:** the phone and WhatsApp are separate channels. `phone_e164` now publishes only the phone (`tel:` links and its text); WhatsApp (the floating button, `wa.me` links and `{{whatsapp_link}}`) needs its own `whatsapp_e164`, a number in E.164 or an `https://` link. A site that only had `phone_e164` keeps building but loses its WhatsApp button, and the readiness report asks to confirm it; a `phone_e164` that holds a link stops the build with the migration. Before, a number without WhatsApp published a WhatsApp button that did not work.
+- **Breaking:** the phone and WhatsApp are separate channels. `phone_e164` now publishes only the phone (`tel:` links and its text); WhatsApp (the floating button, `wa.me` links and `{{whatsapp_link}}`) needs its own `whatsapp_e164`, a number in E.164 or an `https://` link. A site that only had `phone_e164` keeps building but loses its WhatsApp button, and the readiness report asks to confirm it, unless a page or a partial of its own links to `{{whatsapp_link}}`: that link is then empty and the validator stops the build until `whatsapp_e164` has a value or the link is removed; a `phone_e164` that holds a link stops the build with the migration. Before, a number without WhatsApp published a WhatsApp button that did not work.
 - **Breaking:** a skipped image optimisation (an invalid or mismatched image file in `src/static/`) is a build warning, so `--strict` builds fail on it. Replace or remove the file the report names.
 - **Breaking:** the build refuses an `--out` folder that already exists inside the project (other than `dist/` and `.dev-dist/`), an output path through a symbolic link, and symbolic links inside `src/pages/` or `src/static/`. Build into a new or external folder and replace links with real files.
 - Unified the `build.sh` and `run_all.py` build step on `check_site.py --readiness`, so the source is built once and the same technical, publication and legal checks feed the final report. `build.sh` remains a build-only deployment gate (no tests or server); `run_all.py` still runs tests and starts the local server, tolerating publication-only blockers for development while preserving technical failures. Preserved `CSS_MINIFY`, `CHECK_STRICT`, `SITE_URL`, and common legacy `build.sh` arguments.
@@ -330,7 +336,8 @@ First development milestone, never tagged (labelled `1.0.0` in earlier copies of
 2. Prefix a breaking change with `**Breaking:**` and say what a site must change.
 3. To release, follow "Releasing a version" in [`CONTRIBUTING.md`](CONTRIBUTING.md#releasing-a-version).
 
-[Unreleased]: https://github.com/angelmaturana/legible/compare/v2.4.0...HEAD
+[Unreleased]: https://github.com/angelmaturana/legible/compare/v2.5.0...HEAD
+[2.5.0]: https://github.com/angelmaturana/legible/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/angelmaturana/legible/compare/v2.3.1...v2.4.0
 [2.3.1]: https://github.com/angelmaturana/legible/compare/v2.3.0...v2.3.1
 [2.3.0]: https://github.com/angelmaturana/legible/compare/v2.2.0...v2.3.0

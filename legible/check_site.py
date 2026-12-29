@@ -965,11 +965,16 @@ def _check_internal(href, pages, out: Path, site_url: str, E):
     return key
 
 
+# The validator reads the finished page, where the marker is gone: it names the usual cause without affirming it.
+EMPTY_HREF = ('link with empty href; if it is the WhatsApp link ({{whatsapp_link}}), the number is missing: '
+              'write it in "whatsapp_e164" of src/data/site.json or remove the link')
+
+
 def _check_href(href, p, pages, out: Path, site_url: str, E, W):
     """Check one link by kind. Returns the target page key for a valid internal link, else None."""
     kind = _classify_href(href, site_url)
     if kind == 'empty':
-        E('link with empty href')
+        E(EMPTY_HREF)
     elif kind == 'mailto':
         _check_mailto(href, E)
     elif kind == 'tel':

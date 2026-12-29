@@ -275,7 +275,7 @@ LD_OPEN = '<script type="application/ld+json">'
 
 SITE_RULES = [
     # --- links
-    ('R61', _main('<a href="">x</a>'), [('E', 'index.html', 'link with empty href')]),
+    ('R61', _main('<a href="">x</a>'), [('E', 'index.html', check_site.EMPTY_HREF)]),
     ('R62', _main('<a href="mailto:bad">x</a>'), [('E', 'index.html', 'malformed mailto: mailto:bad')]),
     ('R63', _main('<a href="tel:abc">x</a>'), [('E', 'index.html', 'malformed tel: tel:abc')]),
     ('R64', _main('<a href="http://fixture-site.dev/about/">x</a>'),

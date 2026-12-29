@@ -610,7 +610,7 @@
   "errors": [
    [
     "index.html",
-    "link with empty href"
+    "link with empty href; if it is the WhatsApp link ({{whatsapp_link}}), the number is missing: write it in \"whatsapp_e164\" of src/data/site.json or remove the link"
    ]
   ],
   "warnings": []
