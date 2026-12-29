@@ -7,6 +7,7 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 ### Added
 
 - `--readiness` and `--prelaunch` list, as conditional tasks, each colour written outside `:root` in `src/css/site.css`, which the contrast audit cannot see, and every rule that removes the focus outline (`outline: none` or `0`), with the selector and the line. They never make a build fail, not even with `--strict`; a site that has one goes from `READY` to `READY WITH REVIEW` and its accessibility from `PASS` to `REVIEW`. `--format json` gains `findings` inside `accessibility`.
+- One page can hold the legal notice, the privacy policy and the cookie policy: `legal_page` takes several kinds separated by commas (`legal_page: legal-notice, privacy-policy, cookie-policy`). The page counts for each one, and the check that the privacy policy names WhatsApp and other third-party channels reads it. Before, the other two were reported as missing.
 
 ## [2.4.0] - 2026-12-29
 
