@@ -7,7 +7,7 @@
     "url": "{{site_url}}",
     "applicationCategory": "DeveloperApplication",
     "operatingSystem": "Linux, macOS, Windows",
-    "softwareVersion": "2.6.0",
+    "softwareVersion": "3.0.0",
     "programmingLanguage": "Python",
     "license": "https://opensource.org/license/mit",
     "logo": "{{site_url}}/images/logo.svg",

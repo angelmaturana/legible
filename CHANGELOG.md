@@ -4,6 +4,8 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-29
+
 Each site has a place of its own for its code, outside the engine, so updating Legible means replacing the engine and losing nothing. It is a MAJOR version because a principle changes: Legible still adds no JavaScript, but a script that the owner asks for is now declared instead of only warned about. No site that built with 2.6.0 and an unmodified engine has to change. See [`docs/SITE_CODE.md`](docs/SITE_CODE.md).
 
 ### Added
@@ -370,7 +372,8 @@ First development milestone, never tagged (labelled `1.0.0` in earlier copies of
 2. Prefix a breaking change with `**Breaking:**` and say what a site must change.
 3. To release, follow "Releasing a version" in [`CONTRIBUTING.md`](CONTRIBUTING.md#releasing-a-version).
 
-[Unreleased]: https://github.com/angelmaturana/legible/compare/v2.6.0...HEAD
+[Unreleased]: https://github.com/angelmaturana/legible/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/angelmaturana/legible/compare/v2.6.0...v3.0.0
 [2.6.0]: https://github.com/angelmaturana/legible/compare/v2.5.0...v2.6.0
 [2.5.0]: https://github.com/angelmaturana/legible/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/angelmaturana/legible/compare/v2.3.1...v2.4.0

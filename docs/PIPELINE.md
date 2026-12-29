@@ -21,6 +21,7 @@ run_all.py
   │         │    └─ generated CSS accessibility audit
   │         ├─ check_site.prelaunch_findings(dist/)        [publication audit]
   │         └─ legal_review.legal_inventory(src/)          [evidence inventory]
+  ├─ tools/tests/, the tests of the site, if any
   └─ dev.py                                               [separate .dev-dist preview build]
 ```
 
