@@ -9,7 +9,7 @@ import threading
 import time
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
-from http.server import HTTPServer, SimpleHTTPRequestHandler
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 REPO = Path(__file__).resolve().parent.parent
 DEV_DIST = REPO / '.dev-dist'
@@ -96,7 +96,7 @@ def main():
     parser.add_argument('--minify', action='store_true')
     args = parser.parse_args()
 
-    class ReusableHTTPServer(HTTPServer):
+    class ReusableHTTPServer(ThreadingHTTPServer):  # browsers open connections in advance and leave them idle
         allow_reuse_address = True
     server = ReusableHTTPServer(('localhost', args.port), DevHandler)
     print(f'Serving .dev-dist on http://localhost:{args.port}')

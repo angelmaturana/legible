@@ -223,7 +223,7 @@ Con `--all` los warnings **también fallan**, así que un warning nuevo es, en l
 ### 6.3 Robustez y seguridad (verificado en el código)
 
 - **Salida protegida.** `check_out_dir` aborta si la carpeta de salida es el proyecto, `src/`, `legible/` o los contiene, porque el build **vacía** la carpeta. Conserva esa guarda y su test.
-- **Servidor de desarrollo.** `DevHandler.translate_path` resuelve la ruta y exige que quede dentro de `.dev-dist/` (evita *path traversal*); `HTTPServer` de un solo hilo, `allow_reuse_address`, solo `localhost`.
+- **Servidor de desarrollo.** `DevHandler.translate_path` resuelve la ruta y exige que quede dentro de `.dev-dist/` (evita *path traversal*); `ThreadingHTTPServer` (una conexión inactiva del navegador no bloquea a las demás), `allow_reuse_address`, solo `localhost`.
 - **Subprocesos** con lista de argumentos y `sys.executable`; nunca `shell=True`.
 - **Git es opcional.** `get_git_info` degrada a `unknown`; no lo conviertas en requisito.
 - **E/S.** `pathlib`, UTF-8 explícito, fin de línea **LF** (`write_text`); los estáticos de texto se reescriben con LF y los binarios se copian en bytes.

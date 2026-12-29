@@ -42,6 +42,15 @@ class TestDevServer(unittest.TestCase):
                     raise
                 time.sleep(0.05)
 
+    def test_an_idle_connection_does_not_block_the_others(self):
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with self.connect():  # it asks for nothing, like the ones a browser opens in advance
+            try:
+                status = opener.open(f'http://localhost:{self.port}/', timeout=15).status
+            except urllib.error.HTTPError as exc:  # the first build has not finished yet: it answers all the same
+                status = exc.code
+        self.assertIn(status, (200, 404))
+
     def test_it_serves_the_built_site(self):
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         self.connect().close()
