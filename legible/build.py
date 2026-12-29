@@ -8,6 +8,7 @@ import posixpath
 import re
 import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass, field
@@ -1427,6 +1428,26 @@ def _final_checks(out, no_validate, site, errors, warnings):
         warnings.extend(val_warnings)
 
 
+AFTER_BUILD = 'tools/after_build.py'
+
+
+def run_site_step(root, stage, site_url, minify):
+    """Run the site's own last step, if it has one, on the finished files in `stage`, before they are published and
+    validated. It is another process that receives a folder: it shares files with the engine, never code. When it
+    fails the build fails, and the published folder stays as it was."""
+    script = Path(root).resolve() / AFTER_BUILD
+    if not script.is_file():
+        return
+    # Without bytecode files the development server, which watches tools/, does not see a change in every build.
+    env = {**os.environ, 'LEGIBLE_SITE_URL': site_url, 'LEGIBLE_MINIFY': 'true' if minify else 'false',
+           'PYTHONDONTWRITEBYTECODE': '1', 'PYTHONIOENCODING': 'utf-8'}
+    done = subprocess.run([sys.executable, str(script), str(Path(stage).resolve())], cwd=root, env=env,
+                          capture_output=True, text=True, encoding='utf-8', errors='replace')
+    if done.returncode:
+        raise BuildError(f'{AFTER_BUILD} failed (exit code {done.returncode}): '
+                         f'{(done.stderr or done.stdout).strip() or "it printed no message"}')
+
+
 def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site_url_override=None,
           diagnostics=None):
     """Build the project in `root` into `out_dir` (default `<root>/dist`). Returns True when it succeeded.
@@ -1504,6 +1525,7 @@ def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site
         _write_site_files(stage, writer.pages_data, replacements, site)
         published = not errors
         if published:
+            run_site_step(root, stage, site.site_url, minify)
             _publish_output(stage, out)
         _final_checks(out if published else stage, no_validate, site, errors, warnings)
         total_output_bytes = _directory_size(out if published else stage)
