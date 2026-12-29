@@ -34,7 +34,6 @@ from pathlib import Path
 LEGIBLE = Path(__file__).resolve().parent
 import accessibility  # noqa: E402
 import brand_colour  # noqa: E402
-import business  # noqa: E402
 import design  # noqa: E402
 import layouts  # noqa: E402
 
@@ -49,7 +48,6 @@ BRAND = re.compile(r'^/\* brand: (#[0-9A-F]{6}) \*/$', re.M)
 ART = re.compile(r'<!-- art: ([a-z-]+) -->\n(.*?)<!-- /art -->\n', re.S)
 MATERIAL = ('photo',)
 SECTION = re.compile(r'(?:<!-- photo -->\n)?<section\b.*?</section>\n(?:<!-- /photo -->\n)?', re.S)
-WEEK = ('Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su')
 
 
 def look_names(catalogue=design.CATALOGUE):
@@ -194,29 +192,10 @@ def look_css(css, look, edition, catalogue=design.CATALOGUE, form=None, brand=No
     return design.themed_css(css, theme_name(look, edition), decls, rules)
 
 
-def _week_html(config, spanish):
-    """The seven days of the door sign, from `opening_hours`. A day without a period is closed only when the owner
-    says so (`opening_hours_closed`); otherwise it stays a sample to confirm."""
-    hours = {day: [] for day in WEEK}
-    for days, opens, closes in business.read_opening_hours(config):
-        for day in days:
-            hours[day].append(' – '.join(re.sub(r'^0(?=\d)', '', time) for time in (opens, closes)))
-    names = 'LMXJVSD' if spanish else ('Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun')
-    days = []
-    for name, day in zip(names, WEEK):
-        if hours[day]:
-            days.append(f'<li><b>{name}</b><span>{"<br>".join(hours[day])}</span></li>')
-        else:
-            mark = '' if config.get('opening_hours_closed') is True else ' data-sample'
-            days.append(f'<li class="ho-shut"><b>{name}</b><span{mark}>{"Cerrado" if spanish else "Closed"}</span></li>')
-    return ''.join(days)
-
-
 def fill_facts(main, config=None):
     """Write into `main` what site.json already knows: the phone and the email with their links, the address and the
     week. A sample that site.json cannot answer keeps its `data-sample` (and its `data-fill`, for the next run)."""
     config = config or {}
-    spanish = str(config.get('language') or 'en').split('-')[0].lower() == 'es'
     phone, email = (str(config.get(key) or '').strip() for key in ('phone_e164', 'contact_email'))
     call, write = '<a href="tel:+{{phone_digits}}">', '<a href="mailto:{{contact_email}}">'
     facts = {}
@@ -233,7 +212,7 @@ def fill_facts(main, config=None):
     if str(config.get('street_address') or '').strip():
         facts['address'] = '{{street_address}}'  # a marker, so that a later change reaches the page
     if config.get('opening_hours'):
-        facts['week'] = _week_html(config, spanish)
+        facts['week'] = '{{opening_week}}'
     for kind, value in facts.items():
         main = re.sub(rf'<(\w+)((?: [^<>]*)?) data-sample data-fill="{kind}">.*?</\1>',
                       lambda m: f'<{m.group(1)}{m.group(2)}>{value}</{m.group(1)}>', main, flags=re.S)

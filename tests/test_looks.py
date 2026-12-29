@@ -1,4 +1,6 @@
 """The looks: the complete home-page designs of the catalogue, their editions and the command that applies them."""
+import contextlib
+import io
 import json
 import re
 import shutil
@@ -12,6 +14,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / 'legible'))
 import accessibility  # noqa: E402
+import build  # noqa: E402
 import check_site  # noqa: E402
 import design  # noqa: E402
 import layouts  # noqa: E402
@@ -243,6 +246,10 @@ class TestCommand(unittest.TestCase):
         return subprocess.run([sys.executable, '-B', '-I', str(REPO / 'legible' / 'design.py'), '--root', str(self.root),
                                *args], capture_output=True, text=True)
 
+    def build_quietly(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            build.build(self.root, no_validate=True)
+
     def test_written_content_is_never_replaced_without_asking(self):
         before = self.page.read_bytes(), self.css.read_bytes()
         refused = self.run_design('look', 'clinic')
@@ -355,8 +362,41 @@ class TestCommand(unittest.TestCase):
         looks.apply_look(self.root, 'hospitality', replace=True)
         text = self.page.read_text(encoding='utf-8')
         self.assertIn('>{{street_address}}</h2>', text)
-        self.assertIn('<li><b>L</b><span>8:00 – 14:30<br>17:00 – 0:30</span></li>', text)
-        self.assertIn('<b>D</b><span>Cerrado</span>', text)
+        self.assertIn('<ul class="ho-week">{{opening_week}}</ul>', text)
+
+    def test_the_day_sign_follows_the_opening_hours(self):
+        self.set_site(language='es', opening_hours_closed=True,
+                      opening_hours=[{'days': ['Mo', 'Tu'], 'opens': '08:00', 'closes': '14:30'},
+                                     {'days': ['Mo'], 'opens': '17:00', 'closes': '00:30'}])
+        looks.apply_look(self.root, 'hospitality', replace=True)
+        source = self.page.read_text(encoding='utf-8')
+        home = self.root / 'dist' / 'index.html'
+        self.build_quietly()
+        self.assertIn('<li><b>L</b><span>8:00 – 14:30<br>17:00 – 0:30</span></li>', home.read_text(encoding='utf-8'))
+        self.assertIn('<li class="ho-shut"><b>D</b><span>Cerrado</span></li>', home.read_text(encoding='utf-8'))
+        self.set_site(opening_hours=[{'days': ['Su'], 'opens': '09:15', 'closes': '13:00'}])
+        self.build_quietly()
+        self.assertIn('<li><b>D</b><span>9:15 – 13:00</span></li>', home.read_text(encoding='utf-8'))
+        self.assertNotIn('14:30', home.read_text(encoding='utf-8'))
+        self.assertEqual(self.page.read_text(encoding='utf-8'), source)
+
+    def test_a_day_without_hours_blocks_until_the_owner_says_it_is_closed(self):
+        self.set_site(opening_hours=[{'days': ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'], 'opens': '08:00', 'closes': '14:30'}])
+        looks.apply_look(self.root, 'hospitality', replace=True)
+        self.build_quietly()
+        found = [f for f in check_site.prelaunch_findings(self.root, self.root / 'dist') if 'day sign' in f[1]]
+        self.assertEqual(len(found), 1)
+        self.assertIn('(Sunday)', found[0][1])
+        self.assertEqual(check_site.prelaunch_severity(found[0]), 'blocking')
+        self.set_site(opening_hours_closed=True)
+        self.assertFalse([f for f in check_site.prelaunch_findings(self.root, self.root / 'dist') if 'day sign' in f[1]])
+
+    def test_a_site_with_its_own_opening_week_text_keeps_it(self):
+        self.set_site(opening_week='Every day', opening_hours=[{'days': ['Mo'], 'opens': '08:00', 'closes': '14:30'}])
+        self.page.write_text(self.page.read_text(encoding='utf-8').replace('</main>', '<p>{{opening_week}}</p></main>'),
+                             encoding='utf-8')
+        self.build_quietly()
+        self.assertIn('<p>Every day</p>', (self.root / 'dist' / 'index.html').read_text(encoding='utf-8'))
 
     def test_the_address_and_the_phone_are_markers_and_not_fixed_text(self):
         self.set_site(phone_e164='+34961234567', phone_display='961 234 567', street_address='Calle Mayor, 3')

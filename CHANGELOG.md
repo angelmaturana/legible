@@ -4,6 +4,10 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Added
+
+- The marker `{{opening_week}}` prints `opening_hours` as the seven days of a door sign, and the `hospitality` look writes it instead of fixed text: a later change of hours in `site.json` reaches the sign. A page made before keeps its fixed days: put `{{opening_week}}` in place of the `<li>` of `<ul class="ho-week">`. While a day has no hours and `opening_hours_closed` is not `true`, the audit asks to confirm that it is closed.
+
 ## [2.3.1] - 2026-12-29
 
 Fixes only: ordinary words that blocked publication, and an address and a phone label that stayed old in the looks. A site built with 2.3.0 needs no change.

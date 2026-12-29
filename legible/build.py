@@ -362,6 +362,8 @@ def _site_values(site):
                   '{{opening_hours_spec}}': business.opening_hours_spec(periods)}
     generated_html = {'{{opening_hours}}': business.opening_hours_html(periods, site.lang, show_closed,
                                                                              site.ui['closed'])}
+    if not isinstance(config.get('opening_week'), str):  # a site that already had a text with this name keeps it
+        generated_html['{{opening_week}}'] = business.opening_week_html(periods, site.lang, site.ui['closed'])
     return SimpleNamespace(derived=derived, og_problem=og_problem, logo_problem=logo_problem,
                            structured=structured, generated_html=generated_html)
 
@@ -859,7 +861,8 @@ class _PageWriter:
         if '{{contact_email}}' in content and not self.html_replacements.get('{{contact_email}}'):
             raise BuildError(f'page {page_rel}: uses {{{{contact_email}}}} but "contact_email" in src/data/site.json is empty. '
                              f'Write the email in site.json, or take the marker out of the page.')
-        for marker, source in (('{{address}}', '"street_address"'), ('{{opening_hours}}', '"opening_hours"')):
+        for marker, source in (('{{address}}', '"street_address"'), ('{{opening_hours}}', '"opening_hours"'),
+                               ('{{opening_week}}', '"opening_hours"')):
             if marker in content and not self.html_replacements.get(marker):
                 raise BuildError(f'page {page_rel}: uses {marker} but {source} in src/data/site.json is empty. '
                                  f'Write it in site.json, or take the marker out of the page.')

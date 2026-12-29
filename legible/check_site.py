@@ -32,6 +32,7 @@ from common import (BuildError, env_enabled, fail, get_git_info, load_site_confi
                     srcset_urls, tolerant_console)
 from reporting import KO, OK, Report, REPORT_BANNER, WARN
 import accessibility
+import business
 import layouts
 import legal_review
 import page_load
@@ -1481,6 +1482,25 @@ def _prelaunch_pages(root, out=None):
     return found
 
 
+def _prelaunch_opening_week(root, config, out):
+    """The days that `{{opening_week}}` shows as closed on a public page although nobody has said so."""
+    if config.get('opening_hours_closed') is True:
+        return []
+    pages_root, days = Path(root) / 'src' / 'pages', None
+    found = []
+    for page in sorted(pages_root.rglob('*.html')):
+        if '{{opening_week}}' not in read_text(page) or not (Path(out) / page.relative_to(pages_root)).is_file():
+            continue
+        if days is None:
+            days = business.closed_days(business.read_opening_hours(config))
+        if days:
+            names = ', '.join(business.DAY_NAMES['en'][day] for day in days)
+            found.append((str(page.relative_to(root)),
+                          f'the day sign shows as closed the days without opening hours ({names}), and nobody has confirmed it',
+                          'add their hours to opening_hours in src/data/site.json, or set "opening_hours_closed": true'))
+    return found
+
+
 def _publishes_country(path, sample):
     """Whether the JSON-LD of a built page has `sample` as its `addressCountry` (a code or a Country with a name)."""
     for data, error in parse_page(path).ld_docs:
@@ -1709,6 +1729,7 @@ def prelaunch_findings(root, out, site_url_override=None):
         return found + _prelaunch_base_residue(root, load_site_config(root), None)
     found += _prelaunch_base_residue(root, load_site_config(root), out)
     found += _prelaunch_thin(root, load_site_config(root), out)
+    found += _prelaunch_opening_week(root, load_site_config(root), out)
     found += _prelaunch_entity_name(out)
     found += _prelaunch_page_load(root, out, site_url_override)
 
