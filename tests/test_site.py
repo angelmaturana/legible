@@ -242,6 +242,18 @@ class TestTemplateContactIsOptional(TemplateCopy):
         self.assertIn(build.UI[language]['contact_empty'], self.dist('contact/index.html'))
         self.assertNotIn('wa.me', pages())
 
+    def test_an_empty_whatsapp_link_names_the_missing_key(self):
+        footer = self.root / 'src' / 'partials' / 'footer.html'
+        footer.write_text(footer.read_text(encoding='utf-8').replace(
+            '</footer>', '<a href="{{whatsapp_link}}">WhatsApp</a></footer>'), encoding='utf-8')
+        self.assertTrue(self.build(validate=False)[0])           # the validator reports it, not the build
+        ok, stdout = self.build()
+        self.assertFalse(ok)
+        self.assertIn('"whatsapp_e164" of src/data/site.json', stdout)
+        self.site(whatsapp_e164='+34600111222')
+        ok, stdout = self.build()
+        self.assertTrue(ok, stdout)
+
     def test_the_template_has_no_hand_written_contact_links(self):
         for path in [self.root / 'src' / 'layout.html', *(self.root / 'src' / 'partials').rglob('*'),
                      *(self.root / 'src' / 'pages').rglob('*.html'), *(self.root / 'src' / 'static').rglob('*.txt')]:
