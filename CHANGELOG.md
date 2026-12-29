@@ -10,6 +10,7 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 - A page in Spanish can say "TODO INCLUIDO": the word no longer blocks publication or gives a warning. `TODO:`, `TODO(`, `[TODO` and `[CONFIRM` still count as pending notes, and in any other language nothing changes.
 - The looks write the address (`hospitality`, `clinic`) and the label that a screen reader says for the large phone (`local-service`) as markers, so a later change in `site.json` reaches the page. A page made before keeps its fixed text: put `{{street_address}}` or `{{phone_display}}` in its place.
 - On a console that is not UTF-8 (ASCII, Latin-1) the commands print `?` for a character it does not have, instead of stopping with an internal error.
+- The tests no longer fail on a site that has its own `README.md` or `CHANGELOG.md`, or no changelog.
 
 ## [2.3.0] - 2026-12-25
 

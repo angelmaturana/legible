@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Regression guards for the AI-operated project intake catalogue and its non-engine scope."""
 import re
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'tests'))
+import fixtures  # noqa: E402
 
 
 class TestProjectIntakeGuide(unittest.TestCase):
@@ -12,7 +15,6 @@ class TestProjectIntakeGuide(unittest.TestCase):
     def setUpClass(cls):
         cls.guide = (ROOT / 'docs' / 'PROJECT_INTAKE.md').read_text(encoding='utf-8')
         cls.agents = (ROOT / 'AGENTS.md').read_text(encoding='utf-8')
-        cls.readme = (ROOT / 'README.md').read_text(encoding='utf-8')
 
     def test_exactly_23_numbered_project_types_are_documented(self):
         ids = [int(value) for value in re.findall(r'^\|\s*(\d+)\s*\|\s*\*\*', self.guide, flags=re.M)]
@@ -38,7 +40,10 @@ class TestProjectIntakeGuide(unittest.TestCase):
         self.assertIn('Do **not** add a parallel `profile.json`', self.guide)
         self.assertIn('does not add a new `legible start` executable', self.guide)
         self.assertIn('project type (the guide defines 23)', self.agents)
-        self.assertIn('23 project types', self.readme)
+
+    @unittest.skipUnless(fixtures.src_is_the_shipped_base(), 'an adapted site has its own README')
+    def test_the_readme_gives_the_number_of_project_types(self):
+        self.assertIn('23 project types', (ROOT / 'README.md').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':
