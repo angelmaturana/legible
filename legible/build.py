@@ -23,6 +23,7 @@ sys.dont_write_bytecode = True  # importing check_site must not leave legible/__
 from common import (BuildError, env_enabled, fail, get_git_commit_message, get_git_info, load_site_config, read_text,
                     resolve_site_url, tolerant_console, write_text)
 import check_site
+import compact_images
 import accessibility
 import images as image_optimizer
 from minify import minify_css, minify_html
@@ -1377,10 +1378,15 @@ def _publish_output(stage, out):
         shutil.move(path, out / path.name)
 
 
-def _copy_static_file(p, target, image_report, relative):
+def _copy_static_file(p, target, image_report, relative, compacted=frozenset()):
     target.parent.mkdir(parents=True, exist_ok=True)
     if p.suffix.lower() in TEXT_STATIC_SUFFIXES:
         write_text(target, read_text(p))  # text files leave with LF even if the source has CRLF
+    elif p.suffix.lower() == '.png' and compact_images.digest(p.read_bytes()) in compacted:
+        data = p.read_bytes()  # compact_images.py already left it in its smallest form
+        target.write_bytes(data)
+        image_report.add(image_optimizer.ImageResult(relative.as_posix(), 'png', len(data), len(data), 'unchanged',
+                                                     'already-recorded'))
     elif p.suffix.lower() in image_optimizer.IMAGE_SUFFIXES:
         image_optimizer.optimize_static_file(p, target, image_report, relative.as_posix())
     else:
@@ -1408,12 +1414,13 @@ def _prepare_output(root, out, minify):
     static_src = root / 'src' / 'static'
     _check_static_tree(root, static_src)
     image_report = image_optimizer.ImageReport()
+    compacted = compact_images.load_record(root)
     for p in static_src.rglob('*'):
         if p.is_symlink():
             raise _static_symlink_error(p, root)
         if p.is_file():
             relative = p.relative_to(static_src)
-            _copy_static_file(p, out / relative, image_report, relative)
+            _copy_static_file(p, out / relative, image_report, relative, compacted)
     css_size_before, css_size_after = _write_css(root, out, minify)
     return css_size_before, css_size_after, image_report
 
