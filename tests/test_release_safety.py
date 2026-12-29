@@ -8,11 +8,13 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'legible'))
 sys.path.insert(0, str(HERE))
 import build  # noqa: E402
+import check_site  # noqa: E402
 import common  # noqa: E402
 import fixtures  # noqa: E402
 
@@ -144,6 +146,46 @@ class TestBuildOutputSafety(unittest.TestCase):
         self.assertEqual(sentinel.read_text(encoding='utf-8'), 'keep me')
         self.assertEqual(old_output.read_text(encoding='utf-8'), 'previous build',
                          'a source preflight failure must preserve the previous build')
+
+
+class TestTextFilesFromWindows(unittest.TestCase):
+    """A file in the old Windows encoding is named in the error; the invisible mark (BOM) of others is no error."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = fixtures.make_clean_project(Path(temp.name) / 'project')
+
+    def call(self, function, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = function(*args)
+        return code, out.getvalue() + err.getvalue()
+
+    def test_a_file_that_is_not_utf8_is_named(self):
+        for rel in ('src/pages/index.html', 'src/css/site.css'):
+            with self.subTest(file=rel):
+                path = self.root / rel
+                good = path.read_bytes()
+                path.write_bytes(good + '<!-- año -->'.encode('cp1252'))
+                results = [self.call(build.run, self.root, [])]
+                with mock.patch.object(check_site, 'REPO', self.root):
+                    results.append(self.call(check_site.main, ['--prelaunch']))
+                for code, text in results:
+                    self.assertEqual(code, 1)
+                    self.assertIn(f'{path} is not saved as UTF-8', text)
+                path.write_bytes(good)
+
+    def test_a_utf8_file_with_the_invisible_mark_is_read_like_any_other(self):
+        for rel in ('src/pages/index.html', 'src/css/site.css', 'src/data/site.json', 'src/layout.html',
+                    'src/static/robots.txt'):
+            path = self.root / rel
+            path.write_bytes(b'\xef\xbb\xbf' + path.read_bytes())
+        code, text = self.call(build.run, self.root, ['--strict'])
+        self.assertEqual(code, 0, text)
+        for path in (self.root / 'dist').rglob('*'):
+            if path.suffix in ('.html', '.css', '.txt'):
+                self.assertNotIn(b'\xef\xbb\xbf', path.read_bytes(), path.name)
 
 
 class TestAFailedBuildKeepsThePreviousOne(unittest.TestCase):

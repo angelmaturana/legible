@@ -1244,6 +1244,14 @@ class TestMinifyCss(unittest.TestCase):
         self.assertEqual(self.m('a{width:calc( 100%  -  (2rem + 1px) )}'),
                          'a{width:calc(100% - (2rem + 1px))}')
 
+    def test_calc_with_deeper_parentheses_keeps_operator_spaces(self):
+        # Without its spaces around "+" the declaration is invalid and the browser ignores it.
+        for value in ('calc(100% - (var(--a) + var(--b)))', 'calc(((1px + 2px) * 2) + 3px)',
+                      'max(1rem,(100vw - (var(--w) + 2rem)) / 2)', 'calc(1px + (var(--a,0px) + 2px))',
+                      'calc(1px + ((((((2px + 3px)))))))'):
+            with self.subTest(value=value):
+                self.assertEqual(self.m('a{width:' + value + '}'), 'a{width:' + value + '}')
+
     def test_clamp_min_max(self):
         self.assertEqual(self.m('a{width:clamp(1rem, 2.5vw, 2rem)}'), 'a{width:clamp(1rem,2.5vw,2rem)}')
         self.assertEqual(self.m('a{width:min(10px , 5vw);height:max(1px, 2px)}'),
@@ -1396,6 +1404,12 @@ class TestMinifyHtml(unittest.TestCase):
         self.assertEqual(json.loads(inner), data)
         self.assertNotIn('\n', inner)
         self.assertLess(len(out), len(src))
+
+    def test_jsonld_text_with_a_closing_script_tag_stays_escaped(self):
+        inner = '{"name":"The \\u003c/script> tag"}'
+        src = '<script type="application/ld+json">' + inner + '</script>'
+        self.assertEqual(self.m(src), src)
+        self.assertEqual(json.loads(inner)['name'], 'The </script> tag')
 
     def test_broken_jsonld_is_untouched(self):
         src = '<script type="application/ld+json">{ broken:   unclosed </script>'
@@ -1680,6 +1694,13 @@ class TestSitemapDates(Project):
         self.assertTrue(ok, stdout)
         sitemap = (self.root / 'dist' / 'sitemap.xml').read_text(encoding='utf-8')
         self.assertIn('<lastmod>2026-01-01</lastmod>', sitemap)
+
+    def test_a_date_in_another_format_is_named_and_not_reported_as_missing(self):
+        fixtures.write(self.root, 'src/pages/zz/index.html', fixtures.page('Dated', updated='29/12/2026'))
+        with self.assertRaises(common.BuildError) as raised:
+            self.run_build()
+        self.assertEqual(str(raised.exception),
+                         'page /zz/: "updated: 29/12/2026" is not a valid date. Write it as YYYY-MM-DD.')
 
     def test_the_date_of_the_front_matter_is_the_lastmod_without_json_ld(self):
         fixtures.write(self.root, 'src/pages/plain/index.html', fixtures.page('Plain page of the fixture', updated='2027-05-06'))

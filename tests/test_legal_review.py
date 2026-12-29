@@ -12,6 +12,7 @@ import sys
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / 'legible'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build  # noqa: E402
 import fixtures  # noqa: E402
 import legal_review  # noqa: E402
 import check_site  # noqa: E402
@@ -65,6 +66,13 @@ class TestLegalInventory(LegalReviewFixture):
         self.assertEqual(pages['privacy-policy']['review'], 'pending')
         self.assertTrue(pages['legal-notice']['published'])
         self.assertEqual(pages['legal-notice']['review'], 'professional-reviewed')
+
+    def test_the_front_matter_reads_the_same_here_and_in_the_build(self):
+        for text in ('---\npublish: false\n---\nx', '---\npublish : false\n---\nx', '---\n  publish: false\n---\nx',
+                     '--- \npublish: false\n--- \t\nx', '---\r\npublish: false \r\n---\r\nx'):
+            with self.subTest(text=text):
+                self.assertEqual(build.parse_front_matter(text), ({'publish': 'false'}, 'x'))
+                self.assertEqual(legal_review._front_matter(text), {'publish': 'false'})
 
     def test_legal_page_front_matter_finds_translated_routes(self):
         self.write('src/pages/aviso-legal/index.html',

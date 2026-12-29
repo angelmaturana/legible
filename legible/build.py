@@ -700,7 +700,7 @@ def menu_hrefs(header_html):
 def parse_front_matter(text):
     if not text.startswith('---'):
         return {}, text
-    m = re.match(r'^---\r?\n(.*?)\r?\n---\r?\n(.*)$', text, re.DOTALL)
+    m = re.match(r'^---[ \t]*\r?\n(.*?)\r?\n---[ \t]*\r?\n(.*)$', text, re.DOTALL)
     if not m:
         return {}, text
     block, content = m.group(1), m.group(2)
@@ -1108,6 +1108,8 @@ def build_sitemap(pages_data, out, site_url):
         if rel == '/404.html' or (robots and 'noindex' in robots.group(1).lower()):
             continue
         lm = page_date_modified(out_path, front)
+        if lm is None and front.get('updated'):
+            raise BuildError(f'page {rel}: "updated: {front["updated"]}" is not a valid date. Write it as YYYY-MM-DD.')
         if lm is None:
             raise BuildError(f'page {rel}: no dateModified in the JSON-LD and no "updated" in the front matter. '
                              f'Add "updated: YYYY-MM-DD" to the front matter.')
@@ -1651,6 +1653,8 @@ def run(root, argv, environ=None):
         return 0
     except BuildError as exc:
         return fail(exc)
+    except UnicodeDecodeError as exc:
+        return fail(BuildError(str(exc)))
 
 
 def main(argv=None):

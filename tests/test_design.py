@@ -1055,6 +1055,18 @@ class TestCommandLine(unittest.TestCase):
             self.assertEqual(result.returncode, 1)
             self.assertIn('there is no header "nope"', result.stderr)
 
+    def test_a_relative_root_is_accepted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copytree(test_site.STARTER, root / 'src')
+            for command in (('header', 'centered'), ('theme', 'sticker'), ('add', 'steps', '--page', 'src/pages/index.html'),
+                            ('hero', 'split'), ('remove', 'steps')):
+                with self.subTest(command=command):
+                    result = subprocess.run([sys.executable, '-B', '-I', str(REPO / 'legible' / 'design.py'), '--root', '.',
+                                             *command], capture_output=True, text=True, cwd=root)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn('src/', result.stdout)
+
     def test_hero_on_a_copy(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

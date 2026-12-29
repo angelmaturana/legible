@@ -66,7 +66,7 @@ def _prelaunch_groups(findings):
             grouped['accessibility'].append(item)
         elif file == 'src/data/site.json' and (
                 'no real email or phone is configured' in message
-                or 'contact_email' in message or 'phone_e164' in message):
+                or 'contact_email' in message or 'phone_e164' in message or 'whatsapp_e164' in message):
             grouped['commercial'].append(item)
         elif file == 'src/data/site.json' and 'legal field(s)' in message:
             grouped['legal'].append(item)

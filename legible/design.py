@@ -2033,7 +2033,7 @@ def run(args):
     if args.command == 'header':
         changed = apply_header(root, args.name)
         for path in changed:
-            print(f'  wrote {path.relative_to(root).as_posix()}')
+            print(f'  wrote {path.relative_to(root.resolve()).as_posix()}')
         print(f'✓ Header layout {args.name} applied. Look at the header at 360 px and at 1280 px, '
               'then run: python3 legible/check_site.py --readiness --minify --strict')
         return 0
@@ -2056,7 +2056,7 @@ def run(args):
         changed, html = add_composition(root, args.name, args.page, before=args.before, after=args.after,
                                         variant=args.variant)
         for path in changed:
-            print(f'  wrote {path.relative_to(root).as_posix()}')
+            print(f'  wrote {path.relative_to(root.resolve()).as_posix()}')
         if args.page is None:
             print(f'Paste this marked section inside <main> of a page:\n\n{html}\n')
         print(f'✓ Composition {args.name} added. Replace every sample text, link and image placeholder, '
@@ -2071,7 +2071,7 @@ def run(args):
     still = remove_composition(root, args.name)
     print(f'✓ Composition {args.name} removed from site.css.')
     for page in still:
-        print(f'⚠ {page.relative_to(root).as_posix()} still uses its classes: remove that section too.')
+        print(f'⚠ {page.relative_to(root.resolve()).as_posix()} still uses its classes: remove that section too.')
     return 0
 
 
@@ -2103,7 +2103,7 @@ def _print_written(root, changed, colour):
     """List the files a theme or a look wrote, and say what changed in site.json: only its theme_color."""
     root, new = Path(root).resolve(), _theme_color(root)
     for path in changed:
-        rel = path.relative_to(root).as_posix()
+        rel = path.relative_to(root.resolve()).as_posix()
         print(f'  wrote {rel}' + (f' (theme_color: {colour} → {new})' if rel == 'src/data/site.json' and new != colour else ''))
 
 

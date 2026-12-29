@@ -136,7 +136,7 @@ def _front_matter(text):
         return {}
     result = {}
     for line in text[3:end].splitlines():
-        match = re.match(r'^([A-Za-z0-9_-]+):\s*(.*?)\s*$', line)
+        match = re.match(r'^\s*([A-Za-z0-9_-]+)\s*:\s*(.*?)\s*$', line)
         if match:
             value = match.group(2).strip()
             if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):

@@ -42,7 +42,13 @@ class BuildError(Exception):
 
 
 def read_text(path):
-    return Path(path).read_text(encoding='utf-8')
+    """Read a UTF-8 file, with or without the invisible mark (BOM) some Windows programs write at the start.
+    A file in another encoding still raises UnicodeDecodeError, but its message names the file and what to do."""
+    try:
+        return Path(path).read_text(encoding='utf-8-sig')
+    except UnicodeDecodeError as exc:
+        exc.reason += f'. {path} is not saved as UTF-8: open it and save it again with UTF-8 encoding'
+        raise
 
 
 def write_text(path, text):
