@@ -1472,37 +1472,15 @@ def _prelaunch_pages(root, out=None):
     return found
 
 
-def _publishes_country(path, sample):
-    """Whether the JSON-LD of a built page has `sample` as its `addressCountry` (a code or a Country with a name)."""
-    for data, error in parse_page(path).ld_docs:
-        if error is not None:
-            continue
-        for node in walk_nodes(data):
-            country = node.get('addressCountry')
-            if sample in (country, _get(country, 'name')):
-                return True
-    return False
-
-
-def _sample_keys_in(path, text):
-    """The `site.json` keys whose example value is in one built file.
-
-    The example country, "XX", is also ordinary text ("siglo XX", "talla XXL"): only `addressCountry` counts.
-    """
-    keys = [key for key, sample in SAMPLE_VALUES.items() if key != 'country_code' and sample in text]
-    if path.suffix == '.html' and _publishes_country(path, SAMPLE_VALUES['country_code']):
-        keys.append('country_code')
-    return keys
-
-
 def _prelaunch_output(out):
     found = []
     where = {}  # one source key -> every generated file still containing its canonical example value
     for path in sorted(p for p in out.rglob('*') if p.is_file() and p.suffix in ('.html', '.txt', '.xml')):
         text = read_text(path)
         rel = str(path.relative_to(out))
-        for key in _sample_keys_in(path, text):
-            where.setdefault((key, SAMPLE_VALUES[key]), []).append(rel)
+        for key, sample in SAMPLE_VALUES.items():
+            if sample and sample in text:
+                where.setdefault((key, sample), []).append(rel)
         if path.suffix == '.html':
             visible = re.sub(r'<[^>]+>', ' ', _NOT_VISIBLE.sub(' ', text))
             for match in sorted(set(_PENDING_TEXT.findall(visible))):
