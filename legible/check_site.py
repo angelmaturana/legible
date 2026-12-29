@@ -25,7 +25,7 @@ from functools import partial
 from datetime import datetime
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 
 sys.dont_write_bytecode = True  # importing this module must not leave legible/__pycache__/
@@ -360,7 +360,7 @@ def resolve_internal(url: str, out: Path, site_url: str):
     if url.startswith(site_url):
         url = url[len(site_url):] or '/'
     parts = urlsplit(url)
-    path, frag = parts.path, parts.fragment
+    path, frag = unquote(parts.path), parts.fragment  # the file of /a%20b.jpg is "a b.jpg"
     if not path:
         return None, frag, None  # same-page anchor only
     rel = path.lstrip('/')

@@ -82,6 +82,13 @@ class TestRunChecksBranches(_CleanBase):
         out = self.mutated_files(_main('<script src="/js/missing.js"></script>'))
         self.assertEqual(self.findings(out), [('E', 'index.html', 'missing resource (script): /js/missing.js')])
 
+    def test_percent_encoded_addresses_find_their_file(self):
+        out = self.mutated_files(_main('<img src="/images/my%20photo.svg" alt="x" width="1" height="1">'
+                                       '<a href="/men%C3%BA.txt">x</a> <a href="/other%20one.txt">y</a>'))
+        for name in ('images/my photo.svg', 'menú.txt'):
+            (out / name).write_text('x', encoding='utf-8')
+        self.assertEqual(self.findings(out), [('E', 'index.html', 'broken internal link: /other%20one.txt')])
+
     def test_resource_that_is_a_folder_is_skipped(self):
         """`/css` is a folder of the output: `resolve_internal` answers with an error and the resource is not
         reported as missing (the same URL as a link would be reported by the link rule instead)."""
