@@ -4,7 +4,14 @@ This file is for people who change `legible` itself: the engine, the tests, the 
 
 ## Before you change anything
 
-`legible/` and `tests/` are deliberately fixed. A change there needs a named need that `src/` cannot meet, the smallest possible diff, no new dependency, and the suite and the strict validator green. Never weaken or skip a test or a validator rule. The standard expected for engine work is in [`SKILLS.md`](SKILLS.md) (sections 5 to 7).
+The engine (`legible/` and `tests/`) may change and grow when the change is justified. It is justified when all of these are true:
+
+- it meets a named need of `legible` itself: a fault, or a capability that the sites it is made for need;
+- `src/` cannot meet that need well;
+- it respects the five [principles](DOCUMENTATION.md#principles);
+- the maintainer has confirmed it.
+
+The number of lines is not a reason to reject a justified change. A preference of one site, or a refactor with no benefit that can be named, is not a justification. Write the reason in the pull request, and make the smallest diff that meets the need, with no new dependency and with the suite and the strict validator green. Never weaken or skip a test or a validator rule. The standard expected for engine work is in [`SKILLS.md`](SKILLS.md) (sections 5 to 7).
 
 ### Architecture ownership
 

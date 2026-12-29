@@ -226,7 +226,7 @@ The readiness gate exits non-zero for `NOT READY`, so a host that checks the exi
 
 ## Contributing
 
-`legible/` and `tests/` are deliberately fixed (see `AGENTS.md`); a change there needs an explicit, named reason and keeps the suite and the strict validator green. Branches, commit messages, the checks to run before a pull request and the release process are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
+The engine (`legible/` and `tests/`) may change and grow when the change is justified: it meets a named need of `legible` that `src/` cannot, respects the principles, and keeps the suite and the strict validator green. What counts as justified, branches, commit messages, the checks to run before a pull request and the release process are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## License
 
