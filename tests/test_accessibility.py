@@ -1,4 +1,5 @@
 """Focused tests for Legible's single source of truth for colour accessibility."""
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -124,6 +125,15 @@ class TestStylesheetAudit(unittest.TestCase):
         broken = self.css.replace('--whatsapp-icon: #FFFFFF;', '--whatsapp-glyph: #FFFFFF;')
         report = accessibility.audit_stylesheet(broken)
         self.assertTrue(any('--whatsapp-icon' in str(item) for item in report.errors))
+
+    def test_a_translucent_header_is_one_error_that_asks_for_an_opaque_colour(self):
+        value = 'rgba(6, 10, 17, .9)'
+        broken = re.sub(r'(--bg-header:)[^;]+;', rf'\1 {value};', self.css, count=1)
+        report = accessibility.audit_stylesheet(broken)
+        self.assertFalse(report.passed)
+        self.assertEqual(len(report.errors), 1, report.errors)
+        self.assertIn('--bg-header must be an opaque colour', report.errors[0])
+        self.assertIn(value, report.errors[0])
 
     def test_translucent_overlay_relationships_are_counted(self):
         report = accessibility.audit_stylesheet(self.css)

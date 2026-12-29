@@ -13,6 +13,7 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 - `--readiness` and `--prelaunch` block a page that publishes a dish of the `hospitality` menu at the sample price `0,00 €` after its `data-sample` mark was deleted. Real prices such as `10,00 €`, and `0,00 €` anywhere else, are not reported.
 - The error of a link with an empty `href` names the usual cause, a `{{whatsapp_link}}` without `whatsapp_e164` in `site.json`, and what to do. The validator fails in the same cases as before.
+- A translucent `--bg-header`, or any other surface that has to be opaque, gives one error that asks for an opaque colour, instead of one per pair of colours ("translucent but no backdrop was specified"). The build stops in the same cases as before.
 
 ## [2.4.0] - 2026-12-29
 

@@ -281,10 +281,14 @@ def _check_rule(rule, tokens, report):
         fg = _resolve(tokens[fg_name], tokens)
         bg = _resolve(tokens[bg_name], tokens)
         back = _resolve(tokens['--' + rule.backdrop], tokens) if rule.backdrop else None
-        if bg[3] < 1 and back is None:
-            raise ValueError(f'{bg_name} is translucent but no backdrop was specified')
-        if back is not None and back[3] < 1:
-            raise ValueError(f'--{rule.backdrop} must resolve to an opaque colour')
+        surface, colour = (bg_name, bg) if back is None else (back_name, back)
+        if colour[3] < 1:
+            # One cause, one error: every pair on this surface would repeat it.
+            message = (f'{surface} must be an opaque colour, without transparency (it is {tokens[surface]}): '
+                       'the contrast of what is on it cannot be checked')
+            if message not in report.errors:
+                report.errors.append(message)
+            return
         ratio = contrast_ratio(fg, bg, back)
         effective_bg = composite(bg, back) if bg[3] < 1 else bg
     except (ValueError, TypeError) as exc:
