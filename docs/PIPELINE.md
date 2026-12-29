@@ -93,7 +93,7 @@ The validator exposes `run_checks_detailed()` for the richer split result and pr
 
 - Readiness uses `no_validate=True` for its source build and then calls `run_checks_detailed()` exactly once. Do not add a second `run_checks()` call inside readiness.
 - A direct `build()` with validation enabled calls the stable `check_site.run_checks()` wrapper exactly once.
-- The source CSS accessibility preflight must remain before output cleanup, because a known-invalid stylesheet must not destroy the previous build. The generated CSS audit remains after build because it verifies the actual artifact.
+- The source CSS accessibility preflight must remain before the build starts. `build()` makes the site in a temporary folder and replaces the content of `dist/` only when it is complete and has no build errors, so a failed build keeps the previous one; validator findings do not hold it back, because they are read against the output. The generated CSS audit remains after build because it verifies the actual artifact.
 - The prelaunch sweep and legal inventory remain separate from technical validation; they answer different questions and have different status/exit semantics.
 - `run_all.py`'s `.dev-dist/` build is a separate preview artifact, not a retry of the `dist/` build.
 

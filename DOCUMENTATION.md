@@ -41,10 +41,10 @@ The full module ownership map, dependency flow, structured build-result contract
 `build.py` does the following, in this order. Nothing is read when a module is imported.
 
 1. `load_site(root)` reads and validates `site.json`, the language and `entity.json` into a `Site` object.
-2. `accessibility.audit_stylesheet()` checks the source token contract and all known semantic foreground/background relationships. This mandatory preflight runs before `_prepare_output()` can clear or create the destination; `--no-validate` cannot bypass it.
+2. `accessibility.audit_stylesheet()` checks the source token contract and all known semantic foreground/background relationships. This mandatory preflight runs before anything is written; `--no-validate` cannot bypass it.
 3. Builds the table of markers (below) and the generated HTML (`nav`, contact, `llms_pages`).
 4. Composes every page: front matter with defaults, JSON-LD merged with `entity.json`, canonical URL, active menu entry.
-5. Writes the pages, CSS, static files, `sitemap.xml` (home page first, then by URL; only indexable pages) and `llms.txt`; minifies if asked, then validates the generated site and CSS.
+5. Writes the pages, CSS, static files, `sitemap.xml` (home page first, then by URL; only indexable pages) and `llms.txt`; minifies if asked, then validates the generated site and CSS. All of it is made in a temporary folder that replaces the content of `dist/` at the end: if the build stops or has errors of its own (a marker without a value, a page without a title), `dist/` keeps the previous build. A site that is complete but fails the validator does replace it.
 
 Commands (run from the project root):
 

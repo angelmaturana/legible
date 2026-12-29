@@ -9,6 +9,10 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 - The marker `{{opening_week}}` prints `opening_hours` as the seven days of a door sign, and the `hospitality` look writes it instead of fixed text: a later change of hours in `site.json` reaches the sign. A page made before keeps its fixed days: put `{{opening_week}}` in place of the `<li>` of `<ul class="ho-week">`. While a day has no hours and `opening_hours_closed` is not `true`, the audit asks to confirm that it is closed.
 - `--readiness` and `--prelaunch` list, as a conditional task, a front matter key that looks like a misspelt one, such as `publsh: false`, which publishes a draft. It never makes a build fail, and a key of your own that resembles none is not listed.
 
+### Fixed
+
+- A build that fails no longer leaves `dist/` half made, without its home page: the site is made in a temporary folder and replaces the previous one only when it is complete. A site that is complete but fails the validator still replaces it.
+
 ## [2.3.1] - 2026-12-29
 
 Fixes only: ordinary words that blocked publication, and an address and a phone label that stayed old in the looks. A site built with 2.3.0 needs no change.
