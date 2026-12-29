@@ -27,7 +27,6 @@ that site.json can answer also carry `data-fill` (phone, contact, address, week)
 writes it, with its `tel:` or `mailto:` link, instead of the sample.
 """
 import hashlib
-import html
 import json
 import re
 from pathlib import Path
@@ -225,14 +224,14 @@ def fill_facts(main, config=None):
         shown = str(config.get('phone_display') or '').strip() or phone
         width = round(118 * len(shown))
         facts['phone'] = call + '{{phone_display}}</a>'
-        facts['figure'] = (f'{call}<svg viewBox="0 0 {width} 250" role="img" aria-label="{html.escape(shown, quote=True)}">'
+        facts['figure'] = (f'{call}<svg viewBox="0 0 {width} 250" role="img" aria-label="{{{{phone_display}}}}">'
                            f'<text x="0" y="238" textLength="{width}" lengthAdjust="spacingAndGlyphs">'
                            '{{phone_display}}</text></svg></a>')
     if phone or email:
         facts['contact'] = ((call + '{{phone_display}}</a>') if phone else '') + (
             (write + '{{contact_email}}</a>') if email else '')
     if str(config.get('street_address') or '').strip():
-        facts['address'] = html.escape(str(config['street_address']).strip())
+        facts['address'] = '{{street_address}}'  # a marker, so that a later change reaches the page
     if config.get('opening_hours'):
         facts['week'] = _week_html(config, spanish)
     for kind, value in facts.items():

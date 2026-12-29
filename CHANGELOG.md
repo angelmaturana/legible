@@ -8,6 +8,7 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 - `--readiness` and `--prelaunch` no longer block a site because a text contains "XX", such as "siglo XX" or "talla XXL". The example country is now looked for only in `country_code` of `site.json` and in `addressCountry` of the published JSON-LD.
 - A page in Spanish can say "TODO INCLUIDO": the word no longer blocks publication or gives a warning. `TODO:`, `TODO(`, `[TODO` and `[CONFIRM` still count as pending notes, and in any other language nothing changes.
+- The looks write the address (`hospitality`, `clinic`) and the label that a screen reader says for the large phone (`local-service`) as markers, so a later change in `site.json` reaches the page. A page made before keeps its fixed text: put `{{street_address}}` or `{{phone_display}}` in its place.
 
 ## [2.3.0] - 2026-12-25
 

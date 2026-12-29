@@ -354,9 +354,18 @@ class TestCommand(unittest.TestCase):
                     self.assertIn('<a href="tel:+{{phone_digits}}">', text)
         looks.apply_look(self.root, 'hospitality', replace=True)
         text = self.page.read_text(encoding='utf-8')
-        self.assertIn('>Calle Mayor, 3</h2>', text)
+        self.assertIn('>{{street_address}}</h2>', text)
         self.assertIn('<li><b>L</b><span>8:00 – 14:30<br>17:00 – 0:30</span></li>', text)
         self.assertIn('<b>D</b><span>Cerrado</span>', text)
+
+    def test_the_address_and_the_phone_are_markers_and_not_fixed_text(self):
+        self.set_site(phone_e164='+34961234567', phone_display='961 234 567', street_address='Calle Mayor, 3')
+        for look in looks.look_names():
+            with self.subTest(look=look):
+                looks.apply_look(self.root, look, replace=True)
+                text = self.page.read_text(encoding='utf-8')
+                self.assertNotIn('961 234 567', text)
+                self.assertNotIn('Calle Mayor', text)
 
     def test_a_fact_that_arrives_later_is_filled_without_touching_the_text(self):
         self.set_site(phone_e164='')
