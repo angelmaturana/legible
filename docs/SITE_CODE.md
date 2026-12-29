@@ -4,7 +4,7 @@ A site may need something that Legible does not do: a search box, a calculator, 
 
 | Place | Whose it is | When Legible is updated |
 |---|---|---|
-| `legible/`, `tests/` | The engine and its tests | Replaced |
+| `legible/`, `tests/`, `docs/` | The engine, its tests and its guides | Replaced |
 | `src/` | The content of the site; its scripts go in `src/static/js/` | Kept |
 | `tools/` | The programs of the site; Legible never writes here | Kept |
 | `tools/after_build.py` | The last step of the build (optional) | Kept |
@@ -36,6 +36,8 @@ Put the file in `src/static/js/`, load it from the page with `<script src="/js/s
 - a script of another host, a `<script>` written in the page, an `on...` attribute or a `javascript:` address: the list cannot authorise them;
 - an entry without `file` or `reason`, or whose script no public page loads.
 
+A script that loads others with `import` counts as one: list the file that the page loads.
+
 The list says that the owner knows about the script. It does not check that the script works, and the legal review still reads it.
 
 ## The last step of the build
@@ -45,8 +47,9 @@ When `tools/after_build.py` exists, every build runs it as a separate Python pro
 - Its first argument is the folder with the finished site. It writes only there: it is a temporary folder, which later replaces `dist/`.
 - It runs in the root of the project, so it can read `src/`, and it can import other modules of `tools/`.
 - `LEGIBLE_SITE_URL` holds the address of the site and `LEGIBLE_MINIFY` is `true` or `false`.
-- HTML comments may already be gone: with minification the pages have none. To mark a place, use an element such as `<div data-share></div>`.
+- HTML comments may already be gone: with minification the pages have none. To mark a place, use a standard element such as `<div data-share></div>` or `<span data-guides></span>`: next to an invented one, minification can remove a space.
 - If it ends with an error, the build fails with its message and `dist/` stays as it was. Stop with `sys.exit('what is wrong and where')`.
+- What it adds is not minified, because the engine has already done it. This only leaves some spaces and line breaks.
 - The validator reads the result, so a broken link or a wrong tag that it leaves is found like any other.
 - It does not run when a page already has errors.
 
@@ -69,7 +72,7 @@ The development server runs the step too, and rebuilds when a file of `tools/` c
 
 ## Tests of the site
 
-`python3 legible/run_all.py` runs the `test*.py` files of `tools/tests/` with `unittest`, after the build, so they can read `dist/`. To run only them:
+`python3 legible/run_all.py` runs the `test*.py` files of `tools/tests/` with `unittest`, after the build, so they can read `dist/`. Write them in `unittest.TestCase` classes: loose functions in the style of pytest are not found. To run only them:
 
 ```bash
 python3 -B -m unittest discover -s tools/tests
@@ -82,5 +85,5 @@ A site that changed files inside `legible/` loses those changes when the folder 
 1. Compare its `legible/` with the one of the version it uses. Whatever differs is code of the site.
 2. Move whole programs to `tools/`. A change to the output of the build becomes part of `tools/after_build.py`.
 3. Move its own tests from `tests/` to `tools/tests/`.
-4. Keep a copy of `dist/`, replace `legible/` and `tests/`, build again and compare the two folders.
+4. Keep a copy of `dist/`, replace `legible/`, `tests/` and `docs/`, build again and compare the two folders.
 5. List its scripts in `site_code`.
