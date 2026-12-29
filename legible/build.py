@@ -1108,6 +1108,8 @@ def build_sitemap(pages_data, out, site_url):
         if rel == '/404.html' or (robots and 'noindex' in robots.group(1).lower()):
             continue
         lm = page_date_modified(out_path, front)
+        if lm is None and front.get('updated'):
+            raise BuildError(f'page {rel}: "updated: {front["updated"]}" is not a valid date. Write it as YYYY-MM-DD.')
         if lm is None:
             raise BuildError(f'page {rel}: no dateModified in the JSON-LD and no "updated" in the front matter. '
                              f'Add "updated: YYYY-MM-DD" to the front matter.')

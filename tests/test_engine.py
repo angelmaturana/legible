@@ -1695,6 +1695,13 @@ class TestSitemapDates(Project):
         sitemap = (self.root / 'dist' / 'sitemap.xml').read_text(encoding='utf-8')
         self.assertIn('<lastmod>2026-01-01</lastmod>', sitemap)
 
+    def test_a_date_in_another_format_is_named_and_not_reported_as_missing(self):
+        fixtures.write(self.root, 'src/pages/zz/index.html', fixtures.page('Dated', updated='29/12/2026'))
+        with self.assertRaises(common.BuildError) as raised:
+            self.run_build()
+        self.assertEqual(str(raised.exception),
+                         'page /zz/: "updated: 29/12/2026" is not a valid date. Write it as YYYY-MM-DD.')
+
     def test_the_date_of_the_front_matter_is_the_lastmod_without_json_ld(self):
         fixtures.write(self.root, 'src/pages/plain/index.html', fixtures.page('Plain page of the fixture', updated='2027-05-06'))
         ok, stdout, _ = self.run_build()
