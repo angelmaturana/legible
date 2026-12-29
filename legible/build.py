@@ -700,7 +700,7 @@ def menu_hrefs(header_html):
 def parse_front_matter(text):
     if not text.startswith('---'):
         return {}, text
-    m = re.match(r'^---\r?\n(.*?)\r?\n---\r?\n(.*)$', text, re.DOTALL)
+    m = re.match(r'^---[ \t]*\r?\n(.*?)\r?\n---[ \t]*\r?\n(.*)$', text, re.DOTALL)
     if not m:
         return {}, text
     block, content = m.group(1), m.group(2)
