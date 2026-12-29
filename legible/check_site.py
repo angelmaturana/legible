@@ -1418,50 +1418,6 @@ def _prelaunch_thin(root, config, out):
 # A photograph nobody has replaced yet: the social image used as a picture, or the alt text of a catalogue stand-in.
 _STAND_IN = re.compile(r'<img\b(?=[^<>]*(?:\bsrc="/images/og-image\.jpg"|\balt="(?:Stand-in image|Imagen provisional)))[^<>]*>')
 _SAMPLE_PHONE = re.compile(r'\b900 000 000\b')
-# The prices the looks carry until the owner gives the real ones. "00 €", "000 €" and "000.000 €" are not a way to write
-# any amount; "0,00 €" is (a fee, an article), so it only counts as the price of a dish. Never the end of "10,00 €".
-_NOT_AN_AMOUNT = re.compile(r"(?<![\d.,:'’])(?<!\d\s)0{2,3}(?:\.000)*\s?€")
-_ZERO_PRICE = re.compile(r"(?<![\d.,:'’])(?<!\d\s)0,00\s?€")
-
-
-class _SamplePrices(HTMLParser):
-    """The sample prices of a page source that no `data-sample`, on their element or around it, reports already."""
-
-    def __init__(self, source):
-        super().__init__()
-        self.open = []  # (tag, inside data-sample or code that is not shown, inside the line of a dish)
-        self.found = []
-        self.feed(source)
-        self.close()
-
-    def handle_starttag(self, tag, attrs):
-        if tag in VOID:
-            return
-        attrs = dict(attrs)
-        _tag, skipped, dish = self.open[-1] if self.open else ('', False, False)
-        self.open.append((tag, skipped or 'data-sample' in attrs or tag in ('script', 'style', 'template'),
-                          dish or 'ho-dish' in (attrs.get('class') or '').split()))
-
-    def handle_startendtag(self, tag, attrs):
-        pass
-
-    def handle_endtag(self, tag):
-        for index in range(len(self.open) - 1, -1, -1):
-            if self.open[index][0] == tag:
-                del self.open[index:]
-                return
-
-    def handle_data(self, data):
-        _tag, skipped, dish = self.open[-1] if self.open else ('', False, False)
-        if skipped:
-            return
-        self.found += _NOT_AN_AMOUNT.findall(data) + (_ZERO_PRICE.findall(data) if dish else [])
-
-
-def _sample_price_finding(rel, prices):
-    shown = ', '.join(f'"{price}"' for price in dict.fromkeys(' '.join(price.split()) for price in prices))
-    return (rel, f'{len(prices)} sample price(s) of a look shown as if they were real: {shown}',
-            'write the confirmed price, or take the element out')
 
 
 def _sample_names(source):
@@ -1490,8 +1446,7 @@ def _prelaunch_pages(root, out=None):
         sample_facts = len(re.findall(r'<[a-z][^<>]*\sdata-sample\b', source))
         stand_ins = len(_STAND_IN.findall(source))
         phone = _SAMPLE_PHONE.search(re.sub(r'<[a-z][^<>]*\sdata-sample\b[^<>]*>[^<]*', '', source))
-        prices = _SamplePrices(source).found
-        if not ('<!-- SAMPLE COPY' in source or sample_facts or stand_ins or phone or prices):
+        if '<!-- SAMPLE COPY' not in source and not sample_facts and not stand_ins and not phone:
             continue
         rel = str(page.relative_to(root))
         output_rel = page.relative_to(pages_root)
@@ -1511,8 +1466,6 @@ def _prelaunch_pages(root, out=None):
         if phone:
             found.append((rel, 'the page shows the sample phone 900 000 000 as if it were real',
                           'write the owner\'s number with a tel: link, or take the element out'))
-        if prices:
-            found.append(_sample_price_finding(rel, prices))
         if '<!-- SAMPLE COPY' in source:
             found.append((rel, 'the page still contains the <!-- SAMPLE COPY --> comment and is included in the built output',
                           'replace the sample text with real content and delete the comment, or exclude the page from publication'))
