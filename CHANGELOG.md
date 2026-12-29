@@ -4,6 +4,10 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Added
+
+- `--readiness` and `--prelaunch` list, as conditional tasks, each colour written outside `:root` in `src/css/site.css`, which the contrast audit cannot see, and every rule that removes the focus outline (`outline: none` or `0`), with the selector and the line. They never make a build fail, not even with `--strict`; a site that has one goes from `READY` to `READY WITH REVIEW` and its accessibility from `PASS` to `REVIEW`. `--format json` gains `findings` inside `accessibility`.
+
 ## [2.4.0] - 2026-12-29
 
 The day sign keeps up with the opening hours, a misspelt key in a page is pointed out, and a failed build no longer spoils the previous one. A site built with 2.3.1 needs no change.
