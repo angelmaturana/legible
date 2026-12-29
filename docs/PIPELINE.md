@@ -14,6 +14,7 @@ run_all.py
   │         │    ├─ source stylesheet accessibility preflight
   │         │    ├─ compose pages and metadata
   │         │    ├─ copy / optimise static assets
+  │         │    ├─ run the site's tools/after_build.py, if any (separate process)
   │         │    └─ write dist/
   │         ├─ check_site.run_checks_detailed(dist/)       [once]
   │         │    ├─ generated HTML, links, metadata and SEO integrity
@@ -40,7 +41,8 @@ The local development server performs a separate build into `.dev-dist/`. That i
 | `readiness.py` | Aggregates build, validator, publication and legal results | Reimplementation of the underlying rules |
 | `reporting.py` | Shared terminal rendering primitives | Build or validation decisions |
 | `design.py` | Design catalogue validation, planning and controlled source edits | Runtime build orchestration |
-| `run_all.py` | Test/build/preview sequence | Reimplementation of tests, build or validation |
+| `compact_images.py` | Compacts the PNGs of `src/static/` once and records them, on demand | Image formats and rules (`images.py`) |
+| `run_all.py` | Test/build/site tests/preview sequence | Reimplementation of tests, build or validation |
 
 `check_site.main()` imports `readiness` only when `--readiness` is selected. This keeps the ordinary validator path independent of the readiness orchestrator at module-import time. The existing top-level imports used by direct script execution are retained for the supported `python3 legible/<tool>.py` entry points.
 

@@ -21,6 +21,10 @@ The number of lines is not a reason to reject a justified change. A preference o
 - `docs/design/` owns the catalogue guide and manual previews; these are not runtime inputs and must not enter `dist/`. `tests/` verifies the boundaries; `dist/` is generated output only.
 - Do not implement or document an override precedence as if it already exists. A future resolver is a separate engine capability and must define its schema, collision/precedence policy and project-isolation tests before the directory becomes functional.
 
+### Code of one site
+
+What only one site needs does not enter the engine: it lives in that site's `src/static/js/` or `tools/` ([`docs/SITE_CODE.md`](docs/SITE_CODE.md)). It may be proposed for `legible` when it is good for sites in general, under the criteria above. The engine never writes in `tools/`, and what a site relies on (`tools/after_build.py`, its argument and its `LEGIBLE_*` variables, `tools/tests/` and `site_code`) is part of the public contract.
+
 ## Branches
 
 - `main` always builds and passes the suite. Nobody commits to it directly: every change arrives through a pull request.
@@ -95,12 +99,14 @@ The final `check_site.py` command matters: it independently audits the CSS that 
 `legible` follows [Semantic Versioning](https://semver.org/). The public contract is:
 
 - the files and keys a site writes: `src/data/site.json`, `src/data/entity.json`, the front matter of a page, the markers (`{{…}}`), the layout and partial slots, and the generated menu classes;
-- the command-line interface of `build.py`, `check_site.py`, `new_page.py`, `design.py`, `dev.py` and `run_all.py`, and the environment variables `SITE_URL`, `PROJECT_MODE`, `CSS_MINIFY` and `CHECK_STRICT`;
+- the command-line interface of `build.py`, `check_site.py`, `new_page.py`, `design.py`, `dev.py`, `run_all.py` and `compact_images.py`, and the environment variables `SITE_URL`, `PROJECT_MODE`, `CSS_MINIFY` and `CHECK_STRICT`;
+- how the build runs the code of a site ([`docs/SITE_CODE.md`](docs/SITE_CODE.md));
 - the shape of the output in `dist/` (URLs, `sitemap.xml`, `robots.txt`, `llms.txt`, JSON-LD) and the rules of the validator.
 
 | Change | Version |
 |---|---|
 | A site that used to build no longer builds, or builds a different URL; a key, marker or option is removed or renamed; a new validator **error** | **MAJOR** (`**Breaking:**` in the changelog) |
+| One of the [principles](DOCUMENTATION.md#principles) changes, even if every site still builds | **MAJOR** (the changelog names the principle) |
 | A new key, marker, option, command or validator **warning**, compatible with existing sites | **MINOR** |
 | A fix that keeps every valid site building the same way; documentation; tests | **PATCH** |
 

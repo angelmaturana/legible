@@ -81,3 +81,5 @@ A successful local preview is not permission to publish. The strict deployment g
 ## Updating an existing project
 
 Back up the complete project before replacing engine files. Preserve and review project-owned files under `src/`, especially `src/data/site.json`, `src/data/entity.json`, page content, CSS and brand assets. Compare the new `CHANGELOG.md` and `docs/COMPATIBILITY.md`; do not overwrite a customised site's `src/` with the Legible starter content blindly.
+
+Replace `legible/` and `tests/` whole, so that no file of the old version stays. Keep `src/` and, if the site has it, `tools/`. If somebody changed files inside `legible/` for this site, move that code out first: [`SITE_CODE.md`](SITE_CODE.md#moving-code-out-of-the-engine).

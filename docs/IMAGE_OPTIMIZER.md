@@ -79,10 +79,21 @@ python3 -B legible/images.py --source src/static --out /tmp/legible-static-optim
 python3 legible/check_site.py --readiness --minify --strict
 ```
 
+## Compact the PNGs once
+
+Finding the best form of a PNG takes several seconds per 1200×630 image. A site with many of them can do it once instead of in every build:
+
+```bash
+python3 -B legible/compact_images.py            # rewrite the new PNGs of src/static/ and record them
+python3 -B legible/compact_images.py --check    # only list the ones that are missing; exits 1 if any
+```
+
+This command, and only this one, changes files of `src/static/`: each PNG becomes the file that the build would publish, with the same pixels. It records their SHA-256 in `src/data/compact-images.json`, which is committed with the images. The build copies a recorded PNG as it is, also on a host that starts from a clean clone. A new or changed image is not in the record, so the build optimises it as always. Without the record nothing changes.
+
 ## Tests
 
 ```bash
-python3 -B -m unittest tests.test_images
+python3 -B -m unittest tests.test_images tests.test_compact_images
 ```
 
 Tests cover PNG CRCs, row-filter equivalence, Adam7, multiple bit depths/colour types, JPEG table de-duplication, WebP RIFF boundaries, SVG text/comment/attribute preservation and safe rejection of DTD/malformed XML, unsupported/corrupt files, recursive folder processing, source immutability and integration with `build.py`.

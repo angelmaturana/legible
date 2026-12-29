@@ -4,6 +4,21 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+Each site has a place of its own for its code, outside the engine, so updating Legible means replacing the engine and losing nothing. It is a MAJOR version because a principle changes: Legible still adds no JavaScript, but a script that the owner asks for is now declared instead of only warned about. No site that built with 2.6.0 and an unmodified engine has to change. See [`docs/SITE_CODE.md`](docs/SITE_CODE.md).
+
+### Added
+
+- `tools/after_build.py`: a program of the site that the build runs on the finished files, before publishing and validating them. If it fails, the build fails and `dist/` stays as it was. The development server also watches `tools/`.
+- `site_code` in `site.json`: the scripts that the owner asked for, each with its reason. The readiness report shows them in one line instead of one task per script. Scripts that are not listed, of another host or written in the page are still tasks.
+- `run_all.py` runs the tests of the site from `tools/tests/`, after the build.
+- `min_words_by_path` in `site.json`: a lower word minimum for pages that are short by nature, such as `{"/listings/": 80}`.
+- `compact_images.py`: leaves the PNGs of `src/static/` compact once and records them, so that the build does not work them out again. A site with 36 social images went from about four minutes to four seconds.
+
+### Changed
+
+- Principle 2 of [`DOCUMENTATION.md`](DOCUMENTATION.md#principles): code that the owner asks for is allowed under the rules of `docs/SITE_CODE.md`. The assistant still never proposes it.
+- `CONTRIBUTING.md`: a change to one of the principles is a MAJOR version.
+
 ## [2.6.0] - 2026-12-29
 
 Fixes for small faults in edge cases, among them a `calc()` that broke only in the published site. A site built with 2.5.0 needs no change; one whose phone is written without `+` gets a new conditional task, which does not block publication.
