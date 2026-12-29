@@ -9,6 +9,7 @@ import re
 import shutil
 import struct
 import sys
+import tempfile
 from dataclasses import dataclass, field
 from datetime import datetime
 from html.parser import HTMLParser
@@ -362,6 +363,8 @@ def _site_values(site):
                   '{{opening_hours_spec}}': business.opening_hours_spec(periods)}
     generated_html = {'{{opening_hours}}': business.opening_hours_html(periods, site.lang, show_closed,
                                                                              site.ui['closed'])}
+    if not isinstance(config.get('opening_week'), str):  # a site that already had a text with this name keeps it
+        generated_html['{{opening_week}}'] = business.opening_week_html(periods, site.lang, site.ui['closed'])
     return SimpleNamespace(derived=derived, og_problem=og_problem, logo_problem=logo_problem,
                            structured=structured, generated_html=generated_html)
 
@@ -859,7 +862,8 @@ class _PageWriter:
         if '{{contact_email}}' in content and not self.html_replacements.get('{{contact_email}}'):
             raise BuildError(f'page {page_rel}: uses {{{{contact_email}}}} but "contact_email" in src/data/site.json is empty. '
                              f'Write the email in site.json, or take the marker out of the page.')
-        for marker, source in (('{{address}}', '"street_address"'), ('{{opening_hours}}', '"opening_hours"')):
+        for marker, source in (('{{address}}', '"street_address"'), ('{{opening_hours}}', '"opening_hours"'),
+                               ('{{opening_week}}', '"opening_hours"')):
             if marker in content and not self.html_replacements.get(marker):
                 raise BuildError(f'page {page_rel}: uses {marker} but {source} in src/data/site.json is empty. '
                                  f'Write it in site.json, or take the marker out of the page.')
@@ -1363,6 +1367,13 @@ def _empty_output(out):
     out.mkdir(parents=True, exist_ok=True)
 
 
+def _publish_output(stage, out):
+    """Replace the content of the output folder with the finished site in `stage`. The folder itself stays."""
+    _empty_output(out)
+    for path in stage.iterdir():
+        shutil.move(path, out / path.name)
+
+
 def _copy_static_file(p, target, image_report, relative):
     target.parent.mkdir(parents=True, exist_ok=True)
     if p.suffix.lower() in TEXT_STATIC_SUFFIXES:
@@ -1386,15 +1397,13 @@ def _write_css(root, out, minify):
 
 
 def _prepare_output(root, out, minify):
-    """Empty the output folder, copy src/static/ (optimising PNG/JPEG/WebP/SVG) and write CSS.
+    """Copy src/static/ (optimising PNG/JPEG/WebP/SVG) into the empty folder `out` and write CSS.
 
     Source assets are read-only: only files in the destination tree are optimised. Returns CSS sizes and the
     image optimisation report.
     """
-    check_out_dir(out, root)
     static_src = root / 'src' / 'static'
     _check_static_tree(root, static_src)
-    _empty_output(out)
     image_report = image_optimizer.ImageReport()
     for p in static_src.rglob('*'):
         if p.is_symlink():
@@ -1453,41 +1462,51 @@ def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site
             )
         return False
 
-    css_size_before, css_size_after, image_report = _prepare_output(root, out, minify)
+    check_out_dir(out, root)
+    # The site is made in a temporary folder and takes the place of the previous one when it is complete: a build
+    # that stops half way, or that has errors of its own, leaves `out` as it was. The validator's findings do not
+    # hold it back, because they are read against the output.
+    with tempfile.TemporaryDirectory(prefix='legible-') as folder:
+        stage = Path(folder)
+        css_size_before, css_size_after, image_report = _prepare_output(root, stage, minify)
 
-    layout = _read_required(root, 'src/layout.html')
-    header = _read_required(root, 'src/partials/header.html')
-    footer = _read_required(root, 'src/partials/footer.html')
-    errors = []
-    warnings = [(f'src/static/{item.path}', f'image optimization skipped: {item.detail}')
-                for item in image_report.results if item.status == 'skipped']
-    values = _site_values(site)
-    if values.og_problem:
-        warnings.append(('src/static/images/og-image.jpg', values.og_problem))
-    if values.logo_problem and (Path(root) / 'src' / 'static' / 'images' / 'logo.svg').exists():
-        warnings.append(('src/static/images/logo.svg', values.logo_problem))
-    replacements, html_replacements = _marker_tables(site, values.derived, values.generated_html)
-    layout, header, footer, entity_nodes = _shared_parts(
-        layout, header, footer, site.entity, replacements, html_replacements, values.structured)
-    # A main entity without a name (a Person written with {{legal_name}}, later emptied) is named after the site.
-    for node in entity_nodes:
-        if (isinstance(node, dict) and str(node.get('@id', '')).endswith('/#business')
-                and not str(node.get('name') or '').strip() and replacements.get('{{site_name}}')):
-            node['name'] = replacements['{{site_name}}']
-            warnings.append(('src/data/entity.json', 'the main node has no "name" (an empty {{legal_name}}?): '
-                             'the JSON-LD uses site_name. Set legal_name in site.json or write the name in entity.json'))
+        layout = _read_required(root, 'src/layout.html')
+        header = _read_required(root, 'src/partials/header.html')
+        footer = _read_required(root, 'src/partials/footer.html')
+        errors = []
+        warnings = [(f'src/static/{item.path}', f'image optimization skipped: {item.detail}')
+                    for item in image_report.results if item.status == 'skipped']
+        values = _site_values(site)
+        if values.og_problem:
+            warnings.append(('src/static/images/og-image.jpg', values.og_problem))
+        if values.logo_problem and (Path(root) / 'src' / 'static' / 'images' / 'logo.svg').exists():
+            warnings.append(('src/static/images/logo.svg', values.logo_problem))
+        replacements, html_replacements = _marker_tables(site, values.derived, values.generated_html)
+        layout, header, footer, entity_nodes = _shared_parts(
+            layout, header, footer, site.entity, replacements, html_replacements, values.structured)
+        # A main entity without a name (a Person written with {{legal_name}}, later emptied) is named after the site.
+        for node in entity_nodes:
+            if (isinstance(node, dict) and str(node.get('@id', '')).endswith('/#business')
+                    and not str(node.get('name') or '').strip() and replacements.get('{{site_name}}')):
+                node['name'] = replacements['{{site_name}}']
+                warnings.append(('src/data/entity.json', 'the main node has no "name" (an empty {{legal_name}}?): '
+                                 'the JSON-LD uses site_name. Set legal_name in site.json or write the name in entity.json'))
 
-    default_robots = ('noindex, follow' if site.project_mode == 'starter' else
-                      'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1')
-    shared = dict(layout_text=layout, header_text=header, footer_text=footer, entity_nodes=entity_nodes,
-                  site_url=site.site_url, jsonld_replacements=replacements, default_robots=default_robots)
-    writer = _PageWriter(out, minify, shared, html_replacements, {k: _json_str(v) for k, v in replacements.items()})
-    excluded_routes = _write_pages(writer, errors, root, discovered_pages)
-    errors.extend(_excluded_reference_errors(writer.pages_data, excluded_routes, site.site_url))
-    _write_site_files(out, writer.pages_data, replacements, site)
-    _final_checks(out, no_validate, site, errors, warnings)
+        default_robots = ('noindex, follow' if site.project_mode == 'starter' else
+                          'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1')
+        shared = dict(layout_text=layout, header_text=header, footer_text=footer, entity_nodes=entity_nodes,
+                      site_url=site.site_url, jsonld_replacements=replacements, default_robots=default_robots)
+        writer = _PageWriter(stage, minify, shared, html_replacements, {k: _json_str(v) for k, v in replacements.items()})
+        excluded_routes = _write_pages(writer, errors, root, discovered_pages)
+        errors.extend(_excluded_reference_errors(writer.pages_data, excluded_routes, site.site_url))
+        _write_site_files(stage, writer.pages_data, replacements, site)
+        published = not errors
+        if published:
+            _publish_output(stage, out)
+        _final_checks(out if published else stage, no_validate, site, errors, warnings)
+        total_output_bytes = _directory_size(out if published else stage)
+
     success = len(errors) == 0 and not (strict and warnings)
-    total_output_bytes = _directory_size(out) if out.is_dir() else 0
     if diagnostics is not None:
         diagnostics.success = success
         diagnostics.errors.extend(errors)
@@ -1506,7 +1525,7 @@ def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site
         warnings=warnings,
         generated=writer.generated,
         total_bytes=total_output_bytes,
-        out=out,
+        out=out if published else f'{out} (not changed: this build did not replace it)',
         minify=minify,
         git_branch=git_branch,
         git_commit=git_commit,

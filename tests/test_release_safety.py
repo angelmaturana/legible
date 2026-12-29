@@ -146,6 +146,70 @@ class TestBuildOutputSafety(unittest.TestCase):
                          'a source preflight failure must preserve the previous build')
 
 
+class TestAFailedBuildKeepsThePreviousOne(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = fixtures.make_clean_project(Path(temp.name) / 'project')
+        self.dist = self.root / 'dist'
+        self.assertTrue(self.build()[0])
+        self.before = self.output()
+
+    def build(self, **options):
+        report = io.StringIO()
+        with contextlib.redirect_stdout(report):
+            return build.build(self.root, no_validate=True, **options), report.getvalue()
+
+    def output(self):
+        return {path.relative_to(self.dist).as_posix(): path.read_bytes()
+                for path in self.dist.rglob('*') if path.is_file()}
+
+    def test_a_build_that_stops_half_way(self):
+        about = 'src/pages/zz/index.html'
+        for rel, text in ((about, fixtures.page('Last', '{{no_such_marker}}')),
+                          (about, fixtures.page('Last', '<script type="application/ld+json">{</script>')),
+                          ('src/static/llms.txt', '{{no_such_marker}}')):
+            with self.subTest(file=rel, text=text[-60:]):
+                path = self.root / rel
+                old = path.read_bytes() if path.exists() else None
+                fixtures.write(self.root, rel, text)
+                with self.assertRaises(common.BuildError):
+                    self.build()
+                self.assertEqual(self.output(), self.before)
+                path.unlink() if old is None else path.write_bytes(old)
+
+    def test_a_static_file_that_cannot_be_read(self):
+        fixtures.write_bytes(self.root, 'src/static/notes.txt', b'\xff\xfe\xff')
+        with self.assertRaises(UnicodeDecodeError):
+            self.build()
+        self.assertEqual(self.output(), self.before)
+
+    def test_a_page_without_title(self):
+        home = self.root / 'src' / 'pages' / 'index.html'
+        home.write_text(home.read_text(encoding='utf-8').replace('title:', 'titel:', 1), encoding='utf-8')
+        done, report = self.build()
+        self.assertFalse(done)
+        self.assertIn('not changed', report)
+        self.assertEqual(self.output(), self.before)
+
+    def test_a_good_build_leaves_nothing_of_the_previous_one(self):
+        (self.dist / 'old').mkdir()
+        (self.dist / 'old' / 'index.html').write_text('old', encoding='utf-8')
+        folder = self.dist.stat().st_ino
+        self.assertTrue(self.build()[0])
+        self.assertEqual(self.output(), self.before)
+        self.assertFalse((self.dist / 'old').exists())
+        self.assertEqual(self.dist.stat().st_ino, folder, 'the folder itself must stay: it may be a mount point')
+
+    def test_the_findings_of_the_validator_do_not_hold_the_output_back(self):
+        home = self.root / 'src' / 'pages' / 'index.html'
+        home.write_text(home.read_text(encoding='utf-8').replace('</main>', '<a href="/missing/">x</a></main>'),
+                        encoding='utf-8')
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertFalse(build.build(self.root))
+        self.assertIn(b'/missing/', self.output()['index.html'])
+
+
 class TestPageSourceSymlinkSafety(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

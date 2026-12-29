@@ -4,6 +4,19 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-29
+
+The day sign keeps up with the opening hours, a misspelt key in a page is pointed out, and a failed build no longer spoils the previous one. A site built with 2.3.1 needs no change.
+
+### Added
+
+- The marker `{{opening_week}}` prints `opening_hours` as the seven days of a door sign, and the `hospitality` look writes it instead of fixed text: a later change of hours in `site.json` reaches the sign. A page made before keeps its fixed days: put `{{opening_week}}` in place of the `<li>` of `<ul class="ho-week">`. While a day has no hours and `opening_hours_closed` is not `true`, the audit asks to confirm that it is closed.
+- `--readiness` and `--prelaunch` list, as a conditional task, a front matter key that looks like a misspelt one, such as `publsh: false`, which publishes a draft. It never makes a build fail, and a key of your own that resembles none is not listed.
+
+### Fixed
+
+- A build that fails no longer leaves `dist/` half made, without its home page: the site is made in a temporary folder and replaces the previous one only when it is complete. A site that is complete but fails the validator still replaces it.
+
 ## [2.3.1] - 2026-12-29
 
 Fixes only: ordinary words that blocked publication, and an address and a phone label that stayed old in the looks. A site built with 2.3.0 needs no change.
@@ -308,7 +321,8 @@ First development milestone, never tagged (labelled `1.0.0` in earlier copies of
 2. Prefix a breaking change with `**Breaking:**` and say what a site must change.
 3. To release, follow "Releasing a version" in [`CONTRIBUTING.md`](CONTRIBUTING.md#releasing-a-version).
 
-[Unreleased]: https://github.com/angelmaturana/legible/compare/v2.3.1...HEAD
+[Unreleased]: https://github.com/angelmaturana/legible/compare/v2.4.0...HEAD
+[2.4.0]: https://github.com/angelmaturana/legible/compare/v2.3.1...v2.4.0
 [2.3.1]: https://github.com/angelmaturana/legible/compare/v2.3.0...v2.3.1
 [2.3.0]: https://github.com/angelmaturana/legible/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/angelmaturana/legible/compare/v2.1.0...v2.2.0

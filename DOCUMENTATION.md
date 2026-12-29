@@ -41,10 +41,10 @@ The full module ownership map, dependency flow, structured build-result contract
 `build.py` does the following, in this order. Nothing is read when a module is imported.
 
 1. `load_site(root)` reads and validates `site.json`, the language and `entity.json` into a `Site` object.
-2. `accessibility.audit_stylesheet()` checks the source token contract and all known semantic foreground/background relationships. This mandatory preflight runs before `_prepare_output()` can clear or create the destination; `--no-validate` cannot bypass it.
+2. `accessibility.audit_stylesheet()` checks the source token contract and all known semantic foreground/background relationships. This mandatory preflight runs before anything is written; `--no-validate` cannot bypass it.
 3. Builds the table of markers (below) and the generated HTML (`nav`, contact, `llms_pages`).
 4. Composes every page: front matter with defaults, JSON-LD merged with `entity.json`, canonical URL, active menu entry.
-5. Writes the pages, CSS, static files, `sitemap.xml` (home page first, then by URL; only indexable pages) and `llms.txt`; minifies if asked, then validates the generated site and CSS.
+5. Writes the pages, CSS, static files, `sitemap.xml` (home page first, then by URL; only indexable pages) and `llms.txt`; minifies if asked, then validates the generated site and CSS. All of it is made in a temporary folder that replaces the content of `dist/` at the end: if the build stops or has errors of its own (a marker without a value, a page without a title), `dist/` keeps the previous build. A site that is complete but fails the validator does replace it.
 
 Commands (run from the project root):
 
@@ -182,7 +182,7 @@ The regular `python3 legible/build.py --all` invokes the same implementation aut
 | `contact_email`, `phone_e164`, `phone_display`, `whatsapp_e164`, `whatsapp_message` | Contact. All optional: an empty one removes everything that uses it. `phone_e164` is the phone (`tel:`), `phone_display` how it is written for visitors (same digits, with or without the country code), `whatsapp_e164` the WhatsApp number or `https://` link; the phone and WhatsApp are independent, so a number without WhatsApp never gets a WhatsApp button |
 | `city`, `region`, `country_code` | Place. `country_code` is ISO 3166-1 alpha-2 (the base ships `XX` on purpose) |
 | `street_address`, `postal_code` | The address of a place visitors can go to. With `street_address` the footer shows the address, `{{address}}` prints it in a page, `{{postal_address}}` gives the JSON-LD `PostalAddress` and `llms.txt` lists it |
-| `opening_hours` | A list of periods `{"days": ["Mo", "Tu", "We", "Th", "Fr"], "opens": "12:00", "closes": "16:00"}` (days `Mo`…`Su`, 24-hour times; a day may have several periods). `{{opening_hours}}` prints them as a list in the site's language, `{{opening_hours_spec}}` gives the JSON-LD `openingHoursSpecification` and `llms.txt` lists them. A wrong period stops the build and names it |
+| `opening_hours` | A list of periods `{"days": ["Mo", "Tu", "We", "Th", "Fr"], "opens": "12:00", "closes": "16:00"}` (days `Mo`…`Su`, 24-hour times; a day may have several periods). `{{opening_hours}}` prints them as a list in the site's language, `{{opening_week}}` as the seven days of a door sign, `{{opening_hours_spec}}` gives the JSON-LD `openingHoursSpecification` and `llms.txt` lists them. A wrong period stops the build and names it |
 | `opening_hours_closed` | `true` to list the days that no period covers as closed, in their place in the week ("Monday, Tuesday 08:00–16:00", "Wednesday Closed", "Thursday–Sunday 08:00–16:00"), in `{{opening_hours}}` and `llms.txt`. Off by default |
 | `booking_url`, `order_url`, `registration_url`, `demo_url` | Optional texts: an existing external route for the primary action. `design.py plan --action` says whether the chosen action has one |
 | `legal_name`, `legal_tax_id`, `legal_address`, `legal_jurisdiction` | Used by the legal pages |
@@ -215,8 +215,8 @@ Write `{{name}}` in a page, a partial, `layout.html`, `entity.json`, `src/static
 - **Site texts:** every top-level key of `site.json` whose value is text is a marker. A value that contains `{{` is an error; a key that takes a reserved name or starts with `ui_` is an error.
 - **Derived from the site:** `lang`, `og_locale`, `in_language`, `location` (city and region, only the parts that exist), `whatsapp_link`, `whatsapp_base`, `phone_digits`, `phone_display` (the text, or `+` and the digits), `year`, `og_image_width`, `og_image_height`, `logo_header_width`, `logo_header_height`, `logo_footer_width`, `logo_footer_height` (the logo's `viewBox` proportion fitted in a 295×72 header box and a 240×57 footer box).
 - **Derived from the page:** `page_title`, `page_description`, `page_url` (`site_url` plus the path), `page_updated` (its `updated`; an error naming the page if used and missing).
-- **Generated HTML:** `nav`, `footer_nav`, `legal_nav`, `legal_footer_nav` (the complete footer legal navigation, omitted when empty), `contact_methods`, `footer_contact` (address and channels), `whatsapp_float`, `opening_hours`, `llms_pages`, `llms_details` (the "Contact and location" section of `llms.txt`, empty without data). `llms.txt` is written in the site's language like the pages: its headings and labels are interface texts (`ui_llms_*`).
-- **Address:** `address` (one line: street, postal code and city, region; empty without `street_address`), `street_address`, `postal_code`. A page that prints `{{address}}` or `{{opening_hours}}` while the data is missing is a build error.
+- **Generated HTML:** `nav`, `footer_nav`, `legal_nav`, `legal_footer_nav` (the complete footer legal navigation, omitted when empty), `contact_methods`, `footer_contact` (address and channels), `whatsapp_float`, `opening_hours`, `opening_week` (seven `<li>`, for a `<ul class="ho-week">`; a day without hours reads "Closed", and the audit asks to confirm it unless `opening_hours_closed` is `true`), `llms_pages`, `llms_details` (the "Contact and location" section of `llms.txt`, empty without data). `llms.txt` is written in the site's language like the pages: its headings and labels are interface texts (`ui_llms_*`).
+- **Address:** `address` (one line: street, postal code and city, region; empty without `street_address`), `street_address`, `postal_code`. A page that prints `{{address}}`, `{{opening_hours}}` or `{{opening_week}}` while the data is missing is a build error.
 - **Whole JSON-LD values (only in `entity.json`):** a string that is exactly `{{postal_address}}` or `{{opening_hours_spec}}` becomes an object or a list; without the data the property is left out.
 - **Layout:** `title`, `description`, `robots`, `canonical`, `og_url`, `jsonld`, `header`, `content`, `footer`.
 - **Interface:** `ui_<key>` (below).
@@ -528,7 +528,7 @@ python3 legible/check_site.py --dir dist
 The same `audit_stylesheet()` is called at three boundaries:
 
 1. **Theme application — `design.py theme NAME`.** It audits the complete candidate stylesheet before staging any source-file change. An inaccessible theme is rejected transactionally; `site.json`, `layout.html` and `site.css` remain untouched.
-2. **Build preflight — `build.py`.** It audits `src/css/site.css` before `_prepare_output()` can clear or create the destination directory. This is mandatory even with `--no-validate`; that flag skips the ordinary site validator only. A failed audit leaves an existing output directory untouched.
+2. **Build preflight — `build.py`.** It audits `src/css/site.css` before anything is written. This is mandatory even with `--no-validate`; that flag skips the ordinary site validator only. A failed audit leaves an existing output directory untouched.
 3. **Generated-site validation — `check_site.py`.** The normal validation path independently audits `dist/css/site.css`, so a manually copied or modified build is covered too. A missing generated stylesheet is an error because accessibility cannot be checked.
 
 #### Tests and limits

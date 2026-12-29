@@ -12,6 +12,7 @@ The readiness workflow builds the source once and reuses the validator API for i
 Exit code: 0 = OK (or development-only --allow-not-ready), 1 = blocking/technical failure.
 """
 import argparse
+import difflib
 import hashlib
 import html
 import json
@@ -32,6 +33,7 @@ from common import (BuildError, env_enabled, fail, get_git_info, load_site_confi
                     srcset_urls, tolerant_console)
 from reporting import KO, OK, Report, REPORT_BANNER, WARN
 import accessibility
+import business
 import layouts
 import legal_review
 import page_load
@@ -1481,6 +1483,52 @@ def _prelaunch_pages(root, out=None):
     return found
 
 
+# What the build reads from the front matter of a page, and legal_page and legal_review of the legal pages.
+FRONT_MATTER_KEYS = ('title', 'description', 'publish', 'updated', 'robots', 'canonical', 'active', 'legal_page',
+                     'legal_review')
+_UNKNOWN_KEY = 'unknown front matter key:'
+
+
+def _prelaunch_front_matter(root, out):
+    """Keys of public pages that look like a misspelt one, such as `publsh: false`, which publishes a draft. A key of
+    the owner's own is legitimate: only a near miss of a key the page does not have counts, and for `publish` only
+    with the value `false` (`published: 2026-01-01` is a date, not a switch, and `true` changes nothing)."""
+    pages_root = Path(root) / 'src' / 'pages'
+    found = []
+    for page in sorted(pages_root.rglob('*.html')):
+        if not (Path(out) / page.relative_to(pages_root)).is_file():
+            continue
+        front = legal_review._front_matter(read_text(page))
+        missing = [key for key in FRONT_MATTER_KEYS if key not in front]
+        for key, value in front.items():
+            near = [] if key in FRONT_MATTER_KEYS else difflib.get_close_matches(key.lower(), missing, n=1, cutoff=0.8)
+            if near and (near[0] != 'publish' or value.lower() == 'false'):
+                found.append((str(page.relative_to(root)),
+                              f'{_UNKNOWN_KEY} "{key}" is ignored, so the page is built as if the line were not there'
+                              + (' and is public' if near[0] == 'publish' else ''),
+                              f'write "{near[0]}" if that is what you meant, or rename the key'))
+    return found
+
+
+def _prelaunch_opening_week(root, config, out):
+    """The days that `{{opening_week}}` shows as closed on a public page although nobody has said so."""
+    if config.get('opening_hours_closed') is True:
+        return []
+    pages_root, days = Path(root) / 'src' / 'pages', None
+    found = []
+    for page in sorted(pages_root.rglob('*.html')):
+        if '{{opening_week}}' not in read_text(page) or not (Path(out) / page.relative_to(pages_root)).is_file():
+            continue
+        if days is None:
+            days = business.closed_days(business.read_opening_hours(config))
+        if days:
+            names = ', '.join(business.DAY_NAMES['en'][day] for day in days)
+            found.append((str(page.relative_to(root)),
+                          f'the day sign shows as closed the days without opening hours ({names}), and nobody has confirmed it',
+                          'add their hours to opening_hours in src/data/site.json, or set "opening_hours_closed": true'))
+    return found
+
+
 def _publishes_country(path, sample):
     """Whether the JSON-LD of a built page has `sample` as its `addressCountry` (a code or a Country with a name)."""
     for data, error in parse_page(path).ld_docs:
@@ -1642,7 +1690,7 @@ def prelaunch_severity(finding):
     file, message, _action = finding
     if 'excluded from the built output' in message:
         return 'optional'
-    if message.startswith('thin content:'):
+    if message.startswith(('thin content:', _UNKNOWN_KEY)):
         return 'conditional'
     if message.startswith(page_load.PREFIXES):
         return 'conditional'
@@ -1709,6 +1757,8 @@ def prelaunch_findings(root, out, site_url_override=None):
         return found + _prelaunch_base_residue(root, load_site_config(root), None)
     found += _prelaunch_base_residue(root, load_site_config(root), out)
     found += _prelaunch_thin(root, load_site_config(root), out)
+    found += _prelaunch_front_matter(root, out)
+    found += _prelaunch_opening_week(root, load_site_config(root), out)
     found += _prelaunch_entity_name(out)
     found += _prelaunch_page_load(root, out, site_url_override)
 
