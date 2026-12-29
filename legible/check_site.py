@@ -1705,11 +1705,13 @@ def _prelaunch_base_residue(root, config, out):
 def _prelaunch_page_load(root, out, site_url_override=None):
     """Heavy images, scripts and external hosts of the built site. A missing or wrong site_url is another finding's
     job: here it only means that no host is the site's own."""
+    config, site_url = {}, ''
     try:
-        site_url = resolve_site_url(load_site_config(root), site_url_override)
+        config = load_site_config(root)
+        site_url = resolve_site_url(config, site_url_override)
     except BuildError:
-        site_url = ''
-    return page_load.findings(root, out, site_url)
+        pass
+    return page_load.findings(root, out, site_url, config)
 
 
 def _prelaunch_stylesheet(root):

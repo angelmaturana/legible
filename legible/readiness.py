@@ -18,6 +18,7 @@ import accessibility
 import build as build_engine
 import check_site
 import legal_review
+import page_load
 from common import (BuildError, environment_settings, get_git_commit_message, get_git_info, hide_credentials,
                     load_site_config, resolve_site_url)
 from reporting import KO, OK, Report, REPORT_BANNER, WARN
@@ -64,6 +65,8 @@ def _prelaunch_groups(findings):
             grouped['optional'].append(item)
         elif message.startswith(accessibility.PREFIXES):
             grouped['accessibility'].append(item)
+        elif message.startswith(page_load.PREFIXES):
+            grouped['content'].append(item)
         elif file == 'src/data/site.json' and (
                 'no real email or phone is configured' in message
                 or 'contact_email' in message or 'phone_e164' in message or 'whatsapp_e164' in message):
@@ -75,6 +78,12 @@ def _prelaunch_groups(findings):
         else:
             grouped['content'].append(item)
     return grouped
+
+
+def _authorised_scripts(root):
+    """The owner's own scripts, from `site_code` in site.json: counted in the report, never hidden."""
+    scripts, _problems = page_load.authorised_scripts(load_site_config(root))
+    return [{'file': file, 'reason': reason} for file, reason in scripts.items()]
 
 
 def _legal_actions(inventory):
@@ -151,7 +160,7 @@ def create_readiness_report(root, out_dir=None, site_url_override=None, strict=F
                         'findings': []},
         'identity': {'status': 'NOT RUN', 'findings': []},
         'commercial': {'status': 'NOT RUN', 'findings': []},
-        'content': {'status': 'NOT RUN', 'findings': []},
+        'content': {'status': 'NOT RUN', 'findings': [], 'authorised_scripts': []},
         'legal': {'status': 'NOT RUN', 'identity_availability': 'unknown', 'pages': [],
                   'integrations': [], 'findings': [], 'limitations': []},
         'optional': [],
@@ -289,7 +298,8 @@ def create_readiness_report(root, out_dir=None, site_url_override=None, strict=F
 
             report['identity'] = {'status': group_status(grouped['identity']), 'findings': grouped['identity']}
             report['commercial'] = {'status': group_status(grouped['commercial']), 'findings': grouped['commercial']}
-            report['content'] = {'status': group_status(grouped['content']), 'findings': grouped['content']}
+            report['content'].update(status=group_status(grouped['content']), findings=grouped['content'],
+                                     authorised_scripts=_authorised_scripts(root))
             report['optional'] = grouped['optional']
             report['accessibility']['findings'] = grouped['accessibility']
             if grouped['accessibility'] and report['accessibility']['status'] == 'PASS':
@@ -394,6 +404,9 @@ def _summary_section(report, data, starter):
     if data['build']['status'] == 'PASS':
         report.row('Output', f"{data['build']['pages_generated']} HTML pages, "
                              f"{data['build']['total_bytes']:,} bytes with every file")
+    scripts = len(data['content']['authorised_scripts'])
+    if scripts:
+        report.row('Site code', f"{scripts} script{'s' if scripts > 1 else ''} authorised in src/data/site.json")
 
 
 def _mark(status):

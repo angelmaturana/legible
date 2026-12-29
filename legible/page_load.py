@@ -17,7 +17,8 @@ IMAGE_MAX_KB = 200  # the limit AGENTS.md gives for a photograph
 HEAVY_IMAGE = 'heavy image:'
 SCRIPT = 'JavaScript on the site:'
 EXTERNAL = 'external resource:'
-PREFIXES = (HEAVY_IMAGE, SCRIPT, EXTERNAL)
+SITE_CODE = 'site code:'
+PREFIXES = (HEAVY_IMAGE, SCRIPT, EXTERNAL, SITE_CODE)
 
 # The <link> relations that make the browser open a connection or download a file.
 _LINK_RELS = frozenset(('stylesheet', 'preconnect', 'dns-prefetch', 'preload', 'modulepreload', 'prefetch', 'icon',
@@ -122,6 +123,7 @@ class _Site:
         self.base = site_url.rstrip('/') + '/'
         self.own_host = _host(site_url)
         self.where = {}  # (prefix, what) -> built files, in order
+        self.scripts = {}  # the src of a script file of the site, as written -> the addresses it leads to
 
     def note(self, prefix, what, rel):
         files = self.where.setdefault((prefix, what), [])
@@ -143,11 +145,15 @@ class _Site:
 
     def script(self, src, rel):
         try:
-            host = _host(urljoin(self.base + rel, src))
+            full = urljoin(self.base + rel, src)
+            host, path = _host(full), unquote(urlsplit(full).path)
         except ValueError:
-            host = ''
-        self.note(SCRIPT, src if not host or host == self.own_host else f'a script from {host}', rel)
-
+            host, path = '', ''
+        if host and host != self.own_host:
+            self.note(SCRIPT, f'a script from {host}', rel)
+            return
+        self.note(SCRIPT, src, rel)
+        self.scripts.setdefault(src, set()).add(path)
 
     def html(self, text, rel):
         page = _Loads()
@@ -209,12 +215,48 @@ def _heavy_image(out, path, files):
             'photograph), and update width and height if they change')
 
 
-def findings(root, out, site_url):
-    """`(file, message, action)` for each heavy image, script and external host of the site of `root` built in `out`."""
-    out = Path(out)
+def authorised_scripts(config):
+    """`(scripts, problems)` of `site_code` in site.json, the scripts of its own that the owner asked for: the reason
+    of each address, and what is wrong with the entries that authorise nothing."""
+    entries = config.get('site_code')
+    if entries is None:
+        return {}, []
+    if not isinstance(entries, list):
+        return {}, ['"site_code" is not a list']
+    scripts, problems = {}, []
+    for position, entry in enumerate(entries):
+        file, reason = (entry.get('file'), entry.get('reason')) if isinstance(entry, dict) else (None, None)
+        if not isinstance(file, str) or not re.match(r'/[^/]', file):
+            problems.append(f'site_code[{position}] has no "file" with the address of a script of this site')
+        elif not isinstance(reason, str) or not reason.strip():
+            problems.append(f'{file} has no "reason"')
+        else:
+            scripts[file] = reason.strip()
+    return scripts, problems
+
+
+def _site_code(config, loaded):
+    """The findings about the list itself: entries that authorise nothing, or a script that no page loads."""
+    scripts, problems = authorised_scripts(config)
+    found = [('src/data/site.json', f'{SITE_CODE} {problem}',
+              'write each entry as {"file": "/js/name.js", "reason": "why the owner asked for it"}')
+             for problem in problems]
+    return found + [('src/data/site.json', f'{SITE_CODE} no public page loads {file}',
+                     'correct the address, or remove the entry if the script is no longer used')
+                    for file in scripts if file not in loaded]
+
+
+def findings(root, out, site_url, config=None):
+    """`(file, message, action)` for each heavy image, script and external host of the site of `root` built in `out`.
+    A script file listed in `site_code` of `config` (site.json) is the owner's decision, not a task."""
+    out, config = Path(out), config or {}
     shared = _shared_sources(Path(root), site_url)
-    found = []
-    for (prefix, what), files in _collect(out, site_url).where.items():
+    site = _collect(out, site_url)
+    allowed = authorised_scripts(config)[0]
+    found = _site_code(config, set().union(*site.scripts.values()))
+    for (prefix, what), files in site.where.items():
+        if prefix == SCRIPT and site.scripts.get(what, {''}) <= allowed.keys():
+            continue
         source = _source(files, shared.get((prefix, what)))
         if prefix == HEAVY_IMAGE:
             heavy = _heavy_image(out, what, files)
@@ -223,7 +265,8 @@ def findings(root, out, site_url):
         elif prefix == SCRIPT:
             found.append((source, f'{SCRIPT} {what}, in {_files(files)}',
                           'take it out: a Legible site works without JavaScript. Keep it only if the owner asked for '
-                          'it and knows what it does'))
+                          'it and knows what it does' + (', and list it in "site_code" of src/data/site.json'
+                                                         if what in site.scripts else '')))
         else:
             found.append((source, f'{EXTERNAL} the browser contacts {what} when it opens {_files(files)}',
                           'use a file of the site or a plain link instead. Keep it only if the owner asked for it, '

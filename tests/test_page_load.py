@@ -2,6 +2,7 @@
 """The page-load tasks of the prepublication audit: heavy images, scripts and external resources."""
 import contextlib
 import io
+import json
 import os
 import sys
 import tempfile
@@ -43,6 +44,11 @@ class PageLoadProject(unittest.TestCase):
 
     def in_page(self, body, page='index'):
         self.edit('src/pages/index.html' if page == 'index' else f'src/pages/{page}/index.html', '</main>', body + '</main>')
+
+    def site_code(self, entries):
+        path = self.root / 'src/data/site.json'
+        config = json.loads(path.read_text(encoding='utf-8'))
+        fixtures.write(self.root, 'src/data/site.json', json.dumps({**config, 'site_code': entries}))
 
     def findings(self):
         with contextlib.redirect_stdout(io.StringIO()):
@@ -199,15 +205,84 @@ class TestScriptsAndExternalResources(PageLoadProject):
         self.assertEqual([(f[0], 'fonts.gstatic.com' in f[1]) for f in self.findings()], [('src/css/site.css', True)])
 
 
+class TestAuthorisedScripts(PageLoadProject):
+    """`site_code` of site.json: the scripts that the owner asked for."""
+
+    def setUp(self):
+        super().setUp()
+        fixtures.write(self.root, 'src/static/js/search.js', 'var a = 1;\n')
+        self.entry = {'file': '/js/search.js', 'reason': 'The owner wants a search box'}
+
+    def messages(self):
+        return [message for _file, message, _action in self.findings()]
+
+    def readiness(self):
+        return readiness.create_readiness_report(self.root)
+
+    def test_an_authorised_script_is_one_line_of_the_report_and_no_task(self):
+        self.in_page('<script src="/js/search.js" defer></script>')
+        self.in_page('<script src="../js/search.js?v=2" defer></script>', 'about')
+        self.site_code([self.entry])
+        self.assertEqual(self.findings(), [])
+        report = self.readiness()
+        self.assertEqual(report['content']['authorised_scripts'], [self.entry])
+        self.assertIn('1 script authorised in src/data/site.json', readiness.format_readiness_report(report))
+
+    def test_without_the_list_the_report_is_the_one_of_always(self):
+        report = self.readiness()
+        self.assertEqual(report['content']['authorised_scripts'], [])
+        self.assertNotIn('Site code', readiness.format_readiness_report(report))
+
+    def test_a_script_that_is_not_in_the_list_is_a_task_that_says_where_to_write_it(self):
+        fixtures.write(self.root, 'src/static/js/other.js', 'var b = 1;\n')
+        self.in_page('<script src="/js/search.js"></script><script src="/js/other.js"></script>')
+        self.site_code([self.entry])
+        (file, message, action), = self.findings()
+        self.assertEqual(file, 'src/pages/index.html')
+        self.assertIn('/js/other.js', message)
+        self.assertIn('"site_code" of src/data/site.json', action)
+
+    def test_external_and_inline_scripts_cannot_be_authorised(self):
+        self.in_page('<script src="https://cdn.other.net/js/search.js"></script><script>var a=1</script>'
+                     '<p onclick="a()">x</p>')
+        self.site_code([self.entry, {'file': 'https://cdn.other.net/js/search.js', 'reason': 'x'},
+                        {'file': '//cdn.other.net/js/search.js', 'reason': 'x'}])
+        messages = self.messages()
+        self.assertEqual(sum(m.startswith(page_load.SCRIPT) for m in messages), 3)
+        self.assertEqual(sum(m.startswith(page_load.EXTERNAL) for m in messages), 1)
+        self.assertEqual(sum('has no "file"' in m for m in messages), 2)
+
+    def test_an_entry_without_a_reason_authorises_nothing(self):
+        self.in_page('<script src="/js/search.js"></script>')
+        for entry in ({'file': '/js/search.js'}, {'file': '/js/search.js', 'reason': '  '}):
+            with self.subTest(entry=entry):
+                self.site_code([entry])
+                messages = self.messages()
+                self.assertIn('site code: /js/search.js has no "reason"', messages)
+                self.assertEqual(sum(m.startswith(page_load.SCRIPT) for m in messages), 1)
+
+    def test_a_script_no_page_loads_is_reported(self):
+        self.site_code([self.entry])
+        self.assertEqual(self.messages(), ['site code: no public page loads /js/search.js'])
+
+    def test_a_badly_written_list_is_reported_and_never_breaks_the_report(self):
+        for value in ('/js/search.js', {'file': '/js/search.js'}, 3, [None], ['/js/search.js'], [{'file': 7}]):
+            with self.subTest(value=value):
+                self.site_code(value)
+                message, = self.messages()
+                self.assertTrue(message.startswith(page_load.SITE_CODE), message)
+
+
 class TestTheyNeverBlock(PageLoadProject):
     def test_conditional_in_readiness_and_the_strict_build_still_passes(self):
         self.photo(LIMIT * 2)
         self.in_page(PHOTO + '<script>var a=1</script><iframe src="https://other.net/" title="x"></iframe>')
+        self.site_code([{'file': '/js/gone.js', 'reason': 'It was used once'}])
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertTrue(build.build(self.root, strict=True, minify=True))
         report = readiness.create_readiness_report(self.root, strict=True, minify=True)
         items = [i for i in report['content']['findings'] if i['message'].startswith(page_load.PREFIXES)]
-        self.assertEqual([i['severity'] for i in items], ['conditional'] * 3)
+        self.assertEqual([i['severity'] for i in items], ['conditional'] * 4)
         text = readiness.format_readiness_report(report)
         for prefix in page_load.PREFIXES:
             self.assertIn(prefix, text)
