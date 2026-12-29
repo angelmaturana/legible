@@ -6,7 +6,7 @@ periods (a split shift). Everything is optional: what is missing is not publishe
 leaves an empty sentence, heading or JSON-LD property behind.
 
 From these the build derives the page markers `{{address}}` (one line of text) and `{{opening_hours}}` (an HTML
-list in the site's language) and `{{opening_week}}` (the seven days of a door sign, as list items), the JSON-LD values `{{postal_address}}` and `{{opening_hours_spec}}` (a
+list in the site's language), the JSON-LD values `{{postal_address}}` and `{{opening_hours_spec}}` (a
 `PostalAddress` and a list of `OpeningHoursSpecification`, used as whole values in `entity.json`) and the
 "Contact and location" section of `llms.txt`, in the site's language like the pages. `opening_hours_closed: true`
 lists the days without a period as closed ("Wednesday: Closed").
@@ -22,8 +22,6 @@ DAY_NAMES = {
     'en': dict(zip(DAYS, ('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'))),
     'es': dict(zip(DAYS, ('lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'))),
 }
-# The short names of a door sign.
-SIGN_NAMES = {'en': dict(zip(DAYS, ('Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'))), 'es': dict(zip(DAYS, 'LMXJVSD'))}
 # Joins the periods of the same days: "Monday–Thursday 09:00–14:00 and 16:00–20:00".
 AND = {'en': ' and ', 'es': ' y '}
 _TIME = re.compile(r'^([01][0-9]|2[0-3]):[0-5][0-9]$')
@@ -172,21 +170,6 @@ def opening_hours_html(periods, language, show_closed=False, closed='Closed'):
                     f'<span class="opening-hours-time">{html.escape(hours)}</span></li>'
                     for days, hours in rows)
     return f'<ul class="opening-hours">{items}</ul>'
-
-
-def opening_week_html(periods, language, show_closed=False, closed='Closed'):
-    """`{{opening_week}}`: the seven days of a door sign, one list item each; empty without hours. A day without a
-    period is closed only when the owner says so (`opening_hours_closed`); otherwise it is marked as a sample."""
-    if not periods:
-        return ''
-    mark = '' if show_closed else ' data-sample'
-    items = []
-    for day, name in SIGN_NAMES.get(language, SIGN_NAMES['en']).items():
-        hours = [' – '.join(re.sub(r'^0(?=\d)', '', time) for time in (opens, closes))
-                 for days, opens, closes in periods if day in days]
-        items.append(f'<li><b>{name}</b><span>{"<br>".join(hours)}</span></li>' if hours else
-                     f'<li class="ho-shut"><b>{name}</b><span{mark}>{html.escape(closed)}</span></li>')
-    return ''.join(items)
 
 
 def llms_details(config, periods, phone, whatsapp_link, email, ui, language='en', show_closed=False):

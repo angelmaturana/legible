@@ -37,7 +37,6 @@ The local development server performs a separate build into `.dev-dist/`. That i
 | `check_site.py` | Generated-output validation, prelaunch findings and severity classification | Source composition |
 | `legal_review.py` | Legal-page state and source-integration inventory | Legal advice or a compliance verdict |
 | `page_load.py` | Heavy images, scripts and external hosts of the built site, for the prelaunch audit | Optimising images or failing a build |
-| `fixed_facts.py` | Hours, address and phone that a page of a look states differently from `site.json`, for the prelaunch audit | Correcting the page or failing a build |
 | `readiness.py` | Aggregates build, validator, publication and legal results | Reimplementation of the underlying rules |
 | `reporting.py` | Shared terminal rendering primitives | Build or validation decisions |
 | `design.py` | Design catalogue validation, planning and controlled source edits | Runtime build orchestration |
