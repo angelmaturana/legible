@@ -79,17 +79,14 @@ def _prelaunch_groups(findings):
 
 def _legal_actions(inventory):
     actions = [inventory['identity_notice']] if inventory.get('identity_notice') else []
-    to_review = {}  # a page that holds several legal texts is one task
     for page in inventory['pages']:
         review = page['review']
         if review in ('pending', 'not recorded', 'missing page') or review.startswith('invalid status:'):
-            to_review.setdefault((page['file'], review), []).append(page['label'])
-    for (file, review), labels in to_review.items():
-        actions.append({
-            'file': file,
-            'message': f"{', '.join(labels)}: legal applicability/content review is {review}.",
-            'action': 'Complete and review the page if applicable, or record legal_review: not-applicable and keep it unpublished.',
-        })
+            actions.append({
+                'file': page['file'],
+                'message': f"{page['label']}: legal applicability/content review is {review}.",
+                'action': 'Complete and review the page if applicable, or record legal_review: not-applicable and keep it unpublished.',
+            })
     unnamed = [channel['label'] for channel in inventory.get('channels', []) if not channel['named_in_privacy_policy']]
     if unnamed:
         actions.append({
@@ -435,7 +432,7 @@ def _legal_section(report, data, starter):
     pages = legal['pages']
     report.section('LEGAL PAGES')
     if starter:
-        published = len({page['file'] for page in pages if page['published']})
+        published = sum(1 for page in pages if page['published'])
         report.check('Local preview', 'NO BLOCKER — ' + (
             f'{published} legal page(s) published; review below' if published
             else 'legal pages remain unpublished drafts' if any(page['exists'] for page in pages)

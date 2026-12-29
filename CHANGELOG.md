@@ -16,7 +16,6 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 - Optimising a large PNG is two to nine times faster, with the same result byte for byte, and a PNG that has not changed since the last build is not processed again. Its result is kept in `.legible-cache/`, in the project root: Git ignores the folder, it is never published, and it can be deleted at any time.
 - `--readiness` and `--prelaunch` now block a page that shows a sample price of a look whose `data-sample` mark was deleted: a dish of the menu at `0,00 €`, or a `00 €`, `000 €` or `000.000 €` anywhere. Real amounts such as `10,00 €` and texts that mention `0,00 €` are not reported.
 - The day sign of the `hospitality` look kept the old hours after `opening_hours` changed, while the JSON-LD and `llms.txt` showed the new ones. The look now writes a marker; so it does with the address (`hospitality`, `clinic`) and with the label that a screen reader says for the large phone (`local-service`). A site already made keeps its fixed text until the marker is put in.
-- One page can hold the legal notice, the privacy policy and the cookie policy: `legal_page` takes several kinds separated by commas (`legal_page: legal-notice, privacy-policy, cookie-policy`). The page counts for each one, and the check that the privacy policy names WhatsApp and other third-party channels reads it. Before, the other two were reported as missing.
 
 ## [2.3.0] - 2026-12-25
 
