@@ -23,6 +23,7 @@ sys.path.insert(0, str(HERE.parent / 'legible'))
 sys.path.insert(0, str(HERE))
 import build  # noqa: E402
 import common  # noqa: E402
+import fixtures  # noqa: E402
 import report_cases as G  # noqa: E402
 
 USAGE = build.USAGE
@@ -342,6 +343,7 @@ class TestPrintReport(unittest.TestCase):
             with self.subTest(case=case):
                 self.assertTrue(self.report(case).startswith(f'Legible {common.__version__} '))
 
+    @unittest.skipUnless(fixtures.src_is_the_shipped_base(), 'an adapted site has its own changelog, or none')
     def test_the_version_is_semantic_and_is_the_latest_release_of_the_changelog(self):
         self.assertRegex(common.__version__, r'^\d+\.\d+\.\d+$')
         changelog = (Path(__file__).resolve().parent.parent / 'CHANGELOG.md').read_text(encoding='utf-8')

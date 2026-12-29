@@ -27,6 +27,9 @@ import tempfile
 import threading
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # importing common must not leave legible/__pycache__/
+from common import tolerant_console  # noqa: E402
+
 REPO = Path(__file__).resolve().parent.parent
 
 
@@ -185,6 +188,7 @@ def step(title, cmd):
 
 
 def main():
+    tolerant_console()
     ap = argparse.ArgumentParser(description='Tests, unified readiness build and local server, in that order.')
     ap.add_argument('--no-dev', action='store_true', help='do not start the local server at the end')
     ap.add_argument('--skip-tests', action='store_true', help='skip the tests')

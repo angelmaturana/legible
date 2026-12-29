@@ -28,6 +28,12 @@ import unicodedata
 from datetime import date
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # importing common must not leave legible/__pycache__/
+LEGIBLE = Path(__file__).resolve().parent
+if str(LEGIBLE) not in sys.path:  # isolated mode (-I) leaves it out
+    sys.path.insert(0, str(LEGIBLE))
+from common import tolerant_console  # noqa: E402
+
 SLUG = re.compile(r'[a-z0-9]+(-[a-z0-9]+)*')
 TITLE_RANGE, DESC_RANGE, MIN_WORDS = (20, 60), (70, 160), 250   # same limits as check_site.py
 LIST_OPEN, LIST_CLOSE = '<!-- legible:list -->', '<!-- /legible:list -->'
@@ -615,6 +621,7 @@ def execute(args, today):
 
 
 def main(argv=None):
+    tolerant_console()
     args = parse_args(sys.argv[1:] if argv is None else argv)
     if args.template:
         print(json.dumps(SAMPLE, indent=2, ensure_ascii=False))

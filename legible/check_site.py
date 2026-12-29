@@ -29,7 +29,7 @@ from urllib.parse import urlsplit
 
 sys.dont_write_bytecode = True  # importing this module must not leave legible/__pycache__/
 from common import (BuildError, env_enabled, fail, get_git_info, load_site_config, read_text, resolve_site_url,
-                    srcset_urls)
+                    srcset_urls, tolerant_console)
 from reporting import KO, OK, Report, REPORT_BANNER, WARN
 import accessibility
 import layouts
@@ -625,7 +625,7 @@ def rules_leftovers(ctx):
     text = ' '.join(p.all_text)
     if '{{' in text or '{{' in str(p.canonical or '') or '{{' in ctx.title:
         ctx.E('unrendered {{...}} marker')
-    if re.search(r'\bTODO\b|\[CONFIRM', text):
+    if pending_notes(text, p.lang):
         ctx.W('contains TODO or [CONFIRM')
 
 
@@ -1256,6 +1256,15 @@ SAMPLE_VALUES = {
 }
 _NOT_VISIBLE = re.compile(r'<!--.*?-->|<script\b.*?</script>|<style\b.*?</style>', re.DOTALL | re.IGNORECASE)
 _PENDING_TEXT = re.compile(r'\bTODO\b|\[CONFIRM')
+# In Spanish "TODO" is also an ordinary word ("TODO INCLUIDO"): there it counts only written as a note.
+_PENDING_TEXT_ES = re.compile(r'(?<=\[)TODO\b|\bTODO(?=\s*[:(])|\[CONFIRM')
+_HTML_LANG = re.compile(r'<html\b[^>]*\blang="([^"]*)"', re.IGNORECASE)
+
+
+def pending_notes(text, lang):
+    """The notes to the author left in a visible text: `TODO` and `[CONFIRM`."""
+    spanish = (lang or '').lower().split('-')[0] == 'es'
+    return (_PENDING_TEXT_ES if spanish else _PENDING_TEXT).findall(text)
 
 
 def _main_entity_type(root):
@@ -1472,18 +1481,41 @@ def _prelaunch_pages(root, out=None):
     return found
 
 
+def _publishes_country(path, sample):
+    """Whether the JSON-LD of a built page has `sample` as its `addressCountry` (a code or a Country with a name)."""
+    for data, error in parse_page(path).ld_docs:
+        if error is not None:
+            continue
+        for node in walk_nodes(data):
+            country = node.get('addressCountry')
+            if sample in (country, _get(country, 'name')):
+                return True
+    return False
+
+
+def _sample_keys_in(path, text):
+    """The `site.json` keys whose example value is in one built file.
+
+    The example country, "XX", is also ordinary text ("siglo XX", "talla XXL"): only `addressCountry` counts.
+    """
+    keys = [key for key, sample in SAMPLE_VALUES.items() if key != 'country_code' and sample in text]
+    if path.suffix == '.html' and _publishes_country(path, SAMPLE_VALUES['country_code']):
+        keys.append('country_code')
+    return keys
+
+
 def _prelaunch_output(out):
     found = []
     where = {}  # one source key -> every generated file still containing its canonical example value
     for path in sorted(p for p in out.rglob('*') if p.is_file() and p.suffix in ('.html', '.txt', '.xml')):
         text = read_text(path)
         rel = str(path.relative_to(out))
-        for key, sample in SAMPLE_VALUES.items():
-            if sample and sample in text:
-                where.setdefault((key, sample), []).append(rel)
+        for key in _sample_keys_in(path, text):
+            where.setdefault((key, SAMPLE_VALUES[key]), []).append(rel)
         if path.suffix == '.html':
             visible = re.sub(r'<[^>]+>', ' ', _NOT_VISIBLE.sub(' ', text))
-            for match in sorted(set(_PENDING_TEXT.findall(visible))):
+            lang = _HTML_LANG.search(text)
+            for match in sorted(set(pending_notes(visible, lang.group(1) if lang else ''))):
                 where.setdefault(('visible:' + match, match), []).append(rel)
     for (key, sample), files in where.items():
         more = f' and {len(files) - 3} more' if len(files) > 3 else ''
@@ -1861,6 +1893,7 @@ def _run_validation(args, site_url):
 
 
 def main(argv=None):
+    tolerant_console()
     args = _argument_parser().parse_args(argv)
     if args.dir is None:  # resolved at call time, so a caller that points REPO elsewhere never writes the real dist/
         args.dir = str(REPO / 'dist')

@@ -53,7 +53,7 @@ A sample value detected in generated public output is **blocking**, even when th
 - If no email or phone is configured, the audit records a **conditional** item to confirm that the stated project goal has another genuine conversion route (for example an existing booking, demo, repository, registration or external order page). The goal and conversion route are working decisions, not separately persisted configuration fields, so the audit cannot decide whether a contact channel is required.
 - Pages carrying `<!-- SAMPLE COPY -->` are blocking when their route is present in `dist/`. A page with `publish: false` is kept in source, excluded from generated HTML and reported as optional.
 - If `dist/` does not exist, the audit cannot inspect generated output and reports a blocking technical item until a build is run.
-- Visible `TODO` and `[CONFIRM` markers in generated HTML are blocking. Comments, scripts and styles are excluded from the visible-text scan.
+- Visible `TODO` and `[CONFIRM` markers in generated HTML are blocking. On a page in Spanish `TODO` counts only as `TODO:`, `TODO(` or `[TODO`, because it is also a word ("TODO INCLUIDO"). Comments, scripts and styles are excluded from the visible-text scan.
 - Canonical starter values found in any generated public HTML, text or XML are blocking and attached to the originating source-level task where possible.
 
 ### Conditional details

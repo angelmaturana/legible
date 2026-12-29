@@ -843,11 +843,15 @@ class TestAgentsGuards(unittest.TestCase):
         self.assertGreater(len(lines), 0)
         self.assertLessEqual(len(lines), 150, 'AGENTS.md is a prompt: keep it at 150 lines or fewer')
 
-    def test_each_command_is_in_agents_and_in_the_readme(self):
+    def test_each_command_is_in_agents(self):
         agents = _agents_text()
-        readme = (REPO / 'README.md').read_text(encoding='utf-8')
         for command in self.COMMANDS:
             self.assertIn(f'`{command}`', agents, f'AGENTS.md does not list `{command}`')
+
+    @unittest.skipUnless(fixtures.src_is_the_shipped_base(), 'an adapted site has its own README')
+    def test_each_command_is_in_the_readme(self):
+        readme = (REPO / 'README.md').read_text(encoding='utf-8')
+        for command in self.COMMANDS:
             self.assertIn(f'`{command}`', readme, f'README.md does not list `{command}`')
 
     def test_the_rules_that_protect_the_user_are_kept(self):

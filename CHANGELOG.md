@@ -4,6 +4,18 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [2.3.1] - 2026-12-29
+
+Fixes only: ordinary words that blocked publication, and an address and a phone label that stayed old in the looks. A site built with 2.3.0 needs no change.
+
+### Fixed
+
+- `--readiness` and `--prelaunch` no longer block a site because a text contains "XX", such as "siglo XX" or "talla XXL". The example country is now looked for only in `country_code` of `site.json` and in `addressCountry` of the published JSON-LD.
+- A page in Spanish can say "TODO INCLUIDO": the word no longer blocks publication or gives a warning. `TODO:`, `TODO(`, `[TODO` and `[CONFIRM` still count as pending notes, and in any other language nothing changes.
+- The looks write the address (`hospitality`, `clinic`) and the label that a screen reader says for the large phone (`local-service`) as markers, so a later change in `site.json` reaches the page. A page made before keeps its fixed text: put `{{street_address}}` or `{{phone_display}}` in its place.
+- On a console that is not UTF-8 (ASCII, Latin-1) the commands print `?` for a character it does not have, instead of stopping with an internal error.
+- The tests no longer fail on a site that has its own `README.md` or `CHANGELOG.md`, or no changelog.
+
 ## [2.3.0] - 2026-12-25
 
 A readiness report that reads well in any log: plain text, what the build saved and the environment variables in use.
@@ -296,7 +308,8 @@ First development milestone, never tagged (labelled `1.0.0` in earlier copies of
 2. Prefix a breaking change with `**Breaking:**` and say what a site must change.
 3. To release, follow "Releasing a version" in [`CONTRIBUTING.md`](CONTRIBUTING.md#releasing-a-version).
 
-[Unreleased]: https://github.com/angelmaturana/legible/compare/v2.3.0...HEAD
+[Unreleased]: https://github.com/angelmaturana/legible/compare/v2.3.1...HEAD
+[2.3.1]: https://github.com/angelmaturana/legible/compare/v2.3.0...v2.3.1
 [2.3.0]: https://github.com/angelmaturana/legible/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/angelmaturana/legible/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/angelmaturana/legible/compare/v2.0.1...v2.1.0

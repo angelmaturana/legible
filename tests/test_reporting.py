@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
 """Tests for the shared, Unicode-aware terminal reporting primitives."""
 import io
+import json
+import os
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / 'legible'))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import fixtures  # noqa: E402
 from reporting import Report, display_width, strip_ansi  # noqa: E402
 
 
@@ -36,6 +42,32 @@ class TestVisibleWidth(unittest.TestCase):
 
     def test_tab_uses_terminal_tab_stops(self):
         self.assertEqual(display_width('a\tb'), 9)
+
+
+class TestConsoleWithoutUtf8(unittest.TestCase):
+    """The real commands on a console that lacks some characters: they end as in any other, without a traceback."""
+
+    COMMANDS = {'readiness': ('check_site.py', '--readiness', '--allow-not-ready'),
+                'json': ('check_site.py', '--readiness', '--allow-not-ready', '--format', 'json'),
+                'options': ('design.py', 'options', 'hospitality', '--name', 'Peluquería Muñoz — Łódź'),
+                'new page': ('new_page.py', '--template')}
+
+    def test_the_commands_finish(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = fixtures.copy_starter(folder, engine=True)
+            path = root / 'src' / 'data' / 'site.json'
+            config = dict(json.loads(path.read_text(encoding='utf-8')), site_name='Peluquería Muñoz — Łódź')
+            path.write_text(json.dumps(config, ensure_ascii=False), encoding='utf-8')
+            for name, command in self.COMMANDS.items():
+                for encoding in ('ascii', 'latin-1'):
+                    with self.subTest(command=name, encoding=encoding):
+                        done = subprocess.run(
+                            [sys.executable, '-B', str(root / 'legible' / command[0]), *command[1:]], cwd=root,
+                            capture_output=True, env={**os.environ, 'PYTHONUTF8': '0', 'PYTHONIOENCODING': encoding})
+                        self.assertEqual(done.returncode, 0, done.stderr.decode(encoding))
+                        self.assertNotIn(b'Traceback', done.stderr)
+                        if name == 'json':
+                            self.assertEqual(json.loads(done.stdout.decode(encoding))['build']['status'], 'PASS')
 
 
 class TestReport(unittest.TestCase):
