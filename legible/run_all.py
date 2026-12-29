@@ -163,6 +163,12 @@ def run_test_suite(test_dir=None):
     progress_output = ''.join(stderr_parts)
     summary = _parse_unittest_summary('', progress_output)
 
+    # Python 3.10 and 3.11 call an empty run "OK"; later versions end with an error.
+    if return_code in (0, 5) and re.search(r'^Ran 0 tests', progress_output, re.MULTILINE):
+        print(f'\n✗ No tests were found in {test_dir or "tests"}. unittest runs the methods of unittest.TestCase classes, '
+              'not loose test functions.', file=sys.stderr)
+        return return_code or 5
+
     if summary is None:
         _report_saved_test_stdout(test_reports)
         print('\n✗ Could not read a complete unittest summary. Tests are not considered passed.',

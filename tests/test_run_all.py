@@ -87,6 +87,15 @@ class OutputTest(unittest.TestCase):
             self.assertIn(marker, progress)
         self.assertEqual(stdout.getvalue(), '')
 
+    def test_loose_functions_are_not_taken_for_a_suite_that_passes(self):
+        with tempfile.TemporaryDirectory() as root:
+            suite_dir = self._make_suite(root, 'def test_never_runs():\n    assert False\n')
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                code = run_all.run_test_suite(suite_dir)
+        self.assertNotEqual(code, 0)
+        self.assertIn('No tests were found in', stderr.getvalue())
+
     def test_unittest_command_keeps_default_progress_verbosity(self):
         command = run_all._unittest_command()
         self.assertNotIn('-q', command)
