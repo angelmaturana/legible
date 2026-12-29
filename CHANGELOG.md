@@ -4,6 +4,10 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-29
+
+The audit sees colours and focus outlines it used to miss, one page can hold every legal text, and two errors say what to do. A site built with 2.4.0 needs no change, unless it publishes a dish at the sample price `0,00 €`: that now blocks publication.
+
 ### Added
 
 - `--readiness` and `--prelaunch` list, as conditional tasks, each colour written outside `:root` in `src/css/site.css`, which the contrast audit cannot see, and every rule that removes the focus outline (`outline: none` or `0`), with the selector and the line. They never make a build fail, not even with `--strict`; a site that has one goes from `READY` to `READY WITH REVIEW` and its accessibility from `PASS` to `REVIEW`. `--format json` gains `findings` inside `accessibility`.
@@ -332,7 +336,8 @@ First development milestone, never tagged (labelled `1.0.0` in earlier copies of
 2. Prefix a breaking change with `**Breaking:**` and say what a site must change.
 3. To release, follow "Releasing a version" in [`CONTRIBUTING.md`](CONTRIBUTING.md#releasing-a-version).
 
-[Unreleased]: https://github.com/angelmaturana/legible/compare/v2.4.0...HEAD
+[Unreleased]: https://github.com/angelmaturana/legible/compare/v2.5.0...HEAD
+[2.5.0]: https://github.com/angelmaturana/legible/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/angelmaturana/legible/compare/v2.3.1...v2.4.0
 [2.3.1]: https://github.com/angelmaturana/legible/compare/v2.3.0...v2.3.1
 [2.3.0]: https://github.com/angelmaturana/legible/compare/v2.2.0...v2.3.0
