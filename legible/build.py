@@ -1651,6 +1651,8 @@ def run(root, argv, environ=None):
         return 0
     except BuildError as exc:
         return fail(exc)
+    except UnicodeDecodeError as exc:
+        return fail(BuildError(str(exc)))
 
 
 def main(argv=None):

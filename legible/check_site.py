@@ -1983,7 +1983,10 @@ def main(argv=None):
     except BuildError as exc:
         return fail(exc)
     if args.prelaunch:
-        findings = prelaunch_findings(REPO, Path(args.dir), args.site_url)
+        try:
+            findings = prelaunch_findings(REPO, Path(args.dir), args.site_url)
+        except UnicodeDecodeError as exc:
+            return fail(BuildError(str(exc), label=''))
         print_prelaunch_report(findings)
         return 1 if prelaunch_summary(findings)['status'] == 'NOT READY' else 0
     return _run_validation(args, site_url)
