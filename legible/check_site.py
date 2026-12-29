@@ -29,7 +29,7 @@ from urllib.parse import urlsplit
 
 sys.dont_write_bytecode = True  # importing this module must not leave legible/__pycache__/
 from common import (BuildError, env_enabled, fail, get_git_info, load_site_config, read_text, resolve_site_url,
-                    srcset_urls)
+                    srcset_urls, tolerant_console)
 from reporting import KO, OK, Report, REPORT_BANNER, WARN
 import accessibility
 import layouts
@@ -1893,6 +1893,7 @@ def _run_validation(args, site_url):
 
 
 def main(argv=None):
+    tolerant_console()
     args = _argument_parser().parse_args(argv)
     if args.dir is None:  # resolved at call time, so a caller that points REPO elsewhere never writes the real dist/
         args.dir = str(REPO / 'dist')

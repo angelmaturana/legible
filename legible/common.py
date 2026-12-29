@@ -228,7 +228,14 @@ def environment_settings(root, site_url_override=None, switches=None):
     return settings
 
 
+def tolerant_console():
+    """Print `?` for a character the console does not have (Latin-1, ASCII), instead of stopping half way."""
+    if hasattr(sys.stdout, 'reconfigure') and 'utf' not in (sys.stdout.encoding or 'utf').lower():
+        sys.stdout.reconfigure(errors='replace')
+
+
 def fail(error):
-    """Print a BuildError the way every command does and return the exit code."""
-    print(f'✗ {error.label}: {error}' if error.label else f'✗ {error}', file=sys.stderr)
+    """Print an error the way every command does and return the exit code. Only a BuildError has a label."""
+    label = getattr(error, 'label', '')
+    print(f'✗ {label}: {error}' if label else f'✗ {error}', file=sys.stderr)
     return 1

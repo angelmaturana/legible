@@ -54,6 +54,7 @@ if str(LEGIBLE) not in sys.path:
     sys.path.insert(0, str(LEGIBLE))
 import accessibility  # noqa: E402
 import layouts  # noqa: E402
+from common import tolerant_console  # noqa: E402
 
 # Shared, read-only engine resources are resolved from this module, never from a site's src/ tree.
 CATALOGUE = LEGIBLE / 'resources' / 'design'
@@ -2107,6 +2108,7 @@ def _print_written(root, changed, colour):
 
 
 def main(argv=None):
+    tolerant_console()
     args = parse_args(sys.argv[1:] if argv is None else argv)
     try:
         return run(args)

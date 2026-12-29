@@ -19,7 +19,7 @@ from urllib.parse import quote, unquote, urljoin, urlsplit
 sys.dont_write_bytecode = True  # importing check_site must not leave legible/__pycache__/
 
 from common import (BuildError, env_enabled, fail, get_git_commit_message, get_git_info, load_site_config, read_text,
-                    resolve_site_url, write_text)
+                    resolve_site_url, tolerant_console, write_text)
 import check_site
 import accessibility
 import images as image_optimizer
@@ -1636,6 +1636,7 @@ def run(root, argv, environ=None):
 
 def main(argv=None):
     """Entry point. The only place that knows where the project is."""
+    tolerant_console()
     root = Path(__file__).resolve().parent.parent
     return run(root, sys.argv[1:] if argv is None else argv)
 
