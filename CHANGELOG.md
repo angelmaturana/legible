@@ -8,7 +8,6 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 - `{{opening_week}}`: the seven days of a door sign as list items, written on every build from `opening_hours`. A day that no period covers and that `opening_hours_closed` does not confirm as closed is a blocking task of the prepublication audit.
 - `--readiness` and `--prelaunch` list, as conditional tasks, what a page made with an earlier look still holds as fixed text and `site.json` no longer says: the hours of the day sign, the address and the spoken label of the large phone. They never make a build fail; each task says which marker to write instead.
-- `--readiness` and `--prelaunch` list, as conditional tasks, each colour written outside `:root` in `src/css/site.css`, which the contrast audit cannot see, and every rule that removes the focus outline (`outline: none` or `0`), with the selector and the line. They never make a build fail, not even with `--strict`; a site that has one goes from `READY` to `READY WITH REVIEW` and its accessibility from `PASS` to `REVIEW`. `--format json` gains `findings` inside `accessibility`.
 
 ### Fixed
 

@@ -1683,12 +1683,6 @@ def _prelaunch_fixed_facts(root, out):
         return []
 
 
-def _prelaunch_stylesheet(root):
-    """What the contrast audit cannot see in the source stylesheet. A missing one already stops the build."""
-    css_file = Path(root) / 'src' / 'css' / 'site.css'
-    return accessibility.stylesheet_findings(read_text(css_file)) if css_file.is_file() else []
-
-
 def prelaunch_severity(finding):
     """Classify a finding without changing the stable public (file, message, action) tuple shape."""
     file, message, _action = finding
@@ -1696,7 +1690,7 @@ def prelaunch_severity(finding):
         return 'optional'
     if message.startswith('thin content:'):
         return 'conditional'
-    if message.startswith((*page_load.PREFIXES, *accessibility.PREFIXES, fixed_facts.STALE)):
+    if message.startswith((*page_load.PREFIXES, fixed_facts.STALE)):
         return 'conditional'
     if message.startswith('brand file size:') or 'is a provisional logo made by design.py logo' in message:
         return 'conditional'
@@ -1755,7 +1749,6 @@ def prelaunch_findings(root, out, site_url_override=None):
     root, out = Path(root), Path(out)
     url_given = bool(site_url_override or os.environ.get('SITE_URL'))
     found = _prelaunch_site_json(root, url_given, site_url_override) + _prelaunch_pages(root, out) + _prelaunch_brand(root)
-    found += _prelaunch_stylesheet(root)
     incomplete = _incomplete_output_finding(out)
     if incomplete:
         found.append(incomplete)
