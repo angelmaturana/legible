@@ -107,6 +107,16 @@ class TestLegalInventory(LegalReviewFixture):
         self.assertEqual(len(unknown), 1)
         self.assertTrue(unknown[0]['review'].startswith('invalid status: unknown legal_page "terms"'))
 
+    def test_a_page_without_a_review_state_is_not_recorded_and_not_invalid(self):
+        for line, expected in (('', 'not recorded'), ('legal_review:\n', 'not recorded'),
+                               ('legal_review: done\n', 'invalid status: done')):
+            with self.subTest(line=line):
+                self.write('src/pages/legal-notice/index.html',
+                           f'---\ntitle: Notice\ndescription: Notice description long enough\n{line}---\n<p>Notice</p>')
+                pages = {p['kind']: p for p in legal_review.legal_inventory(self.root)['pages']}
+                self.assertEqual(pages['legal-notice']['review'], expected)
+                self.assertEqual(legal_review.page_status(pages['legal-notice']), legal_review.WARN)
+
     def combined_page(self, kinds, review='owner-reviewed'):
         self.write('src/pages/legal/index.html',
                    '---\ntitle: Legal\ndescription: Legal page description long enough\n'

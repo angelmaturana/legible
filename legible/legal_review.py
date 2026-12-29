@@ -389,12 +389,12 @@ def legal_inventory(root):
 
 
 def _legal_page_entry(root, path, kind, front):
-    review = front.get('legal_review', 'not recorded')
+    review = front.get('legal_review') or 'not recorded'
     published = _is_published(front)
     if kind not in LEGAL_PAGES:
         review_state = (f'invalid status: unknown legal_page "{kind}"; '
                         f'use one of {", ".join(LEGAL_PAGES)}')
-    elif review not in LEGAL_REVIEW_STATES:
+    elif review not in (*LEGAL_REVIEW_STATES, 'not recorded'):
         review_state = f'invalid status: {review}'
     elif published and review == 'not-applicable':
         review_state = 'invalid status: publicly published but marked not-applicable'
