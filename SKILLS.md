@@ -9,7 +9,7 @@
 
 ## 0. Las 12 reglas que no se rompen
 
-1. **El motor (`legible/`) y los tests (`tests/`) son fijos a propósito.** Se tocan solo en *engine mode* confirmado por el usuario.
+1. **El motor (`legible/`) y los tests (`tests/`) solo cambian con justificación.** Pueden crecer si `legible` lo necesita, según el criterio de [`CONTRIBUTING.md`](CONTRIBUTING.md#before-you-change-anything), y siempre en *engine mode* confirmado por el usuario.
 2. **Primero `src/`.** Antes de proponer un cambio de motor, demuestra por escrito que `src/` no resuelve la necesidad.
 3. **Solo librería estándar de Python 3.10+.** Ninguna dependencia, framework, paquete, CDN ni fuente descargada.
 4. **Cero JavaScript de cliente y cero recursos externos.** Una hoja de estilos, fuentes del sistema, imágenes del propio sitio.
@@ -152,7 +152,7 @@ Si el peldaño 7 es el único que sirve, díselo al usuario con el informe de 5.
 
 ```text
 INFORME PREVIO
-1. Necesidad real:        <el problema, no la solución>
+1. Necesidad real:        <el problema, no la solución, y por qué lo necesita legible>
 2. ¿Se resuelve en src/?: Sí/No. <peldaños 1–6 evaluados y por qué no bastan>
 3. Alternativas (≥ 2):    A) <qué, coste, riesgo>   B) <qué, coste, riesgo>
 4. Cambio propuesto:      <el más pequeño que sirve>
@@ -255,7 +255,7 @@ Los cinco principios del proyecto están en [`DOCUMENTATION.md` › Principles](
 
 | Decisión | Razón |
 |---|---|
-| **Motor fijo, `src/` flexible** | La IA adapta contenido sin poder romper garantías; el motor cambia con revisión humana |
+| **Motor estable, `src/` flexible** | La IA adapta contenido sin poder romper garantías; el motor cambia y crece cuando está justificado, con revisión humana |
 | **Validación estricta por defecto** | La calidad de SEO/HTML es un criterio de publicación, no un deseo |
 | **Una fuente de verdad** | Evita datos contradictorios (NAP incoherente = daño en SEO local) |
 
