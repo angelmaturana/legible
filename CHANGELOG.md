@@ -4,7 +4,9 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
-Small faults in edge cases. A site built with 2.5.0 needs no change; one whose phone is written without `+` gets a new conditional task, which does not block publication.
+## [2.6.0] - 2026-12-29
+
+Fixes for small faults in edge cases, among them a `calc()` that broke only in the published site. A site built with 2.5.0 needs no change; one whose phone is written without `+` gets a new conditional task, which does not block publication.
 
 ### Added
 
@@ -353,7 +355,8 @@ First development milestone, never tagged (labelled `1.0.0` in earlier copies of
 2. Prefix a breaking change with `**Breaking:**` and say what a site must change.
 3. To release, follow "Releasing a version" in [`CONTRIBUTING.md`](CONTRIBUTING.md#releasing-a-version).
 
-[Unreleased]: https://github.com/angelmaturana/legible/compare/v2.5.0...HEAD
+[Unreleased]: https://github.com/angelmaturana/legible/compare/v2.6.0...HEAD
+[2.6.0]: https://github.com/angelmaturana/legible/compare/v2.5.0...v2.6.0
 [2.5.0]: https://github.com/angelmaturana/legible/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/angelmaturana/legible/compare/v2.3.1...v2.4.0
 [2.3.1]: https://github.com/angelmaturana/legible/compare/v2.3.0...v2.3.1
