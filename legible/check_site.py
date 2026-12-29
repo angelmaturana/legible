@@ -1350,6 +1350,18 @@ def is_reserved_host(host):
                            or any(host == d or host.endswith('.' + d) for d in RESERVED_DOMAINS))
 
 
+def _prelaunch_phone_prefix(config):
+    """The links always put a `+` before the digits, so a number without its country code calls another country."""
+    keys = [key for key in ('phone_e164', 'whatsapp_e164')
+            if re.search(r'\d', str(config.get(key) or '')) and '+' not in str(config[key])
+            and not str(config[key]).strip().startswith('https://')]
+    if not keys:
+        return []
+    labels = ' and '.join(f'"{key}" ({config[key]})' for key in keys)
+    return [('src/data/site.json', f'phone number without "+" and country code: {labels}',
+             'write it in international format, for example "+34600111222"; if the country code is there, add only the "+"')]
+
+
 def _prelaunch_reserved(config, site_url_override=None):
     """`site_url` and `contact_email` on a reserved domain: test data that would ship as the real address. The
     starter's own sample values have their own findings; an empty site_url (the preview origin) is not checked."""
@@ -1369,7 +1381,7 @@ def _prelaunch_site_json(root, url_given, site_url_override=None):
     """Return source-level findings, grouping fields that belong to one business decision."""
     config = load_site_config(root)
     found = _prelaunch_mode(config, url_given) + _prelaunch_identity(config, url_given) + _prelaunch_contact(root, config)
-    found += _prelaunch_reserved(config, site_url_override)
+    found += _prelaunch_phone_prefix(config) + _prelaunch_reserved(config, site_url_override)
     # Location is conditional: only the business owner can determine whether a physical location applies.
     location_keys = [key for key in ('city', 'region', 'country_code') if config.get(key) == SAMPLE_VALUES[key]]
     if location_keys:
@@ -1718,7 +1730,8 @@ def prelaunch_severity(finding):
     if message.startswith('brand file size:') or 'is a provisional logo made by design.py logo' in message:
         return 'conditional'
     if file == 'src/data/site.json' and ('no real email or phone is configured' in message
-                                         or 'no longer publishes a WhatsApp button' in message):
+                                         or 'no longer publishes a WhatsApp button' in message
+                                         or message.startswith('phone number without "+"')):
         return 'conditional'
     if file == 'src/data/site.json' and ('location field(s)' in message or 'legal field(s)' in message):
         # A sample value that is rendered in the public output is fictitious public content, not merely a

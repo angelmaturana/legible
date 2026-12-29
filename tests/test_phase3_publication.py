@@ -19,6 +19,7 @@ import build  # noqa: E402
 import check_site  # noqa: E402
 import common  # noqa: E402
 import fixtures  # noqa: E402
+import readiness  # noqa: E402
 
 
 class Project(unittest.TestCase):
@@ -162,6 +163,20 @@ class Project(unittest.TestCase):
                      'subtitle: More', 'robots: noindex', 'legal_page: legal-notice'):
             with self.subTest(line=line):
                 self.assertEqual(self.misspelt(line), [])
+
+    def test_a_phone_without_country_code_is_a_conditional_task(self):
+        for site, named in (({'phone_e164': '612 345 678'}, 1), ({'whatsapp_e164': '612345678'}, 1),
+                            ({'phone_e164': '0034 612 345 678', 'whatsapp_e164': '612345678'}, 2),
+                            ({'phone_e164': '+34 612 345 678', 'whatsapp_e164': 'https://wa.me/message/ABC123'}, 0),
+                            ({'phone_e164': '(+34) 612 345 678', 'whatsapp_e164': None}, 0), ({'phone_e164': ''}, 0)):
+            with self.subTest(site=site):
+                fixtures.make_project(self.root, site={'whatsapp_e164': '', **site})
+                self.assertTrue(self.run_build()[0])
+                found = [f for f in check_site.prelaunch_findings(self.root, self.root / 'dist')
+                         if f[1].startswith('phone number without "+"')]
+                self.assertEqual(sum(f[1].count('_e164"') for f in found), named)
+                self.assertEqual([check_site.prelaunch_severity(f) for f in found], ['conditional'] * bool(named))
+                self.assertEqual(len(readiness._prelaunch_groups(found)['commercial']), bool(named))
 
     def test_prelaunch_audit_marks_the_unpublished_example_as_optional(self):
         example = self.root / 'src/pages/example/index.html'

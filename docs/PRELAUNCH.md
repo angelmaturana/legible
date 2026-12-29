@@ -61,6 +61,7 @@ A sample value detected in generated public output is **blocking**, even when th
 - `city`, `region` and `country_code` are grouped as location details. A physical/public location is not appropriate for every project; the owner or intake process must confirm applicability.
 - `legal_name`, `legal_tax_id`, `legal_address` and `legal_jurisdiction` are grouped as legal identity details. Requirements vary by legal form, activity and jurisdiction. The audit deliberately does not infer legal obligations or generate legal data.
 - Optional location/legal values may be omitted or left empty when they do not apply. If a sample value is still rendered in public output, it is promoted to a blocking finding.
+- A `phone_e164` or `whatsapp_e164` without `+` is listed: the links add the `+`, so `612 345 678` would call Australia (+61). If the country code is already there the link works, and adding the `+` clears the task.
 - The audit does not require phone/email for every project. The primary conversion action may use another real route, but the owner must verify it.
 
 ### Front matter (conditional)
