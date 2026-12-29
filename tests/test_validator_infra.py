@@ -12,6 +12,8 @@ from unittest import mock
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_validator_rules as T  # noqa: E402  (also puts legible/ in sys.path)
+import legal_review  # noqa: E402
+import new_page  # noqa: E402
 
 check_site = T.check_site
 
@@ -28,6 +30,20 @@ def parse(*blocks):
     p = check_site.PageParser()
     p.feed(PAGE.replace('{blocks}', ''.join(ld_script(b) for b in blocks)))
     return p
+
+
+class TestDataWrittenTwice(unittest.TestCase):
+    """Each script holds its own copy of these values; a change in one alone must be noticed."""
+
+    def test_sample_values_are_the_same_in_the_legal_review(self):
+        for key, value in legal_review.SAMPLE_VALUES.items():
+            with self.subTest(key=key):
+                self.assertEqual(value, check_site.SAMPLE_VALUES[key])
+
+    def test_the_limits_of_new_page_are_those_of_the_validator(self):
+        self.assertEqual(new_page.TITLE_RANGE, (check_site.TITLE_MIN, check_site.TITLE_MAX))
+        self.assertEqual(new_page.DESC_RANGE, (check_site.DESC_MIN, check_site.DESC_MAX))
+        self.assertEqual(new_page.MIN_WORDS, check_site.MIN_WORDS_INDEXABLE)
 
 
 class TestFindings(unittest.TestCase):
