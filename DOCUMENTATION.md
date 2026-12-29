@@ -372,7 +372,7 @@ Every page the base ships, and every page an adapted site adds by copying `examp
 | Structure | not exactly one `h1`; empty heading | first heading not `h1`; skipped level; fewer than 250 words in `<main>` of an indexable page (120 on the home page) |
 | Images | `<img>` without `alt` | `alt` over 125 characters; missing `width`/`height`; `<img>` without `src`/`srcset` |
 | Links | broken internal link, anchor or resource; missing trailing slash; malformed `mailto:`/`tel:`; empty `href`; internal link using `http://` | external `http://` link; relative link; `target="_blank"` without `rel="noopener"`/`"noreferrer"`; no contextual inbound link |
-| Leftovers | unresolved `{{marker}}` | `TODO` or `[CONFIRM` in visible text; a URL on `example.com`/`.org`/`.net` |
+| Leftovers | unresolved `{{marker}}` | `TODO` or `[CONFIRM` in visible text (on a page in Spanish, where "todo" is a word, only `TODO:`, `TODO(` and `[TODO`); a URL on `example.com`/`.org`/`.net` |
 | Broken markup | one extra error naming the unclosed tag, only on a page that already has another error | — |
 | Structured data | indexable page with no JSON-LD or invalid JSON; wrong `@context`; duplicate or undefined `@id`; missing main node or `WebSite` | `name` ≠ `<title>`; `dateModified` not ISO; `@type` neither text nor a list of texts |
 | Duplicates | same title or description on two indexable pages | — |

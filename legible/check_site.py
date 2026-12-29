@@ -625,7 +625,7 @@ def rules_leftovers(ctx):
     text = ' '.join(p.all_text)
     if '{{' in text or '{{' in str(p.canonical or '') or '{{' in ctx.title:
         ctx.E('unrendered {{...}} marker')
-    if re.search(r'\bTODO\b|\[CONFIRM', text):
+    if pending_notes(text, p.lang):
         ctx.W('contains TODO or [CONFIRM')
 
 
@@ -1256,6 +1256,15 @@ SAMPLE_VALUES = {
 }
 _NOT_VISIBLE = re.compile(r'<!--.*?-->|<script\b.*?</script>|<style\b.*?</style>', re.DOTALL | re.IGNORECASE)
 _PENDING_TEXT = re.compile(r'\bTODO\b|\[CONFIRM')
+# In Spanish "TODO" is also an ordinary word ("TODO INCLUIDO"): there it counts only written as a note.
+_PENDING_TEXT_ES = re.compile(r'(?<=\[)TODO\b|\bTODO(?=\s*[:(])|\[CONFIRM')
+_HTML_LANG = re.compile(r'<html\b[^>]*\blang="([^"]*)"', re.IGNORECASE)
+
+
+def pending_notes(text, lang):
+    """The notes to the author left in a visible text: `TODO` and `[CONFIRM`."""
+    spanish = (lang or '').lower().split('-')[0] == 'es'
+    return (_PENDING_TEXT_ES if spanish else _PENDING_TEXT).findall(text)
 
 
 def _main_entity_type(root):
@@ -1505,7 +1514,8 @@ def _prelaunch_output(out):
             where.setdefault((key, SAMPLE_VALUES[key]), []).append(rel)
         if path.suffix == '.html':
             visible = re.sub(r'<[^>]+>', ' ', _NOT_VISIBLE.sub(' ', text))
-            for match in sorted(set(_PENDING_TEXT.findall(visible))):
+            lang = _HTML_LANG.search(text)
+            for match in sorted(set(pending_notes(visible, lang.group(1) if lang else ''))):
                 where.setdefault(('visible:' + match, match), []).append(rel)
     for (key, sample), files in where.items():
         more = f' and {len(files) - 3} more' if len(files) > 3 else ''

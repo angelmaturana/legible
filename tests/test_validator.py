@@ -116,6 +116,23 @@ class TestPrelaunch(FixtureProject):
         self.assertIn('visible text contains "TODO"', text)
         self.assertIn('visible text contains "[CONFIRM"', text)
 
+    def test_todo_as_a_spanish_word_is_not_a_note(self):
+        fixtures.make_project(self.root, site={'language': 'es'})
+        body = '<p>Escapada con TODO INCLUIDO. Hay de TODO.</p>'
+        fixtures.write(self.root, 'src/pages/about/index.html', fixtures.page('Escapadas', body))
+        self.assertEqual(self.findings(), [])
+        for note in ('TODO: poner el precio', '[TODO precio]', 'TODO (precio)', '[CONFIRM: precio]'):
+            with self.subTest(note=note):
+                fixtures.write(self.root, 'src/pages/about/index.html',
+                               fixtures.page('Escapadas', f'{body}<p>{note}</p>'))
+                self.assertIn('visible text contains', self.text_of(self.findings()))
+
+    def test_the_validator_reads_todo_in_the_language_of_the_page(self):
+        for lang, text, expected in (('es', 'TODO INCLUIDO', []), ('es-ES', 'TODO: precio', ['TODO']),
+                                     ('en', 'TODO INCLUIDO', ['TODO']), (None, 'TODO', ['TODO'])):
+            with self.subTest(lang=lang, text=text):
+                self.assertEqual(check_site.pending_notes(text, lang), expected)
+
     def test_todo_that_is_not_visible_is_not_reported(self):
         fixtures.write(self.root, 'src/pages/about/index.html',
                        fixtures.page('About page of the fixture', '<!-- TODO later --><script>var x = "TODO";</script>'

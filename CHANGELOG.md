@@ -7,6 +7,7 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 ### Fixed
 
 - `--readiness` and `--prelaunch` no longer block a site because a text contains "XX", such as "siglo XX" or "talla XXL". The example country is now looked for only in `country_code` of `site.json` and in `addressCountry` of the published JSON-LD.
+- A page in Spanish can say "TODO INCLUIDO": the word no longer blocks publication or gives a warning. `TODO:`, `TODO(`, `[TODO` and `[CONFIRM` still count as pending notes, and in any other language nothing changes.
 
 ## [2.3.0] - 2026-12-25
 
