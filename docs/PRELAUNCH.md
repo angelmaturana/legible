@@ -63,6 +63,10 @@ A sample value detected in generated public output is **blocking**, even when th
 - Optional location/legal values may be omitted or left empty when they do not apply. If a sample value is still rendered in public output, it is promoted to a blocking finding.
 - The audit does not require phone/email for every project. The primary conversion action may use another real route, but the owner must verify it.
 
+### Front matter (conditional)
+
+A key of a public page that is one or two letters away from one Legible reads (`publsh: false`, `updted: 2026-01-01`) is ignored by the build, so a draft may be public. The audit names the page, the key and the one it resembles. Other keys of your own are not listed.
+
 ### Page load (conditional)
 
 The audit reads the built pages and stylesheet and lists what slows down a visit or contacts another company. None of it blocks: the owner may have a reason to keep it.

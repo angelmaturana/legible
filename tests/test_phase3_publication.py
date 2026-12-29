@@ -138,6 +138,31 @@ class Project(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn('references excluded page /draft/', report)
 
+    def misspelt(self, line):
+        """The front matter tasks of a page whose block has one more line."""
+        fixtures.write(self.root, 'src/pages/new/index.html',
+                       fixtures.page('New', '<p>Text.</p>').replace('---\n', f'---\n{line}\n', 1))
+        self.assertTrue(self.run_build()[0])
+        return [f for f in check_site.prelaunch_findings(self.root, self.root / 'dist')
+                if f[1].startswith('unknown front matter key')]
+
+    def test_a_misspelt_front_matter_key_is_a_conditional_task(self):
+        for line, key in (('publsh: false', 'publish'), ('Publish: false', 'publish'), ('published: "false"', 'publish'),
+                          ('robot: noindex', 'robots'), ('cannonical: none', 'canonical')):
+            with self.subTest(line=line):
+                found = self.misspelt(line)
+                self.assertEqual(len(found), 1, found)
+                self.assertEqual(found[0][0], 'src/pages/new/index.html')
+                self.assertIn(f'write "{key}"', found[0][2])
+                self.assertEqual('is public' in found[0][1], key == 'publish')
+                self.assertEqual(check_site.prelaunch_severity(found[0]), 'conditional')
+
+    def test_a_key_of_the_owner_is_not_a_misspelt_one(self):
+        for line in ('author: Ana', 'published: 2026-01-01', 'publisher: Casa Lola', 'description_es: Texto',
+                     'subtitle: More', 'robots: noindex', 'legal_page: legal-notice'):
+            with self.subTest(line=line):
+                self.assertEqual(self.misspelt(line), [])
+
     def test_prelaunch_audit_marks_the_unpublished_example_as_optional(self):
         example = self.root / 'src/pages/example/index.html'
         fixtures.write(self.root, 'src/pages/example/index.html', fixtures.page(
