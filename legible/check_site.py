@@ -440,6 +440,7 @@ class PageCtx:
     indexable: bool
     is404: bool
     findings: Findings
+    min_words: int = MIN_WORDS_INDEXABLE
 
     def E(self, msg):
         self.findings.error(self.rel_file, msg)
@@ -634,9 +635,8 @@ def rules_leftovers(ctx):
 def rules_content(ctx):
     if ctx.indexable and not ctx.is404:
         words = len(norm(' '.join(ctx.p.main_text)).split())
-        minimum = MIN_WORDS_HOME if ctx.rel_file == 'index.html' else MIN_WORDS_INDEXABLE
-        if words < minimum:
-            ctx.W(f'thin content: {words} words in <main> (< {minimum})')
+        if words < ctx.min_words:
+            ctx.W(f'thin content: {words} words in <main> (< {ctx.min_words})')
 
 
 def walk_nodes(obj):
@@ -888,12 +888,41 @@ PAGE_RULES = (
 )
 
 
-def check_page(rel_file, p: PageParser, out: Path, site_url: str, errors, warnings):
+def min_words_for(rel_file: str, min_words_by_path=None) -> int:
+    """The word minimum of a page: the value of the longest `min_words_by_path` prefix that matches its path
+    (`{"/listings/": 60}` covers /listings/x/), or the one of the validator (MIN_WORDS_HOME for the home page) when none does."""
+    path = page_url(rel_file, '')
+    default = MIN_WORDS_HOME if rel_file == 'index.html' else MIN_WORDS_INDEXABLE
+    if min_words_problems(min_words_by_path):  # the validator reports them as errors of site.json
+        return default
+    matches = [k for k in (min_words_by_path or {}) if path.startswith(k)]
+    return min_words_by_path[max(matches, key=len)] if matches else default
+
+
+def min_words_problems(min_words_by_path):
+    """What is wrong with the `min_words_by_path` of site.json (empty list = fine). The keys are path prefixes
+    that start and end with "/" (not the home page) and the values whole numbers from 0 to MIN_WORDS_INDEXABLE."""
+    if min_words_by_path is None:
+        return []
+    if not isinstance(min_words_by_path, dict):
+        return ['"min_words_by_path" must be an object such as {"/listings/": 60}']
+    problems = []
+    for prefix, value in min_words_by_path.items():
+        if not (prefix.startswith('/') and prefix.endswith('/') and len(prefix) > 1):
+            problems.append(f'"min_words_by_path": {prefix!r} must be a path that starts and ends with "/", not "/"')
+        if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= MIN_WORDS_INDEXABLE:
+            problems.append(f'"min_words_by_path": the value of {prefix!r} must be a whole number from 0 to '
+                            f'{MIN_WORDS_INDEXABLE}')
+    return problems
+
+
+def check_page(rel_file, p: PageParser, out: Path, site_url: str, errors, warnings, min_words_by_path=None):
     ctx = PageCtx(
         rel_file=rel_file, p=p, out=out, site_url=site_url,
         url=page_url(rel_file, site_url), title=norm(p.title),
         desc=norm(p.metas.get('description', '')), indexable=is_indexable(p),
         is404=rel_file == '404.html', findings=Findings(errors, warnings),
+        min_words=min_words_for(rel_file, min_words_by_path),
     )
     for rule in PAGE_RULES:
         rule(ctx)
@@ -1153,9 +1182,9 @@ def _load_pages(out, files, errors):
     return pages
 
 
-def _check_one_page(rel, p, out, site_url, errors, warnings):
+def _check_one_page(rel, p, out, site_url, errors, warnings, min_words_by_path=None):
     page_errors = []
-    check_page(rel, p, out, site_url, page_errors, warnings)
+    check_page(rel, p, out, site_url, page_errors, warnings, min_words_by_path)
     if page_errors:
         # Only a page that already fails gets the cause (the other messages stay): this never changes which
         # sites build, and a tag that merely looks odd but breaks nothing is not reported.
@@ -1168,11 +1197,12 @@ def _check_one_page(rel, p, out, site_url, errors, warnings):
     errors.extend(page_errors)
 
 
-def run_checks_detailed(out_dir, site_url=None):
+def run_checks_detailed(out_dir, site_url=None, min_words_by_path=None):
     """Return validator results split into SEO/integrity and accessibility without rerunning checks.
 
     The legacy ``run_checks`` tuple API remains stable for the build and existing callers. Phase 5 uses this
     richer result so it can report SEO and accessibility separately while invoking each validator only once.
+    `min_words_by_path` lowers the word minimum of the pages under some paths (`min_words_by_path` of site.json).
     """
     if site_url is None:
         site_url = resolve_site_url(load_site_config(REPO))
@@ -1180,8 +1210,11 @@ def run_checks_detailed(out_dir, site_url=None):
     errors, warnings = [], []
     accessibility_errors, accessibility_review_notes = [], []
 
-    if not out.is_dir():
-        errors.append((str(out), 'the output folder does not exist: build first'))
+    problems = min_words_problems(min_words_by_path)
+    if problems or not out.is_dir():
+        errors.extend(('src/data/site.json', msg) for msg in problems)
+        if not problems:
+            errors.append((str(out), 'the output folder does not exist: build first'))
         return {
             'errors': errors, 'warnings': warnings,
             'seo_errors': list(errors), 'seo_warnings': [],
@@ -1220,7 +1253,7 @@ def run_checks_detailed(out_dir, site_url=None):
     errors.extend(accessibility_errors)
     pages = _load_pages(out, files, errors)
     for rel, page in pages.items():
-        _check_one_page(rel, page, out, site_url, errors, warnings)
+        _check_one_page(rel, page, out, site_url, errors, warnings, min_words_by_path)
     check_duplicates(pages, errors)
     check_links(pages, out, site_url, errors, warnings)
     check_sitemap(pages, out, site_url, errors, warnings)
@@ -1237,9 +1270,9 @@ def run_checks_detailed(out_dir, site_url=None):
     }
 
 
-def run_checks(out_dir, site_url=None):
+def run_checks(out_dir, site_url=None, min_words_by_path=None):
     """Return the stable legacy (errors, warnings) validator tuple."""
-    result = run_checks_detailed(out_dir, site_url)
+    result = run_checks_detailed(out_dir, site_url, min_words_by_path)
     return result['errors'], result['warnings']
 
 
@@ -1434,7 +1467,7 @@ def _prelaunch_thin(root, config, out):
         if not built.is_file():
             continue
         words = len(norm(' '.join(parse_page(built).main_text)).split())
-        minimum = MIN_WORDS_HOME if rel.as_posix() == 'index.html' else MIN_WORDS_INDEXABLE
+        minimum = min_words_for(rel.as_posix(), config.get('min_words_by_path'))
         if words < minimum:
             found.append((page.relative_to(root).as_posix(),
                           f'thin content: {words} words in <main> (< {minimum}); production will index '
@@ -1705,11 +1738,13 @@ def _prelaunch_base_residue(root, config, out):
 def _prelaunch_page_load(root, out, site_url_override=None):
     """Heavy images, scripts and external hosts of the built site. A missing or wrong site_url is another finding's
     job: here it only means that no host is the site's own."""
+    config, site_url = {}, ''
     try:
-        site_url = resolve_site_url(load_site_config(root), site_url_override)
+        config = load_site_config(root)
+        site_url = resolve_site_url(config, site_url_override)
     except BuildError:
-        site_url = ''
-    return page_load.findings(root, out, site_url)
+        pass
+    return page_load.findings(root, out, site_url, config)
 
 
 def _prelaunch_stylesheet(root):
@@ -1963,10 +1998,10 @@ def _print_visual_review_notes(out):
         pass  # The blocking error is already included by run_checks().
 
 
-def _run_validation(args, site_url):
+def _run_validation(args, site_url, min_words_by_path=None):
     """The default mode: validate the compiled folder and print the report."""
     out = Path(args.dir)
-    errors, warnings = run_checks(out, site_url)
+    errors, warnings = run_checks(out, site_url, min_words_by_path)
     _print_visual_review_notes(out)
     n_pages = len(list(out.rglob('*.html'))) if out.is_dir() else 0
     success = len(errors) == 0 and (not args.strict or len(warnings) == 0)
@@ -1992,7 +2027,8 @@ def main(argv=None):
     if args.design_review:
         return _run_design_review()
     try:
-        site_url = resolve_site_url(load_site_config(REPO), args.site_url)
+        config = load_site_config(REPO)
+        site_url = resolve_site_url(config, args.site_url)
     except BuildError as exc:
         return fail(exc)
     if args.prelaunch:
@@ -2002,7 +2038,7 @@ def main(argv=None):
             return fail(BuildError(str(exc), label=''))
         print_prelaunch_report(findings)
         return 1 if prelaunch_summary(findings)['status'] == 'NOT READY' else 0
-    return _run_validation(args, site_url)
+    return _run_validation(args, site_url, config.get('min_words_by_path'))
 
 
 if __name__ == '__main__':

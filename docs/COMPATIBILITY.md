@@ -40,6 +40,14 @@ These are deliberate changes to the bundled starter and the recommended release 
 
 Optional, not required to build: apply a theme with `python3 -B -I legible/design.py theme NAME`, mark drafts with `publish: false`, and run `check_site.py --legal-review` before publishing legal pages.
 
+## Upgrading from 2.x to 3.0
+
+Nothing has to change in `src/`: every site that built with 2.6.0 and an unmodified engine builds the same. Replace `legible/` and `tests/`, and run `python3 legible/check_site.py --readiness --minify --strict`.
+
+- **A site with changes inside `legible/`** loses them when the folder is replaced. Move them out first: [Moving code out of the engine](SITE_CODE.md#moving-code-out-of-the-engine).
+- **A site that already has a `tools/after_build.py`** for another purpose must rename it: the build now runs it.
+- **A site with scripts** can list them in `site_code`. Without the list, the report shows them as it did.
+
 ## Updating a site that wears a look
 
 Copy the new `legible/` folder over the old one, keep your `src/`, and run `python3 -B -I legible/design.py look NAME` with the name of the look the page already wears. The styles are renewed and everything you wrote stays: the text, the edition, the form and the brand colour. It also means that a change in the **order** of a look does not reach a page that is already written; move the block by hand:

@@ -8,6 +8,7 @@ import posixpath
 import re
 import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass, field
@@ -22,6 +23,7 @@ sys.dont_write_bytecode = True  # importing check_site must not leave legible/__
 from common import (BuildError, env_enabled, fail, get_git_commit_message, get_git_info, load_site_config, read_text,
                     resolve_site_url, tolerant_console, write_text)
 import check_site
+import compact_images
 import accessibility
 import images as image_optimizer
 from minify import minify_css, minify_html
@@ -1376,10 +1378,15 @@ def _publish_output(stage, out):
         shutil.move(path, out / path.name)
 
 
-def _copy_static_file(p, target, image_report, relative):
+def _copy_static_file(p, target, image_report, relative, compacted=frozenset()):
     target.parent.mkdir(parents=True, exist_ok=True)
     if p.suffix.lower() in TEXT_STATIC_SUFFIXES:
         write_text(target, read_text(p))  # text files leave with LF even if the source has CRLF
+    elif p.suffix.lower() == '.png' and compact_images.digest(p.read_bytes()) in compacted:
+        data = p.read_bytes()  # compact_images.py already left it in its smallest form
+        target.write_bytes(data)
+        image_report.add(image_optimizer.ImageResult(relative.as_posix(), 'png', len(data), len(data), 'unchanged',
+                                                     'already-recorded'))
     elif p.suffix.lower() in image_optimizer.IMAGE_SUFFIXES:
         image_optimizer.optimize_static_file(p, target, image_report, relative.as_posix())
     else:
@@ -1407,12 +1414,13 @@ def _prepare_output(root, out, minify):
     static_src = root / 'src' / 'static'
     _check_static_tree(root, static_src)
     image_report = image_optimizer.ImageReport()
+    compacted = compact_images.load_record(root)
     for p in static_src.rglob('*'):
         if p.is_symlink():
             raise _static_symlink_error(p, root)
         if p.is_file():
             relative = p.relative_to(static_src)
-            _copy_static_file(p, out / relative, image_report, relative)
+            _copy_static_file(p, out / relative, image_report, relative, compacted)
     css_size_before, css_size_after = _write_css(root, out, minify)
     return css_size_before, css_size_after, image_report
 
@@ -1422,9 +1430,30 @@ def _prepare_output(root, out, minify):
 def _final_checks(out, no_validate, site, errors, warnings):
     """Add the validator's findings to `errors` and `warnings`."""
     if not no_validate:
-        val_errors, val_warnings = check_site.run_checks(out, site.site_url)
+        val_errors, val_warnings = check_site.run_checks(
+            out, site.site_url, site.config.get('min_words_by_path'))
         errors.extend(val_errors)
         warnings.extend(val_warnings)
+
+
+AFTER_BUILD = 'tools/after_build.py'
+
+
+def run_site_step(root, stage, site_url, minify):
+    """Run the site's own last step, if it has one, on the finished files in `stage`, before they are published and
+    validated. It is another process that receives a folder: it shares files with the engine, never code. When it
+    fails the build fails, and the published folder stays as it was."""
+    script = Path(root).resolve() / AFTER_BUILD
+    if not script.is_file():
+        return
+    # Without bytecode files the development server, which watches tools/, does not see a change in every build.
+    env = {**os.environ, 'LEGIBLE_SITE_URL': site_url, 'LEGIBLE_MINIFY': 'true' if minify else 'false',
+           'PYTHONDONTWRITEBYTECODE': '1', 'PYTHONIOENCODING': 'utf-8'}
+    done = subprocess.run([sys.executable, str(script), str(Path(stage).resolve())], cwd=root, env=env,
+                          capture_output=True, text=True, encoding='utf-8', errors='replace')
+    if done.returncode:
+        raise BuildError(f'{AFTER_BUILD} failed (exit code {done.returncode}): '
+                         f'{(done.stderr or done.stdout).strip() or "it printed no message"}')
 
 
 def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site_url_override=None,
@@ -1504,6 +1533,7 @@ def build(root, out_dir=None, minify=None, no_validate=False, strict=False, site
         _write_site_files(stage, writer.pages_data, replacements, site)
         published = not errors
         if published:
+            run_site_step(root, stage, site.site_url, minify)
             _publish_output(stage, out)
         _final_checks(out if published else stage, no_validate, site, errors, warnings)
         total_output_bytes = _directory_size(out if published else stage)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""legible: local dev server that rebuilds .dev-dist/ when src/ changes."""
+"""legible: local dev server that rebuilds .dev-dist/ when src/ or tools/ changes."""
 import argparse
 import os
 import signal
@@ -68,10 +68,10 @@ def build_dev(minify):
     result = subprocess.run(args, cwd=REPO, capture_output=True, text=True)
     return result.returncode, result.stdout, result.stderr
 
-def watch_src(callback, interval=0.5, debounce=0.15):
+def watch_sources(callback, interval=0.5, debounce=0.15):
     def _scan():
         current = {}
-        for p in (REPO / 'src').rglob('*'):
+        for p in (p for folder in ('src', 'tools') for p in (REPO / folder).rglob('*')):
             try:
                 if p.is_file():
                     current[p] = p.stat().st_mtime
@@ -122,7 +122,7 @@ def main():
     signal.signal(signal.SIGINT, signal_handler)
 
     def watcher():
-        watch_src(rebuild)
+        watch_sources(rebuild)
 
     t = threading.Thread(target=watcher, daemon=True)
     t.start()

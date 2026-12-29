@@ -10,7 +10,7 @@
 ## Principles
 
 1. Python standard library only (Python 3.10 or newer, `MIN_PYTHON` in `legible/common.py`). No dependencies to install.
-2. No client-side JavaScript and no external resources: one stylesheet, system fonts, images from the same site.
+2. Legible adds no client-side JavaScript and no external resources: one stylesheet, system fonts, images from the same site. A script that the owner asks for is code of the site: it has its own place and is declared (see [`docs/SITE_CODE.md`](docs/SITE_CODE.md)).
 3. One source of truth: facts live in `src/data/`, and a page writes them as markers, never by hand.
 4. Honest output: nothing is published for data that does not exist (no empty phone link, no empty address). Example values are found by `check_site.py --prelaunch`.
 5. A build that would publish something broken fails with a message that names the file and the fix.
@@ -30,7 +30,8 @@ legible/
   page_load.py       heavy images, scripts and external resources of the built site
   minify.py          CSS and HTML minifiers
   dev.py             local server that rebuilds
-  run_all.py         tests, build and server
+  run_all.py         tests, build, tests of the site and server
+  compact_images.py  leaves the PNGs of src/static/ compact, once, and records them
   new_page.py        a page from a JSON file
   design.py          catalogue-driven themes, blueprints and compositions
   resources/design/  shared themes, blueprints and compositions
@@ -45,6 +46,8 @@ The full module ownership map, dependency flow, structured build-result contract
 3. Builds the table of markers (below) and the generated HTML (`nav`, contact, `llms_pages`).
 4. Composes every page: front matter with defaults, JSON-LD merged with `entity.json`, canonical URL, active menu entry.
 5. Writes the pages, CSS, static files, `sitemap.xml` (home page first, then by URL; only indexable pages) and `llms.txt`; minifies if asked, then validates the generated site and CSS. All of it is made in a temporary folder that replaces the content of `dist/` at the end: if the build stops or has errors of its own (a marker without a value, a page without a title), `dist/` keeps the previous build. A site that is complete but fails the validator does replace it.
+
+When the site has a `tools/after_build.py`, step 5 runs it on the finished files, as a separate process, before they are published and validated. See [`docs/SITE_CODE.md`](docs/SITE_CODE.md).
 
 Commands (run from the project root):
 
@@ -188,6 +191,8 @@ The regular `python3 legible/build.py --all` invokes the same implementation aut
 | `legal_name`, `legal_tax_id`, `legal_address`, `legal_jurisdiction` | Used by the legal pages |
 | `nav`, `legal_nav` | Menus (see below) |
 | `ui` | Rewording of interface texts (see below) |
+| `site_code` | Scripts of the site that the owner asked for: `[{"file": "/js/search.js", "reason": "…"}]`. See [`docs/SITE_CODE.md`](docs/SITE_CODE.md) |
+| `min_words_by_path` | A lower word minimum for the pages under a path, such as `{"/listings/": 80}`: whole numbers from 0 to 250, and the longest path that matches wins. For pages that are short by nature, not to silence a page that says too little |
 
 A setting the engine used to read under an earlier name is now a build error that names the current one.
 
@@ -375,7 +380,7 @@ Every page the base ships, and every page an adapted site adds by copying `examp
 | Area | Errors | Warnings |
 |---|---|---|
 | Metadata | missing `lang`, viewport, `title`, description or `robots`; non-HTTPS or mismatched canonical; `og:url` ≠ canonical; missing `og:image` file; the 404 with a canonical or `og:url` | title/description out of range; missing `og:*`/`twitter:*`; `og:title` ≠ `<title>`; missing `og:image:alt`; `og:image` under 1200 px wide or off the 1.91:1 ratio; unusual `lang`/`og:locale`/`twitter:card` |
-| Structure | not exactly one `h1`; empty heading | first heading not `h1`; skipped level; fewer than 250 words in `<main>` of an indexable page (120 on the home page) |
+| Structure | not exactly one `h1`; empty heading | first heading not `h1`; skipped level; fewer than 250 words in `<main>` of an indexable page (120 on the home page, or the minimum of `min_words_by_path`) |
 | Images | `<img>` without `alt` | `alt` over 125 characters; missing `width`/`height`; `<img>` without `src`/`srcset` |
 | Links | broken internal link, anchor or resource; missing trailing slash; malformed `mailto:`/`tel:`; empty `href`; internal link using `http://` | external `http://` link; relative link; `target="_blank"` without `rel="noopener"`/`"noreferrer"`; no contextual inbound link |
 | Leftovers | unresolved `{{marker}}` | `TODO` or `[CONFIRM` in visible text (on a page in Spanish, where "todo" is a word, only `TODO:`, `TODO(` and `[TODO`); a URL on `example.com`/`.org`/`.net` |
@@ -410,7 +415,7 @@ The audit classifies unique source-level tasks as **blocking**, **conditional** 
 
 | Action | Command |
 |---|---|
-| Tests, readiness build and local server | `python3 legible/run_all.py [--skip-tests] [--no-dev] [--port N]` |
+| Tests, readiness build, tests of the site and local server | `python3 legible/run_all.py [--skip-tests] [--no-dev] [--port N]` |
 | Production-style readiness build, wrapper | `./legible/build.sh [--out DIR] [--minify true\|false] [--strict]` |
 | Create a page or article from a JSON file | `python3 -B -I legible/new_page.py page.json [--section blog] [--dry-run] [--date YYYY-MM-DD] [--root DIR]` (an example JSON: `python3 -B -I legible/new_page.py --template`) |
 | Unified readiness report (builds `dist/`) | `python3 legible/check_site.py --readiness [--format json] [--strict] [--minify\|--no-minify] [--env-defaults]` |
@@ -427,7 +432,7 @@ The audit classifies unique source-level tasks as **blocking**, **conditional** 
 | Show the layout signature | `python3 -B -I legible/design.py signature [--page P] [--format json]` |
 | Notes on resemblance to the generic look | `python3 legible/check_site.py --design-review` (never fails) |
 
-`run_all.py` runs the tests, then `check_site.py --readiness --env-defaults`, then `dev.py`, in that order. Unittest progress dots and its final summary remain visible in real time. Successful test stdout is suppressed because it can contain reports for temporary fixture projects; the report of the actual source build is the readiness one. When tests fail, captured test stdout is replayed for diagnosis. That report shows the minification settings in use.
+`run_all.py` runs the tests, then `check_site.py --readiness --env-defaults`, then the tests of the site in `tools/tests/` if there are any, then `dev.py`, in that order. Unittest progress dots and its final summary remain visible in real time. Successful test stdout is suppressed because it can contain reports for temporary fixture projects; the report of the actual source build is the readiness one. When tests fail, captured test stdout is replayed for diagnosis. That report shows the minification settings in use.
 
 The command accepts `--skip-tests` or `--no-dev` to omit a step. In normal development mode it adds `--allow-not-ready`, so publication blockers and non-strict `REVIEW` warnings do not prevent the local server from starting; build/technical `FAIL` results and warnings promoted to failures by strict mode still stop the workflow. With `--no-dev`, it omits `--allow-not-ready` and acts as a release-readiness gate. The final `dev.py` step builds the separate `.dev-dist/` tree for the live-reloading server; it does not rebuild `dist/`. `build.sh` runs the same readiness pipeline without tests or a server, and does not allow publication blockers. Both entry points preserve `SITE_URL`, `CSS_MINIFY` and `CHECK_STRICT` behaviour: unset or anything other than `FALSE` keeps minifying and strict validation on.
 

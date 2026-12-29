@@ -12,7 +12,7 @@
 1. **El motor (`legible/`) y los tests (`tests/`) solo cambian con justificación.** Pueden crecer si `legible` lo necesita, según el criterio de [`CONTRIBUTING.md`](CONTRIBUTING.md#before-you-change-anything), y siempre en *engine mode* confirmado por el usuario.
 2. **Primero `src/`.** Antes de proponer un cambio de motor, demuestra por escrito que `src/` no resuelve la necesidad.
 3. **Solo librería estándar de Python 3.10+.** Ninguna dependencia, framework, paquete, CDN ni fuente descargada.
-4. **Cero JavaScript de cliente y cero recursos externos.** Una hoja de estilos, fuentes del sistema, imágenes del propio sitio.
+4. **Cero JavaScript de cliente y cero recursos externos.** Una hoja de estilos, fuentes del sistema, imágenes del propio sitio. Única excepción: el código que pide el dueño, con las normas de [`docs/SITE_CODE.md`](docs/SITE_CODE.md); nunca se propone ni se escribe en `legible/`.
 5. **Cero movimiento.** Ni `transition`, `animation`, `@keyframes`, `scroll-behavior` ni `will-change` (un test lo vigila).
 6. **Todo color es un token en `:root`.** Ningún color fuera (un test lo vigila).
 7. **Una sola fuente de verdad.** Los hechos viven en `src/data/` y las páginas los usan como `{{marcadores}}`.
@@ -287,7 +287,7 @@ Consecuencias: <qué cambia, qué se documenta, qué queda fuera>
 
 ### 7.5 Qué no se construye sin decisión explícita del usuario
 
-Backend o formularios con servidor; JavaScript de cliente; fuentes o recursos externos; analítica de terceros; gestor de contenido; despliegue (hosting, DNS, CI, redirecciones: fuera de este proceso, y la IA lo dice).
+Backend o formularios con servidor; JavaScript de cliente (si el dueño lo pide, es código de su sitio: [`docs/SITE_CODE.md`](docs/SITE_CODE.md)); fuentes o recursos externos; analítica de terceros; gestor de contenido; despliegue (hosting, DNS, CI, redirecciones: fuera de este proceso, y la IA lo dice).
 
 ---
 

@@ -8,7 +8,7 @@
 [![Runtime dependencies: none](https://img.shields.io/badge/runtime%20dependencies-none-2ea44f)](#requirements)
 [![Client-side JavaScript: none](https://img.shields.io/badge/client--side%20JavaScript-none-ff6b6b)](#requirements)
 [![Schema.org](https://img.shields.io/badge/structured%20data-Schema.org-1a73e8)](https://schema.org/)
-[![Version 2.6.0](https://img.shields.io/badge/version-2.6.0-blue)](CHANGELOG.md)
+[![Version 3.0.0](https://img.shields.io/badge/version-3.0.0-blue)](CHANGELOG.md)
 [![MIT License](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
 </div>
@@ -30,7 +30,7 @@ Fresh installation and first-run instructions are in [`docs/INSTALLATION.md`](do
 ## Requirements
 
 - Python 3.10 or newer. No third-party packages for building, validating or testing.
-- No client-side JavaScript and no external resources: one stylesheet, system fonts.
+- No client-side JavaScript and no external resources: one stylesheet, system fonts. A site whose owner asks for a script or a program of its own keeps it outside the engine: see [`docs/SITE_CODE.md`](docs/SITE_CODE.md).
 - `bash` is only needed for the `legible/build.sh` convenience wrapper; the Python readiness command works without bash.
 
 ## Quick start
@@ -218,7 +218,7 @@ The readiness gate exits non-zero for `NOT READY`, so a host that checks the exi
 - A focused generator for small sites with one main entity, not a CMS or a general publishing framework.
 - The built-in checks confirm structure and honesty of output, not search rankings, indexing or AI citations.
 - The starter legal pages are unpublished drafts (`publish: false`) and are templates, not legal advice. Complete and review them before publishing; use `check_site.py --legal-review` as a source inventory, not as a compliance verdict.
-- Interactive features (a booking engine, a cart, a form with a backend, a map) need JavaScript or a backend and are outside the base.
+- Interactive features (a booking engine, a cart, a form with a backend, a map) need JavaScript or a backend and are outside the base. Code that one site needs has [its own place](docs/SITE_CODE.md), and updating Legible does not touch it.
 
 ## Versioning
 
