@@ -4,6 +4,23 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+Small faults in edge cases. A site built with 2.5.0 needs no change; one whose phone is written without `+` gets a new conditional task, which does not block publication.
+
+### Added
+
+- `--readiness` and `--prelaunch` list, as a conditional task, a `phone_e164` or `whatsapp_e164` without `+` and country code: `612 345 678` is published as a number in Australia. It never makes a build fail; a site that has one goes from `READY` to `READY WITH REVIEW` until the `+` is added.
+
+### Fixed
+
+- The minified stylesheet keeps the spaces around `+` in a `calc()`, `min()`, `max()` or `clamp()` with parentheses inside parentheses. Without them the browser ignored the declaration, only in the published site.
+- A file that is not saved as UTF-8 stops the build with its name and what to do, instead of an internal error. A UTF-8 file with the invisible mark (BOM) that some Windows programs add is read like any other.
+- The development server no longer stops answering while a browser keeps an idle connection open, and a busy port gives a message that mentions `--port`.
+- The validator finds the file of an address with encoded characters, such as `/images/my%20photo.jpg`, instead of reporting it as missing.
+- A text with `</script>` in the JSON-LD stays escaped when the page is minified. Before, a correct site failed.
+- Spaces after the `---` lines of the front matter, or before a colon (`publish : false`), are read the same by the build and by the legal review.
+- An `updated` date in another format, such as `29/12/2026`, is reported as an invalid date, not as a missing one.
+- `design.py` accepts a relative `--root` in every command; `header`, `add` and others wrote the change and then ended with an internal error.
+
 ## [2.5.0] - 2026-12-29
 
 The audit sees colours and focus outlines it used to miss, one page can hold every legal text, and two errors say what to do. A site built with 2.4.0 needs no change, unless it publishes a dish at the sample price `0,00 €`: that now blocks publication.
