@@ -1244,6 +1244,14 @@ class TestMinifyCss(unittest.TestCase):
         self.assertEqual(self.m('a{width:calc( 100%  -  (2rem + 1px) )}'),
                          'a{width:calc(100% - (2rem + 1px))}')
 
+    def test_calc_with_deeper_parentheses_keeps_operator_spaces(self):
+        # Without its spaces around "+" the declaration is invalid and the browser ignores it.
+        for value in ('calc(100% - (var(--a) + var(--b)))', 'calc(((1px + 2px) * 2) + 3px)',
+                      'max(1rem,(100vw - (var(--w) + 2rem)) / 2)', 'calc(1px + (var(--a,0px) + 2px))',
+                      'calc(1px + ((((((2px + 3px)))))))'):
+            with self.subTest(value=value):
+                self.assertEqual(self.m('a{width:' + value + '}'), 'a{width:' + value + '}')
+
     def test_clamp_min_max(self):
         self.assertEqual(self.m('a{width:clamp(1rem, 2.5vw, 2rem)}'), 'a{width:clamp(1rem,2.5vw,2rem)}')
         self.assertEqual(self.m('a{width:min(10px , 5vw);height:max(1px, 2px)}'),

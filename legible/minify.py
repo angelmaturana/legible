@@ -54,7 +54,10 @@ def minify_css(css_text: str) -> str:
         inner = re.sub(r'\s+\)', ')', inner).strip()
         maths.append(f'{match.group(1)}({inner})')
         return f'__MATH_{len(maths)-1}__'
-    pattern = r'\b(calc|min|max|clamp)\(([^()]*(?:\([^()]*\)[^()]*)*)\)'
+    inner = r'[^()]*'
+    for _ in range(6):  # levels of parentheses inside the function, as in calc(1px + (2 * (3px + 4px)))
+        inner = rf'[^()]*(?:\({inner}\)[^()]*)*'
+    pattern = rf'\b(calc|min|max|clamp)\(({inner})\)'
     while re.search(pattern, css):
         css = re.sub(pattern, extract_math, css)
 
