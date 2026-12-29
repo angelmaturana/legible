@@ -98,7 +98,10 @@ def main():
 
     class ReusableHTTPServer(ThreadingHTTPServer):  # browsers open connections in advance and leave them idle
         allow_reuse_address = True
-    server = ReusableHTTPServer(('localhost', args.port), DevHandler)
+    try:
+        server = ReusableHTTPServer(('localhost', args.port), DevHandler)
+    except OSError as exc:
+        sys.exit(f'Cannot use port {args.port}: {exc.strerror}. Stop the other server or choose another one with --port.')
     print(f'Serving .dev-dist on http://localhost:{args.port}')
 
     def rebuild():

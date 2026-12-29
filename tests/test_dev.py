@@ -65,6 +65,15 @@ class TestDevServer(unittest.TestCase):
                     raise
                 time.sleep(0.1)
 
+    @unittest.skipIf(sys.platform == 'win32', 'Windows may let two servers share a port')
+    def test_a_busy_port_says_what_to_do(self):
+        self.connect().close()
+        second = subprocess.run(self.command, capture_output=True, text=True, timeout=60)
+        self.assertEqual(second.returncode, 1)
+        self.assertIn(f'Cannot use port {self.port}', second.stderr)
+        self.assertIn('--port', second.stderr)
+        self.assertNotIn('Traceback', second.stderr)
+
 
 if __name__ == '__main__':
     unittest.main()
