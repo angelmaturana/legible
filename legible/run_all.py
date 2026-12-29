@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run Legible tests, unified readiness checks, then the local development server.
+"""Run Legible tests, unified readiness checks, the site's own tests, then the local development server.
 
     python3 legible/run_all.py              # tests, readiness, then dev server
     python3 legible/run_all.py --no-dev     # tests + release-gated readiness
@@ -10,6 +10,9 @@ reporter. Successful test stdout is suppressed because it contains temporary
 fixture-build reports, not the current project's build. The real source-build
 report is printed by the readiness step, with its configured CSS minification.
 On test failure, captured test stdout and diagnostics are preserved.
+
+A site may keep tests of its own in tools/tests/ (test*.py, unittest). They run after
+the readiness build, so they can read the dist/ it has just written.
 
 The readiness build runs once and writes dist/. During local development,
 publication blockers do not prevent the server from starting: --allow-not-ready
@@ -31,6 +34,7 @@ sys.dont_write_bytecode = True  # importing common must not leave legible/__pyca
 from common import tolerant_console  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
+SITE_TESTS = 'tools/tests'
 
 
 def readiness_command(allow_not_ready=False):
@@ -187,6 +191,16 @@ def step(title, cmd):
     print(f'✓ {title}', flush=True)
 
 
+def run_tests_step(title, *folder):
+    """Run the engine's tests, or the ones in `folder`, and stop on failure."""
+    print(f'\n━━━ {title} ━━━', flush=True)
+    code = run_test_suite(*folder)
+    if code != 0:
+        print(f'\n✗ {title} failed (exit code {code}). Stopping here.', file=sys.stderr)
+        raise SystemExit(code)
+    print(f'✓ {title}', flush=True)
+
+
 def main():
     tolerant_console()
     ap = argparse.ArgumentParser(description='Tests, unified readiness build and local server, in that order.')
@@ -195,24 +209,24 @@ def main():
     ap.add_argument('--port', type=int, default=3001, help='local server port (default: 3001)')
     args = ap.parse_args()
 
-    total_steps = (0 if args.skip_tests else 1) + 1 + (0 if args.no_dev else 1)
+    site_tests = REPO / SITE_TESTS
+    has_site_tests = not args.skip_tests and any(site_tests.glob('test*.py'))
+    total_steps = (0 if args.skip_tests else 1) + 1 + (1 if has_site_tests else 0) + (0 if args.no_dev else 1)
     current_step = 0
 
     if args.skip_tests:
         print('\nTests skipped (--skip-tests).', flush=True)
     else:
         current_step += 1
-        print(f'\n━━━ {current_step}/{total_steps} Tests ━━━', flush=True)
-        test_code = run_test_suite()
-        if test_code != 0:
-            print(f'\n✗ Tests failed (exit code {test_code}). Stopping before build/readiness.',
-                  file=sys.stderr)
-            raise SystemExit(test_code)
-        print(f'✓ {current_step}/{total_steps} Tests', flush=True)
+        run_tests_step(f'{current_step}/{total_steps} Tests')
 
     current_step += 1
     step(f'{current_step}/{total_steps} Build + unified readiness (check_site.py --readiness)',
          readiness_command(allow_not_ready=not args.no_dev))
+
+    if has_site_tests:
+        current_step += 1
+        run_tests_step(f'{current_step}/{total_steps} Tests of the site ({SITE_TESTS})', site_tests)
 
     if args.no_dev:
         print('\nDone. No server (--no-dev). The site is in dist/.', flush=True)

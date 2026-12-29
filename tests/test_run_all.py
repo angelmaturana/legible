@@ -157,14 +157,16 @@ class TestRunAllStages(unittest.TestCase):
             calls.append(cmd)
             return done
 
-        with mock.patch.object(run_all, 'run_test_suite', return_value=0) as tests, \
+        with tempfile.TemporaryDirectory() as root, mock.patch.object(run_all, 'REPO', Path(root)), \
+                mock.patch.object(run_all, 'run_test_suite', return_value=0) as tests, \
                 mock.patch.object(run_all.subprocess, 'run', side_effect=fake_run), \
                 mock.patch.object(sys, 'argv', ['run_all.py', '--no-dev']), \
                 contextlib.redirect_stdout(stdout):
             run_all.main()
+            expected = [run_all.readiness_command(allow_not_ready=False)]
 
         tests.assert_called_once_with()
-        self.assertEqual(calls, [run_all.readiness_command(allow_not_ready=False)])
+        self.assertEqual(calls, expected)
         self.assertNotIn('--show-build-report', calls[0])
         self.assertIn('1/2 Tests', stdout.getvalue())
         self.assertIn('✓ 1/2 Tests', stdout.getvalue())
@@ -172,7 +174,8 @@ class TestRunAllStages(unittest.TestCase):
 
     def test_failed_tests_stop_before_readiness(self):
         stdout, stderr = io.StringIO(), io.StringIO()
-        with mock.patch.object(run_all, 'run_test_suite', return_value=1), \
+        with tempfile.TemporaryDirectory() as root, mock.patch.object(run_all, 'REPO', Path(root)), \
+                mock.patch.object(run_all, 'run_test_suite', return_value=1), \
                 mock.patch.object(run_all.subprocess, 'run') as command, \
                 mock.patch.object(sys, 'argv', ['run_all.py', '--no-dev']), \
                 contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
@@ -181,7 +184,46 @@ class TestRunAllStages(unittest.TestCase):
 
         self.assertEqual(raised.exception.code, 1)
         command.assert_not_called()
-        self.assertIn('Stopping before build/readiness', stderr.getvalue())
+        self.assertIn('1/2 Tests failed (exit code 1). Stopping here.', stderr.getvalue())
+
+    def run_with_site_tests(self, *options, code=0):
+        """run_all.py in a project with tools/tests/: what ran, in order, and its exit code."""
+        order = []
+        with tempfile.TemporaryDirectory() as root:
+            tests = Path(root) / run_all.SITE_TESTS
+            tests.mkdir(parents=True)
+            (tests / 'test_site.py').write_text('', encoding='utf-8')
+
+            def suite(*folder):
+                order.append('site' if folder == (tests,) else 'engine')
+                return code if folder else 0
+
+            def command(_cmd, **_kwargs):
+                order.append('command')
+                return mock.Mock(returncode=0)
+            with mock.patch.object(run_all, 'REPO', Path(root)), mock.patch.object(run_all, 'run_test_suite', suite), \
+                    mock.patch.object(run_all.subprocess, 'run', command), \
+                    mock.patch.object(sys, 'argv', ['run_all.py', *options]), \
+                    contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(out):
+                try:
+                    run_all.main()
+                    status = 0
+                except SystemExit as exc:
+                    status = exc.code
+        return order, status, out.getvalue()
+
+    def test_the_tests_of_the_site_run_after_the_build(self):
+        order, status, text = self.run_with_site_tests('--no-dev')
+        self.assertEqual((order, status), (['engine', 'command', 'site'], 0))
+        self.assertIn('✓ 3/3 Tests of the site (tools/tests)', text)
+
+    def test_when_the_tests_of_the_site_fail_the_server_does_not_start(self):
+        order, status, text = self.run_with_site_tests(code=1)
+        self.assertEqual((order, status), (['engine', 'command', 'site'], 1))
+        self.assertIn('3/4 Tests of the site (tools/tests) failed (exit code 1)', text)
+
+    def test_skip_tests_skips_the_ones_of_the_site_too(self):
+        self.assertEqual(self.run_with_site_tests('--skip-tests', '--no-dev')[:2], (['command'], 0))
 
     def test_server_keyboard_interrupt_returns_130(self):
         done = mock.Mock(returncode=0)
