@@ -99,6 +99,31 @@ class TestLegalInventory(LegalReviewFixture):
         self.assertEqual(len(unknown), 1)
         self.assertTrue(unknown[0]['review'].startswith('invalid status: unknown legal_page "terms"'))
 
+    def combined_page(self, kinds, review='owner-reviewed'):
+        self.write('src/pages/legal/index.html',
+                   '---\ntitle: Legal\ndescription: Legal page description long enough\n'
+                   f'legal_page: {kinds}\nlegal_review: {review}\n---\n<p>Write to us on WhatsApp.</p>')
+        return legal_review.legal_inventory(self.root)
+
+    def test_one_page_that_declares_several_kinds_counts_for_each(self):
+        self.update_site(whatsapp_e164='+34600000000')
+        inventory = self.combined_page('legal-notice, privacy-policy, cookie-policy')
+        self.assertEqual([(p['kind'], p['slug'], p['review']) for p in inventory['pages']],
+                         [(kind, 'legal', 'owner-reviewed') for kind in legal_review.LEGAL_PAGES])
+        self.assertTrue(inventory['channels'][0]['named_in_privacy_policy'])
+
+    def test_a_kind_the_combined_page_does_not_declare_is_still_missing(self):
+        self.update_site(whatsapp_e164='+34600000000')
+        inventory = self.combined_page('legal-notice, cookie-policy')
+        self.assertEqual([p['kind'] for p in inventory['pages'] if not p['exists']], ['privacy-policy'])
+        self.assertFalse(inventory['channels'][0]['named_in_privacy_policy'])
+
+    def test_spaces_repeats_and_a_final_comma_are_harmless_and_an_unknown_kind_is_named_alone(self):
+        pages = self.combined_page('privacy-policy ,legal-notice,terms, privacy-policy,')['pages']
+        self.assertEqual([(p['kind'], p['exists']) for p in pages],
+                         [('legal-notice', True), ('privacy-policy', True), ('cookie-policy', False), ('terms', True)])
+        self.assertTrue(pages[-1]['review'].startswith('invalid status: unknown legal_page "terms"'))
+
     def test_analytics_tag_manager_maps_video_ads_forms_and_payment_are_detected(self):
         self.write('src/pages/index.html', '''---
 title: Home

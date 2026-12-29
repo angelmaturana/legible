@@ -266,7 +266,13 @@ Each legal page declares what it is with `legal_page`, so it can live at any rou
 | `privacy-policy` | Privacy policy |
 | `cookie-policy` | Cookie policy |
 
-The starter drafts already carry it; keep it when you rename their folders. A kind that no page declares falls back to the folder of the same name (`src/pages/legal-notice/` and so on), so projects written before `legal_page` existed keep working. An unknown value is reported as an invalid review state.
+A small site can keep the three texts on one page. Declare every kind it holds, separated by commas, and the page counts for each of them; its `legal_review` state applies to all, and the check of third-party channels reads it as the privacy policy:
+
+```yaml
+legal_page: legal-notice, privacy-policy, cookie-policy
+```
+
+The starter drafts already carry the key; keep it when you rename their folders. A kind that no page declares falls back to the folder of the same name (`src/pages/legal-notice/` and so on), so projects written before `legal_page` existed keep working. An unknown value is reported as an invalid review state.
 
 Each legal page also supports this review marker:
 
@@ -520,6 +526,8 @@ Other gradient syntaxes, CSS background images and effects that do not match thi
 ```bash
 python3 legible/check_site.py --dir dist
 ```
+
+**Colours outside `:root` and removed focus outlines.** The pairs above are pairs of tokens, so they say nothing of a colour written in another rule. `stylesheet_findings(css)` lists those colours and every `outline: none` or `0` of `src/css/site.css`. They are conditional tasks of `--prelaunch` and `--readiness`, not errors or validator warnings, so they never fail a build. See [`docs/PRELAUNCH.md`](docs/PRELAUNCH.md#stylesheet-conditional).
 
 `check_site.py --prelaunch` is the focused prepublication audit; it does not run the generated-CSS audit. `check_site.py --readiness` builds the current source and combines build, generated-output validation, SEO/site integrity, automated accessibility, publication, commercial and legal review in one report, reusing the existing checks. See [`docs/READINESS.md`](docs/READINESS.md) for the report contract and [`docs/PRELAUNCH.md`](docs/PRELAUNCH.md) for publication finding rules.
 

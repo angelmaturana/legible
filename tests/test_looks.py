@@ -506,6 +506,34 @@ class TestCommand(unittest.TestCase):
         self.assertFalse([item for item in check_site._prelaunch_pages(self.root)
                           if item[0].endswith('pages/index.html')])
 
+    def dish_findings(self, text):
+        self.page.write_text(text, encoding='utf-8')
+        return [item for item in check_site._prelaunch_pages(self.root)
+                if item[0].endswith('pages/index.html') and 'sample price' in item[1]]
+
+    def test_every_dish_at_the_sample_price_blocks_once_its_mark_is_gone(self):
+        for form in looks.read_look('hospitality')['forms']:
+            with self.subTest(form=form):
+                looks.apply_look(self.root, 'hospitality', form=form, replace=True)
+                text = self.page.read_text(encoding='utf-8')
+                self.assertEqual(self.dish_findings(text), [])  # data-sample reports them already
+                found = self.dish_findings(text.replace(' data-sample', ''))
+                self.assertEqual(len(found), 1, found)
+                self.assertTrue(found[0][1].startswith(f'{text.count("0,00 €")} dish(es)'), found)
+                self.assertEqual(check_site.prelaunch_severity(found[0]), 'blocking')
+
+    def test_only_a_dish_at_zero_without_its_mark_is_a_sample_price(self):
+        dish = '<li{}><p class="ho-dish"><span>Tostada</span><span{}>{}</span></p><p>Con tomate.</p></li>'
+        for item, mark, price, expected in (('', '', '0,00 €', 1), ('', '', '0,00&nbsp;€', 1), ('', '', '0,00€', 1),
+                                            ('', ' data-sample', '0,00 €', 0), (' data-sample', '', '0,00 €', 0),
+                                            ('', '', '10,00 €', 0), ('', '', '2,50 €', 0)):
+            with self.subTest(item=item, mark=mark, price=price):
+                self.assertEqual(len(self.dish_findings(f'<ul>{dish.format(item, mark, price)}</ul>')), expected)
+        for text in ('<td>0,00 €</td>', f'<!-- {dish.format("", "", "0,00 €")} -->',
+                     dish.format('', '', '3,00 €') + '<p>Envío: 0,00 €</p>'):
+            with self.subTest(text=text):
+                self.assertEqual(self.dish_findings(text), [])
+
     def test_a_sample_sentence_left_behind_blocks_after_the_comments_are_gone(self):
         self.set_site(language='es')
         for look, sentence in (('product-showcase', 'Qué haces, con qué material y dónde lo haces.'),

@@ -14,8 +14,9 @@ from common import read_text, srcset_urls
 from reporting import OK, Report, REPORT_BANNER, WARN
 
 # The three legal page kinds. A page declares its kind with `legal_page: <kind>` in its front matter, so it can live
-# at any route (`/aviso-legal/`, `/privacidad/`...). A kind no page declares falls back to the folder of the same
-# name, which keeps projects written before `legal_page` existed working unchanged.
+# at any route (`/aviso-legal/`, `/privacidad/`...). One page can hold several texts and declare every kind, separated
+# by commas. A kind no page declares falls back to the folder of the same name, which keeps projects written before
+# `legal_page` existed working unchanged.
 LEGAL_PAGES = {
     'legal-notice': 'Legal notice',
     'privacy-policy': 'Privacy policy',
@@ -404,16 +405,22 @@ def _legal_page_entry(root, path, kind, front):
             'review': review_state, 'file': path.relative_to(root).as_posix()}
 
 
+def _declared_kinds(front):
+    """The kinds of a `legal_page` value: one, or several separated by commas, without repeats."""
+    kinds = (kind.strip() for kind in str(front.get('legal_page', '')).split(','))
+    return list(dict.fromkeys(kind for kind in kinds if kind))
+
+
 def _legal_pages(root):
     """One entry per legal page kind, in LEGAL_PAGES order: the pages that declare it with `legal_page`, else the
-    page in the folder of the same name, else a 'missing page' entry. Pages with an unknown `legal_page` follow."""
+    page in the folder of the same name, else a 'missing page' entry. Pages with an unknown `legal_page` follow.
+    A page that declares several kinds has one entry for each, all with the same file."""
     pages_dir = root / 'src' / 'pages'
     declared = {}
     if pages_dir.is_dir():
         for path in sorted(pages_dir.rglob('index.html')):
             front = _front_matter(read_text(path))
-            kind = str(front.get('legal_page', '')).strip()
-            if kind:
+            for kind in _declared_kinds(front):
                 declared.setdefault(kind, []).append((path, front))
     pages = []
     for kind, label in LEGAL_PAGES.items():
