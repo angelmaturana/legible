@@ -1094,7 +1094,7 @@ class TestRunAll(Project):
     def test_all_is_a_build_plus_the_validation_of_the_output(self):
         code, _, _ = self.run_cli('--all')
         self.assertEqual(code, 0)
-        self.run_checks.assert_called_once_with(self.root / 'dist', 'https://fixture-site.dev')
+        self.run_checks.assert_called_once_with(self.root / 'dist', 'https://fixture-site.dev', None)
         self.assertTrue((self.root / 'dist' / 'index.html').is_file())
 
     def test_all_produces_the_same_output_as_a_minified_build_followed_by_the_validation(self):
@@ -1138,14 +1138,14 @@ class TestRunAll(Project):
             code, _, _ = self.run_cli('--all')
         self.assertEqual(code, 0)
         self.assertIn('https://env.test/sitemap.xml', (self.root / 'dist' / 'robots.txt').read_text(encoding='utf-8'))
-        self.run_checks.assert_called_once_with(self.root / 'dist', 'https://env.test')
+        self.run_checks.assert_called_once_with(self.root / 'dist', 'https://env.test', None)
 
     def test_the_out_option_is_respected(self):
         out = self.root / 'elsewhere'
         code, _, _ = self.run_cli('--all', '--out', str(out))
         self.assertEqual(code, 0)
         self.assertTrue((out / 'index.html').is_file())
-        self.run_checks.assert_called_once_with(out, 'https://fixture-site.dev')
+        self.run_checks.assert_called_once_with(out, 'https://fixture-site.dev', None)
 
     def test_example_data_left_is_a_notice_on_stderr_and_never_a_failure(self):
         fixtures.make_project(self.root, site={'site_name': 'Your Business'})

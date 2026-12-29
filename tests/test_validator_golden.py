@@ -137,7 +137,8 @@ class TestPublicApi(unittest.TestCase):
 
     def test_run_checks_returns_two_lists_of_pairs(self):
         self.assertEqual(check_site.run_checks.__name__, 'run_checks')
-        self.assertEqual(sorted(inspect.signature(check_site.run_checks).parameters), ['out_dir', 'site_url'])
+        self.assertEqual(sorted(inspect.signature(check_site.run_checks).parameters),
+                         ['min_words_by_path', 'out_dir', 'site_url'])
 
 
 if __name__ == '__main__':

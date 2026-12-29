@@ -1423,7 +1423,8 @@ def _prepare_output(root, out, minify):
 def _final_checks(out, no_validate, site, errors, warnings):
     """Add the validator's findings to `errors` and `warnings`."""
     if not no_validate:
-        val_errors, val_warnings = check_site.run_checks(out, site.site_url)
+        val_errors, val_warnings = check_site.run_checks(
+            out, site.site_url, site.config.get('min_words_by_path'))
         errors.extend(val_errors)
         warnings.extend(val_warnings)
 

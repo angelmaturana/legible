@@ -240,8 +240,9 @@ def create_readiness_report(root, out_dir=None, site_url_override=None, strict=F
 
     if report['build']['status'] == 'PASS':
         try:
-            site_url = resolve_site_url(load_site_config(root), site_url_override)
-            validation = check_site.run_checks_detailed(out, site_url)
+            config = load_site_config(root)
+            site_url = resolve_site_url(config, site_url_override)
+            validation = check_site.run_checks_detailed(out, site_url, config.get('min_words_by_path'))
             pending_legal = _pending_legal_outputs(root, legal_inventory_data)
             confirm_notes = sorted({file for file, message in validation['warnings']
                                     if file in pending_legal and '[CONFIRM' in message})
