@@ -1429,6 +1429,12 @@ def _prelaunch_thin(root, config, out):
 # A photograph nobody has replaced yet: the social image used as a picture, or the alt text of a catalogue stand-in.
 _STAND_IN = re.compile(r'<img\b(?=[^<>]*(?:\bsrc="/images/og-image\.jpg"|\balt="(?:Stand-in image|Imagen provisional)))[^<>]*>')
 _SAMPLE_PHONE = re.compile(r'\b900 000 000\b')
+# A dish of the menu at the sample price. Only a dish: anywhere else "0,00 €" can be a real fee or an explanation.
+_SAMPLE_DISH = re.compile(r'<(\w+)\b[^<>]*\bclass="(?:[^"]*\s)?ho-dish[\s"][^<>]*>(?:(?!</\1>).)*?'
+                          r'(?<![\d.,])0,00(?:\s|&nbsp;)?(?:€|&euro;)', re.DOTALL)
+# What another finding reports already (data-sample on the dish or on its price), and comments.
+_MARKED_DISH = re.compile(r'<!--.*?-->|<li\b[^<>]*\sdata-sample\b.*?</li>|<[a-z][^<>]*\sdata-sample\b[^<>]*>[^<]*',
+                          re.DOTALL)
 
 
 def _sample_names(source):
@@ -1457,7 +1463,8 @@ def _prelaunch_pages(root, out=None):
         sample_facts = len(re.findall(r'<[a-z][^<>]*\sdata-sample\b', source))
         stand_ins = len(_STAND_IN.findall(source))
         phone = _SAMPLE_PHONE.search(re.sub(r'<[a-z][^<>]*\sdata-sample\b[^<>]*>[^<]*', '', source))
-        if '<!-- SAMPLE COPY' not in source and not sample_facts and not stand_ins and not phone:
+        dishes = len(_SAMPLE_DISH.findall(_MARKED_DISH.sub('', source)))
+        if not ('<!-- SAMPLE COPY' in source or sample_facts or stand_ins or phone or dishes):
             continue
         rel = str(page.relative_to(root))
         output_rel = page.relative_to(pages_root)
@@ -1477,6 +1484,9 @@ def _prelaunch_pages(root, out=None):
         if phone:
             found.append((rel, 'the page shows the sample phone 900 000 000 as if it were real',
                           'write the owner\'s number with a tel: link, or take the element out'))
+        if dishes:
+            found.append((rel, f'{dishes} dish(es) at the sample price "0,00 €" shown as if it were real',
+                          'write the confirmed price, or take the dish out'))
         if '<!-- SAMPLE COPY' in source:
             found.append((rel, 'the page still contains the <!-- SAMPLE COPY --> comment and is included in the built output',
                           'replace the sample text with real content and delete the comment, or exclude the page from publication'))
