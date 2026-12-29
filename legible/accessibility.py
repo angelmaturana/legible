@@ -5,9 +5,6 @@ This module owns WCAG contrast calculations and the semantic colour relationship
 shared design system. It deliberately does not compare every colour with every surface: only
 relationships that correspond to real components/states are enforced. CSS effects that cannot be
 resolved statically are reported as visual-review notes rather than silently treated as compliant.
-
-The pairs are pairs of tokens, so ``stylesheet_findings`` lists what they cannot see in the source stylesheet: a
-colour written outside ``:root`` and a removed focus outline. Those are conditional tasks, never errors.
 """
 from dataclasses import dataclass, field
 import re
@@ -532,94 +529,6 @@ def audit_stylesheet(css, source='site.css'):
     _audit_dark_bands(css, tokens, report)
     _review_unresolved_effects(css, tokens, report)
     return report
-
-
-COLOUR_OUTSIDE_ROOT = 'colour outside :root:'
-FOCUS_REMOVED = 'focus outline removed:'
-PREFIXES = (COLOUR_OUTSIDE_ROOT, FOCUS_REMOVED)
-
-# What is not CSS syntax: comments, strings and addresses. An address can hold `;`, `#fff` or a colour name.
-_OPAQUE_RE = re.compile(r'''/\*.*?(?:\*/|\Z)|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|(?<=url\()[^)"']*''', re.S | re.I)
-_LITERAL_RE = re.compile(r'#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])'
-                         r'|(?<![\w-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\((?:[^()]|\([^()]*\))*\)', re.I)
-_NAMED_COLOURS = (
-    'aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood '
-    'cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray '
-    'darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen '
-    'darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue '
-    'firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew '
-    'hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan '
-    'lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray '
-    'lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue '
-    'mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred '
-    'midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid '
-    'palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple '
-    'rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue '
-    'slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white '
-    'whitesmoke yellow yellowgreen').split()
-_NAMED_RE = re.compile(r'(?<![\w-])(?:' + '|'.join(_NAMED_COLOURS) + r')(?![\w(-])', re.I)
-# The properties where a word such as `red` is a colour and not the name of a font, an animation or a grid area.
-_COLOUR_PROPERTY_RE = re.compile(r'--|background|border|outline|fill|stroke|column-rule|filter|text-decoration|'
-                                 r'text-emphasis|(?:-webkit-)?(?:box|text)-shadow|-webkit-text-|(?:[\w-]+-)?color$')
-_NO_OUTLINE_RE = re.compile(r'(?:^|\s)(?:none|0(?:\.0+)?(?:px|r?em)?)(?=\s|!|$)', re.I)
-_GROUPING_RULE_RE = re.compile(r'@(?!(?:-\w+-)?keyframes\b)', re.I)
-_PRINT_RE = re.compile(r'@media\s+(?:only\s+)?print\b[^,]*$', re.I)
-_WITHOUT_KEYBOARD_RE = re.compile(r':not\(\s*[:.]focus-visible\s*\)', re.I)
-
-
-def _source_declarations(css):
-    """Yield `(selector, property, value, line)` for each declaration a screen uses outside `:root`.
-
-    It follows the braces, so a declaration inside @media or a nested rule keeps its selector. Paper has its own
-    colours and no focus (@media print), and @property can only take a literal: neither is yielded."""
-    blank = _OPAQUE_RE.sub(lambda match: re.sub(r'[^\n]', ' ', match.group()), css)
-    preludes, start = [], 0
-    for mark in re.finditer(r'[{};]', blank):
-        chunk, begin, start = blank[start:mark.start()], start, mark.end()
-        if mark.group() == '{':
-            preludes.append(' '.join(COMMENT_RE.sub(' ', css[begin:mark.start()]).split()))
-            continue
-        name, colon, value = chunk.partition(':')
-        selector = ' '.join(prelude for prelude in preludes if not _GROUPING_RULE_RE.match(prelude))
-        if colon and selector and selector != ':root' and not any(map(_PRINT_RE.match, preludes)):
-            line = css.count('\n', 0, begin + len(chunk) - len(chunk.lstrip())) + 1
-            yield selector, name.strip().lower(), value.strip(), line
-        if mark.group() == '}' and preludes:
-            preludes.pop()
-
-
-def _literal_colours(name, value):
-    if 'mask' in name:  # the colours of a mask are only its transparency
-        return []
-    found = _LITERAL_RE.findall(value)
-    if _COLOUR_PROPERTY_RE.match(name):
-        found += _NAMED_RE.findall(_LITERAL_RE.sub(' ', value))
-    return list(dict.fromkeys(' '.join(colour.split()) for colour in found))
-
-
-def _removes_focus(selector, name, value):
-    """`:focus:not(:focus-visible)` only takes the outline away from the mouse, so it does not count."""
-    return (name in ('outline', 'outline-style', 'outline-width') and _NO_OUTLINE_RE.search(value)
-            and not all(_WITHOUT_KEYBOARD_RE.search(part) for part in _split_css_top_level(selector)))
-
-
-def stylesheet_findings(css, file='src/css/site.css'):
-    """`(file, message, action)` tasks of a source stylesheet: one for each colour written outside `:root`, with every
-    place that uses it, and one for all the rules that remove the focus outline."""
-    colours, outlines = {}, []
-    for selector, name, value, line in _source_declarations(css):
-        for colour in _literal_colours(name, value):
-            colours.setdefault(colour.lower(), (colour, []))[1].append(f'{selector} {{ {name} }} (line {line})')
-        if _removes_focus(selector, name, value):
-            outlines.append(f'{selector} {{ {name}: {value} }} (line {line})')
-    found = [(file, f'{COLOUR_OUTSIDE_ROOT} {colour} in {", ".join(places)}; its contrast is not checked',
-              'use a token of :root that already has that role (var(--text), var(--accent)...), so that the contrast '
-              'audit covers it') for colour, places in colours.values()]
-    if outlines:
-        found.append((file, f'{FOCUS_REMOVED} {", ".join(outlines)}; whoever uses the keyboard may not see where they are',
-                      'delete the declaration, or give the outline a visible style; a box-shadow alone disappears in '
-                      'high-contrast mode'))
-    return found
 
 
 def format_failures(report, source='site.css'):

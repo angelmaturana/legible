@@ -32,11 +32,9 @@ from common import (BuildError, env_enabled, fail, get_git_info, load_site_confi
                     srcset_urls)
 from reporting import KO, OK, Report, REPORT_BANNER, WARN
 import accessibility
-import fixed_facts
 import layouts
 import legal_review
 import page_load
-import social
 
 REPO = Path(__file__).resolve().parent.parent
 OUT_DEFAULT = REPO / 'dist'
@@ -530,17 +528,9 @@ def _social_tags(ctx):
         W(f'unrecognised twitter:card: {p.metas["twitter:card"]}')
 
 
-def _og_image_file(ctx):
-    """The published file behind og:image, or None when it is on another host."""
-    og_img = ctx.p.metas.get('og:image', '')
-    return resolve_internal(og_img, ctx.out, ctx.site_url)[0] if og_img.startswith(ctx.site_url) else None
-
-
 def _og_image_size(ctx):
     W, p = ctx.W, ctx.p
-    own_image = p.metas.get('og:image') not in (None, ctx.site_url + social.DEFAULT_IMAGE)
-    # The general image is the same on every page: reported once, on the home page.
-    if (ctx.rel_file == 'index.html' or own_image) and 'og:image:width' in p.metas:
+    if ctx.rel_file == 'index.html' and 'og:image:width' in p.metas:  # the layout is shared: reported once
         try:
             og_w, og_h = int(p.metas['og:image:width']), int(p.metas.get('og:image:height', ''))
         except ValueError:
@@ -550,18 +540,14 @@ def _og_image_size(ctx):
               'og-image.jpg (see the build warning)')
         elif og_w < OG_IMAGE_MIN_WIDTH or abs(og_w / og_h - OG_IMAGE_RATIO) > OG_IMAGE_RATIO_TOLERANCE:
             W(f'og:image is {og_w}x{og_h}: use at least {OG_IMAGE_MIN_WIDTH} px wide and a 1.91:1 ratio (1200x630)')
-        else:
-            file = _og_image_file(ctx)
-            real = social.image_size(file) if file is not None else None
-            if real and real != (og_w, og_h):
-                W(f'og:image declares {og_w}x{og_h}, but the file is {real[0]}x{real[1]}: '
-                  f'{p.metas["og:image"]}')
 
 
 def _og_image_exists(ctx):
-    file = _og_image_file(ctx)
-    if file is not None and not file.exists():
-        ctx.E(f'og:image does not exist in the output: {ctx.p.metas["og:image"]}')
+    og_img = ctx.p.metas.get('og:image', '')
+    if og_img.startswith(ctx.site_url):
+        t, _, _ = resolve_internal(og_img, ctx.out, ctx.site_url)
+        if t is not None and not t.exists():
+            ctx.E(f'og:image does not exist in the output: {og_img}')
 
 
 def rules_social(ctx):
@@ -1432,50 +1418,6 @@ def _prelaunch_thin(root, config, out):
 # A photograph nobody has replaced yet: the social image used as a picture, or the alt text of a catalogue stand-in.
 _STAND_IN = re.compile(r'<img\b(?=[^<>]*(?:\bsrc="/images/og-image\.jpg"|\balt="(?:Stand-in image|Imagen provisional)))[^<>]*>')
 _SAMPLE_PHONE = re.compile(r'\b900 000 000\b')
-# The prices the looks carry until the owner gives the real ones. "00 €", "000 €" and "000.000 €" are not a way to write
-# any amount; "0,00 €" is (a fee, an article), so it only counts as the price of a dish. Never the end of "10,00 €".
-_NOT_AN_AMOUNT = re.compile(r"(?<![\d.,:'’])(?<!\d\s)0{2,3}(?:\.000)*\s?€")
-_ZERO_PRICE = re.compile(r"(?<![\d.,:'’])(?<!\d\s)0,00\s?€")
-
-
-class _SamplePrices(HTMLParser):
-    """The sample prices of a page source that no `data-sample`, on their element or around it, reports already."""
-
-    def __init__(self, source):
-        super().__init__()
-        self.open = []  # (tag, inside data-sample or code that is not shown, inside the line of a dish)
-        self.found = []
-        self.feed(source)
-        self.close()
-
-    def handle_starttag(self, tag, attrs):
-        if tag in VOID:
-            return
-        attrs = dict(attrs)
-        _tag, skipped, dish = self.open[-1] if self.open else ('', False, False)
-        self.open.append((tag, skipped or 'data-sample' in attrs or tag in ('script', 'style', 'template'),
-                          dish or 'ho-dish' in (attrs.get('class') or '').split()))
-
-    def handle_startendtag(self, tag, attrs):
-        pass
-
-    def handle_endtag(self, tag):
-        for index in range(len(self.open) - 1, -1, -1):
-            if self.open[index][0] == tag:
-                del self.open[index:]
-                return
-
-    def handle_data(self, data):
-        _tag, skipped, dish = self.open[-1] if self.open else ('', False, False)
-        if skipped:
-            return
-        self.found += _NOT_AN_AMOUNT.findall(data) + (_ZERO_PRICE.findall(data) if dish else [])
-
-
-def _sample_price_finding(rel, prices):
-    shown = ', '.join(f'"{price}"' for price in dict.fromkeys(' '.join(price.split()) for price in prices))
-    return (rel, f'{len(prices)} sample price(s) of a look shown as if they were real: {shown}',
-            'write the confirmed price, or take the element out')
 
 
 def _sample_names(source):
@@ -1504,8 +1446,7 @@ def _prelaunch_pages(root, out=None):
         sample_facts = len(re.findall(r'<[a-z][^<>]*\sdata-sample\b', source))
         stand_ins = len(_STAND_IN.findall(source))
         phone = _SAMPLE_PHONE.search(re.sub(r'<[a-z][^<>]*\sdata-sample\b[^<>]*>[^<]*', '', source))
-        prices = _SamplePrices(source).found
-        if not ('<!-- SAMPLE COPY' in source or sample_facts or stand_ins or phone or prices):
+        if '<!-- SAMPLE COPY' not in source and not sample_facts and not stand_ins and not phone:
             continue
         rel = str(page.relative_to(root))
         output_rel = page.relative_to(pages_root)
@@ -1525,35 +1466,10 @@ def _prelaunch_pages(root, out=None):
         if phone:
             found.append((rel, 'the page shows the sample phone 900 000 000 as if it were real',
                           'write the owner\'s number with a tel: link, or take the element out'))
-        if prices:
-            found.append(_sample_price_finding(rel, prices))
         if '<!-- SAMPLE COPY' in source:
             found.append((rel, 'the page still contains the <!-- SAMPLE COPY --> comment and is included in the built output',
                           'replace the sample text with real content and delete the comment, or exclude the page from publication'))
     return found
-
-
-def _publishes_country(path, sample):
-    """Whether the JSON-LD of a built page has `sample` as its `addressCountry` (a code or a Country with a name)."""
-    for data, error in parse_page(path).ld_docs:
-        if error is not None:
-            continue
-        for node in walk_nodes(data):
-            country = node.get('addressCountry')
-            if sample in (country, _get(country, 'name')):
-                return True
-    return False
-
-
-def _sample_keys_in(path, text):
-    """The `site.json` keys whose example value is in one built file.
-
-    The example country, "XX", is also ordinary text ("siglo XX", "talla XXL"): only `addressCountry` counts.
-    """
-    keys = [key for key, sample in SAMPLE_VALUES.items() if key != 'country_code' and sample in text]
-    if path.suffix == '.html' and _publishes_country(path, SAMPLE_VALUES['country_code']):
-        keys.append('country_code')
-    return keys
 
 
 def _prelaunch_output(out):
@@ -1562,8 +1478,9 @@ def _prelaunch_output(out):
     for path in sorted(p for p in out.rglob('*') if p.is_file() and p.suffix in ('.html', '.txt', '.xml')):
         text = read_text(path)
         rel = str(path.relative_to(out))
-        for key in _sample_keys_in(path, text):
-            where.setdefault((key, SAMPLE_VALUES[key]), []).append(rel)
+        for key, sample in SAMPLE_VALUES.items():
+            if sample and sample in text:
+                where.setdefault((key, sample), []).append(rel)
         if path.suffix == '.html':
             visible = re.sub(r'<[^>]+>', ' ', _NOT_VISIBLE.sub(' ', text))
             for match in sorted(set(_PENDING_TEXT.findall(visible))):
@@ -1604,6 +1521,12 @@ def _ico_sizes(data):
     return sizes
 
 
+def _png_size(data):
+    if len(data) < 24 or data[:8] != b'\x89PNG\r\n\x1a\n' or data[12:16] != b'IHDR':
+        return None
+    return int.from_bytes(data[16:20], 'big'), int.from_bytes(data[20:24], 'big')
+
+
 def _prelaunch_brand(root):
     """Brand files of the wrong size, and a provisional logo still in place. Conditional: they do not break the
     site, but each one shows in a browser tab, a phone's home screen or the header."""
@@ -1619,7 +1542,7 @@ def _prelaunch_brand(root):
                           'make a multi-size ICO from the logo (see "Starter brand asset contract" in DOCUMENTATION.md)'))
     touch = images / 'images' / 'apple-touch-icon.png'
     if touch.is_file():
-        size = social.png_size(touch.read_bytes())
+        size = _png_size(touch.read_bytes())
         if size != TOUCH_ICON_SIZE:
             shown = f'{size[0]}x{size[1]}' if size else 'not a PNG'
             found.append(('src/static/images/apple-touch-icon.png',
@@ -1630,17 +1553,6 @@ def _prelaunch_brand(root):
         found.append(('src/static/images/logo.svg', 'is a provisional logo made by design.py logo',
                       "replace it with the owner's own logo, or confirm with the owner that this wordmark is the logo"))
     return found
-
-
-def _prelaunch_social(root):
-    """Pages that declare a social card the layout does not publish."""
-    layout = Path(root) / 'src' / 'layout.html'
-    if not layout.is_file():
-        return []
-    fronts = [(page.relative_to(root).as_posix(), legal_review._front_matter(read_text(page)))
-              for page in sorted((Path(root) / 'src' / 'pages').rglob('*.html'))]
-    return social.unused_card(read_text(layout), [(rel, front) for rel, front in fronts
-                                                  if legal_review._is_published(front)])
 
 
 BASE_FINGERPRINTS = Path(__file__).resolve().parent / 'resources' / 'base' / 'fingerprints.json'
@@ -1693,20 +1605,6 @@ def _prelaunch_page_load(root, out, site_url_override=None):
     return page_load.findings(root, out, site_url)
 
 
-def _prelaunch_fixed_facts(root, out):
-    """Hours, address and phone that a page states differently from site.json. Wrong hours are the build's error."""
-    try:
-        return fixed_facts.findings(root, out, load_site_config(root))
-    except BuildError:
-        return []
-
-
-def _prelaunch_stylesheet(root):
-    """What the contrast audit cannot see in the source stylesheet. A missing one already stops the build."""
-    css_file = Path(root) / 'src' / 'css' / 'site.css'
-    return accessibility.stylesheet_findings(read_text(css_file)) if css_file.is_file() else []
-
-
 def prelaunch_severity(finding):
     """Classify a finding without changing the stable public (file, message, action) tuple shape."""
     file, message, _action = finding
@@ -1714,7 +1612,7 @@ def prelaunch_severity(finding):
         return 'optional'
     if message.startswith('thin content:'):
         return 'conditional'
-    if message.startswith((*page_load.PREFIXES, *accessibility.PREFIXES, fixed_facts.STALE, social.UNUSED_CARD)):
+    if message.startswith(page_load.PREFIXES):
         return 'conditional'
     if message.startswith('brand file size:') or 'is a provisional logo made by design.py logo' in message:
         return 'conditional'
@@ -1773,8 +1671,6 @@ def prelaunch_findings(root, out, site_url_override=None):
     root, out = Path(root), Path(out)
     url_given = bool(site_url_override or os.environ.get('SITE_URL'))
     found = _prelaunch_site_json(root, url_given, site_url_override) + _prelaunch_pages(root, out) + _prelaunch_brand(root)
-    found += _prelaunch_stylesheet(root)
-    found += _prelaunch_social(root)
     incomplete = _incomplete_output_finding(out)
     if incomplete:
         found.append(incomplete)
@@ -1783,7 +1679,6 @@ def prelaunch_findings(root, out, site_url_override=None):
     found += _prelaunch_thin(root, load_site_config(root), out)
     found += _prelaunch_entity_name(out)
     found += _prelaunch_page_load(root, out, site_url_override)
-    found += _prelaunch_fixed_facts(root, out)
 
     # Generated occurrences are evidence for their source-level task, not additional tasks.
     for output_file, message, action, key in _prelaunch_output(out):

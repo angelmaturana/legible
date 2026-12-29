@@ -66,52 +66,6 @@ class TestReadinessStates(ReadinessFixture):
         self.assertEqual(report['legal']['status'], 'PASS')
         self.assertEqual(report['publication']['counts']['blocking'], 0)
 
-    def unreadable_css(self):
-        path = self.root / 'src/css/site.css'
-        path.write_text(path.read_text(encoding='utf-8')
-                        + '\nmain p { color: #111827 }\n:focus-visible { outline: none }\n', encoding='utf-8')
-
-    def test_a_colour_outside_root_and_a_removed_outline_are_tasks_that_never_fail(self):
-        self.unreadable_css()
-        report = self.report(strict=True, minify=True)
-        self.assertEqual(report['status'], 'READY WITH REVIEW')
-        self.assertEqual(readiness.readiness_exit_code(report), 0)
-        self.assertEqual(report['accessibility']['status'], 'REVIEW')
-        self.assertEqual(report['accessibility']['errors'], [])
-        self.assertEqual(report['validation']['warnings'], [])
-        self.assertEqual([item['severity'] for item in report['accessibility']['findings']], ['conditional'] * 2)
-        self.assertEqual(report['content']['findings'], [])
-        rendered = readiness.format_readiness_report(report)
-        self.assertIn('ACCESSIBILITY TASKS (2)', rendered)
-        self.assertIn('#111827 in main p { color }', rendered)
-        self.assertIn(':focus-visible { outline: none }', rendered)
-
-    def test_the_preview_shows_the_stylesheet_tasks_and_is_still_ready(self):
-        self.unreadable_css()
-        path = self.root / 'src/data/site.json'
-        config = json.loads(path.read_text(encoding='utf-8'))
-        config['project_mode'] = 'starter'
-        path.write_text(json.dumps(config), encoding='utf-8')
-        rendered = readiness.format_readiness_report(self.report())
-        self.assertIn('ACCESSIBILITY TASKS (2)', rendered)
-        self.assertIn('LEGIBLE PREVIEW READY', rendered)
-
-    def test_one_page_with_the_three_legal_texts_is_one_review_task(self):
-        for slug in ('legal-notice', 'privacy-policy', 'cookie-policy'):
-            (self.root / f'src/pages/{slug}/index.html').unlink()
-        fixtures.write(self.root, 'src/pages/legal/index.html', '''---
-title: Legal
-description: The legal notice, the privacy policy and the cookie policy of this site.
-publish: false
-legal_page: legal-notice, privacy-policy, cookie-policy
-legal_review: pending
----
-<p>Draft.</p>
-''')
-        findings = [f for f in self.report()['legal']['findings'] if f['file'].startswith('src/pages/')]
-        self.assertEqual([f['file'] for f in findings], ['src/pages/legal/index.html'])
-        self.assertIn('Legal notice, Privacy policy, Cookie policy: ', findings[0]['message'])
-
     def test_pending_legal_pages_result_in_ready_with_review_not_failure(self):
         path = self.root / 'src/pages/privacy-policy/index.html'
         path.write_text(path.read_text(encoding='utf-8').replace('legal_review: not-applicable', 'legal_review: pending'),

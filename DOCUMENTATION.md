@@ -28,8 +28,6 @@ legible/
   build.py           src/ -> dist/ ; mandatory accessibility preflight, then build
   check_site.py      validates dist/ and runs publication, legal or unified readiness reports
   page_load.py       heavy images, scripts and external resources of the built site
-  fixed_facts.py     hours, address and phone that a page of a look states differently from site.json
-  social.py          type, image and dates of a page's social card; JPEG and PNG sizes
   minify.py          CSS and HTML minifiers
   dev.py             local server that rebuilds
   run_all.py         tests, build and server
@@ -143,24 +141,18 @@ The theme tool changes CSS tokens and theme metadata only; it never creates, swa
 
 ### Dependency contract
 
-The implementation uses Python 3.10+ standard-library modules only (including `argparse`, `dataclasses`, `functools`, `hashlib`, `os`, `pathlib`, `re`, `struct`, `sys`, `tempfile`, `typing`, `xml.etree.ElementTree` and `zlib`). There is no Pillow, NumPy, OpenCV, pyvips, ImageMagick, `jpegtran`, subprocess or external service. `zlib` provides the DEFLATE primitive required by PNG; all PNG parsing, CRC checking, scanline reconstruction, filter selection and chunk rebuilding are implemented in `legible/images.py`. SVG validation uses the standard-library XML parser; its conservative minifier only removes insignificant formatting whitespace between structural elements.
+The implementation uses Python 3.10+ standard-library modules only (including `argparse`, `dataclasses`, `os`, `pathlib`, `re`, `struct`, `sys`, `tempfile`, `typing`, `xml.etree.ElementTree` and `zlib`). There is no Pillow, NumPy, OpenCV, pyvips, ImageMagick, `jpegtran`, subprocess or external service. `zlib` provides the DEFLATE primitive required by PNG; all PNG parsing, CRC checking, scanline reconstruction, filter selection and chunk rebuilding are implemented in `legible/images.py`. SVG validation uses the standard-library XML parser; its conservative minifier only removes insignificant formatting whitespace between structural elements.
 
 ### Per-format behaviour
 
 | Format | Lossless work performed | What is deliberately not done |
 |---|---|---|
-| PNG | Validates signature, chunk boundaries and CRCs; decompresses the image stream; supports all standard colour types/depths and Adam7; reconstructs scanlines; chooses the lowest-scoring PNG filter per row; tests several level-9 DEFLATE strategies, dropping each one as soon as it is no shorter than the best; rebuilds IDAT and CRCs while preserving other chunks/metadata. | No resize, palette quantisation, colour conversion, metadata removal or alpha flattening. |
+| PNG | Validates signature, chunk boundaries and CRCs; decompresses the image stream; supports all standard colour types/depths and Adam7; reconstructs scanlines; chooses the lowest-scoring PNG filter per row; tests several level-9 DEFLATE strategies; rebuilds IDAT and CRCs while preserving other chunks/metadata. | No resize, palette quantisation, colour conversion, metadata removal or alpha flattening. |
 | JPEG (`.jpg`, `.jpeg`) | Parses marker/scan structure; removes duplicate active DQT/DHT table definitions and bytes after EOI; preserves image scans, quantisation, metadata, ICC profile and orientation information. | No coefficient requantisation, entropy re-encoding or quality reduction. |
 | WebP | Validates RIFF/WebP chunk boundaries and trims bytes outside the declared RIFF extent; keeps image, animation and metadata chunks untouched. | No VP8/VP8L encoding or re-encoding, quality reduction, metadata stripping or dimension change. |
 | SVG | Validates a supported UTF-8 SVG/XML document and removes indentation-only whitespace between structural elements; preserves attributes, geometry, text, styles, comments, namespaces and metadata. | No path simplification, attribute rewriting, coordinate rounding, rasterisation or visual redesign. DTD/entity-based or unsupported documents are left unchanged and reported as skipped. |
 
 **Important limit:** JPEG and WebP payloads are already entropy-compressed formats. Python's standard library does not include JPEG or WebP encoders. A general, meaningful reduction of their pixel payloads without loss would require implementing the full relevant codecs; lowering JPEG/WebP quality would be lossy. Therefore the in-house optimiser performs safe structural compaction for these formats and can legitimately leave a valid file byte-for-byte unchanged. It never claims to have compressed pixel data when it has not. PNG is the format for which the standard library provides a lossless recompression path through DEFLATE.
-
-### Speed and the PNG cache
-
-Rows are filtered with whole-row integer arithmetic instead of byte by byte. A PNG that already has the best filters is compressed once per strategy, not twice.
-
-Every build keeps the result of each PNG in `.legible-cache/`, in the project root, and does not process it again while its bytes stay the same. Each entry is named by the SHA-256 of the image, of `legible/images.py` and of the zlib version, so changing any of them discards it, and a damaged entry is ignored. The build deletes the entries it did not use. The folder carries its own `.gitignore`, is never copied to `dist/` and can be deleted at any time. If it cannot be written, the build works without it. A hosting service that starts every build from a clean clone starts without the cache; there, only the faster processing applies.
 
 ### Safety and reporting
 
@@ -177,7 +169,7 @@ Run the standalone optimiser without modifying source files:
 python3 -B legible/images.py --source src/static --out /tmp/legible-static-optimised
 ```
 
-The regular `python3 legible/build.py --all` invokes the same implementation automatically. The standalone command requires an explicit `--out` destination because it replaces that directory with a clean mirror of the static tree; this prevents an accidental default run from overwriting a complete `dist/` site. The output folder must not be the source folder or a parent/child of it. Tests live in `tests/test_images.py` and cover PNG filters/Adam7/pixel equality, the PNG cache, JPEG table deduplication, WebP RIFF boundaries, nested static discovery, original preservation and build integration.
+The regular `python3 legible/build.py --all` invokes the same implementation automatically. The standalone command requires an explicit `--out` destination because it replaces that directory with a clean mirror of the static tree; this prevents an accidental default run from overwriting a complete `dist/` site. The output folder must not be the source folder or a parent/child of it. Tests live in `tests/test_images.py` and cover PNG filters/Adam7/pixel equality, JPEG table deduplication, WebP RIFF boundaries, nested static discovery, original preservation and build integration.
 
 ## Data model
 
@@ -190,7 +182,7 @@ The regular `python3 legible/build.py --all` invokes the same implementation aut
 | `contact_email`, `phone_e164`, `phone_display`, `whatsapp_e164`, `whatsapp_message` | Contact. All optional: an empty one removes everything that uses it. `phone_e164` is the phone (`tel:`), `phone_display` how it is written for visitors (same digits, with or without the country code), `whatsapp_e164` the WhatsApp number or `https://` link; the phone and WhatsApp are independent, so a number without WhatsApp never gets a WhatsApp button |
 | `city`, `region`, `country_code` | Place. `country_code` is ISO 3166-1 alpha-2 (the base ships `XX` on purpose) |
 | `street_address`, `postal_code` | The address of a place visitors can go to. With `street_address` the footer shows the address, `{{address}}` prints it in a page, `{{postal_address}}` gives the JSON-LD `PostalAddress` and `llms.txt` lists it |
-| `opening_hours` | A list of periods `{"days": ["Mo", "Tu", "We", "Th", "Fr"], "opens": "12:00", "closes": "16:00"}` (days `Mo`…`Su`, 24-hour times; a day may have several periods). `{{opening_hours}}` prints them as a list in the site's language, `{{opening_week}}` as the seven days of a door sign, `{{opening_hours_spec}}` gives the JSON-LD `openingHoursSpecification` and `llms.txt` lists them. A wrong period stops the build and names it |
+| `opening_hours` | A list of periods `{"days": ["Mo", "Tu", "We", "Th", "Fr"], "opens": "12:00", "closes": "16:00"}` (days `Mo`…`Su`, 24-hour times; a day may have several periods). `{{opening_hours}}` prints them as a list in the site's language, `{{opening_hours_spec}}` gives the JSON-LD `openingHoursSpecification` and `llms.txt` lists them. A wrong period stops the build and names it |
 | `opening_hours_closed` | `true` to list the days that no period covers as closed, in their place in the week ("Monday, Tuesday 08:00–16:00", "Wednesday Closed", "Thursday–Sunday 08:00–16:00"), in `{{opening_hours}}` and `llms.txt`. Off by default |
 | `booking_url`, `order_url`, `registration_url`, `demo_url` | Optional texts: an existing external route for the primary action. `design.py plan --action` says whether the chosen action has one |
 | `legal_name`, `legal_tax_id`, `legal_address`, `legal_jurisdiction` | Used by the legal pages |
@@ -222,11 +214,11 @@ Write `{{name}}` in a page, a partial, `layout.html`, `entity.json`, `src/static
 
 - **Site texts:** every top-level key of `site.json` whose value is text is a marker. A value that contains `{{` is an error; a key that takes a reserved name or starts with `ui_` is an error.
 - **Derived from the site:** `lang`, `og_locale`, `in_language`, `location` (city and region, only the parts that exist), `whatsapp_link`, `whatsapp_base`, `phone_digits`, `phone_display` (the text, or `+` and the digits), `year`, `og_image_width`, `og_image_height`, `logo_header_width`, `logo_header_height`, `logo_footer_width`, `logo_footer_height` (the logo's `viewBox` proportion fitted in a 295×72 header box and a 240×57 footer box).
-- **Derived from the page:** `page_title`, `page_description`, `page_url` (`site_url` plus the path), `page_updated` (its `updated`; an error naming the page if used and missing), and its social card: `page_type`, `page_image` (the full address), `page_image_type`, `page_image_width`, `page_image_height`, `page_image_alt` (see [Social card of a page](#social-card-of-a-page)).
-- **Generated HTML:** `nav`, `footer_nav`, `legal_nav`, `legal_footer_nav` (the complete footer legal navigation, omitted when empty), `contact_methods`, `footer_contact` (address and channels), `whatsapp_float`, `opening_hours`, `opening_week` (seven `<li>`, for a `<ul class="ho-week">`; a day without hours reads "Closed", and stays a sample to confirm unless `opening_hours_closed` is `true`), `llms_pages`, `llms_details` (the "Contact and location" section of `llms.txt`, empty without data). `llms.txt` is written in the site's language like the pages: its headings and labels are interface texts (`ui_llms_*`).
-- **Address:** `address` (one line: street, postal code and city, region; empty without `street_address`), `street_address`, `postal_code`. A page that prints `{{address}}`, `{{opening_hours}}` or `{{opening_week}}` while the data is missing is a build error.
+- **Derived from the page:** `page_title`, `page_description`, `page_url` (`site_url` plus the path), `page_updated` (its `updated`; an error naming the page if used and missing).
+- **Generated HTML:** `nav`, `footer_nav`, `legal_nav`, `legal_footer_nav` (the complete footer legal navigation, omitted when empty), `contact_methods`, `footer_contact` (address and channels), `whatsapp_float`, `opening_hours`, `llms_pages`, `llms_details` (the "Contact and location" section of `llms.txt`, empty without data). `llms.txt` is written in the site's language like the pages: its headings and labels are interface texts (`ui_llms_*`).
+- **Address:** `address` (one line: street, postal code and city, region; empty without `street_address`), `street_address`, `postal_code`. A page that prints `{{address}}` or `{{opening_hours}}` while the data is missing is a build error.
 - **Whole JSON-LD values (only in `entity.json`):** a string that is exactly `{{postal_address}}` or `{{opening_hours_spec}}` becomes an object or a list; without the data the property is left out.
-- **Layout:** `title`, `description`, `robots`, `canonical`, `og_url`, `article_dates`, `jsonld`, `header`, `content`, `footer`.
+- **Layout:** `title`, `description`, `robots`, `canonical`, `og_url`, `jsonld`, `header`, `content`, `footer`.
 - **Interface:** `ui_<key>` (below).
 
 Escaping follows the place: HTML-escaped in a page, a JSON string inside JSON-LD. A marker with no value is a build error. A page that uses `{{contact_email}}` while `contact_email` is empty is also an error.
@@ -243,40 +235,10 @@ A page starts with a block between `---` lines of `key: value` pairs, then its H
 | `robots` | no | `index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1` | A `noindex` page is still public, but stays out of the sitemap and `llms.txt` |
 | `canonical` | no | `auto` | `none` omits the canonical and `og:url` (used by `404.html`) |
 | `active` | no | the page's own menu entry, or its closest parent | Menu link to highlight |
-| `type` | no | `website` | `og:type`: `website` or `article` |
-| `published` | no | | `YYYY-MM-DD`, only with `type: article`: `article:published_time`. `updated` gives `article:modified_time` |
-| `image` | no | `/images/og-image.jpg` | The page's own social image: a JPEG or PNG of `src/static/`, 1200×630, written as `/images/my-page.jpg` |
-| `image_alt` | no | the page's `title` with its own `image`, otherwise `site_name` | `og:image:alt`: what the image shows |
 
 The `updated` date and the JSON-LD `dateModified` must agree; writing `{{page_updated}}` in both makes that automatic.
 
 `publish` accepts only `true` or `false`. It defaults to `true`, so existing sites continue to publish their pages unchanged. Set `publish: false` for a draft or reusable reference that must remain in `src/pages/` but must not be copied to `dist/`. The home page and `404.html` cannot be excluded. This is different from `robots: noindex`: a noindex page is still publicly reachable, while `publish: false` produces no public page at all. The build rejects published navigation, HTML links, canonical/social URLs or JSON-LD page references that point to an excluded route; remove or update those references before building. Excluded pages are omitted from navigation only when the owner removes those entries from `nav`/`legal_nav`; the engine does not silently rewrite menus.
-
-### Social card of a page
-
-A page without `type`, `published`, `image` and `image_alt` shares the general card of the site: `og:type` `website` and `og-image.jpg`. An article with its own image declares:
-
-```text
-type: article
-published: 2026-01-31
-image: /images/my-article.jpg
-image_alt: What the image shows
-```
-
-The build reads the format and the size from the file. It stops, naming the page, when `type` has another value, a date is not `YYYY-MM-DD`, `published` is on a page that is not an article, or the image does not exist, cannot be read or is neither JPEG nor PNG. The validator checks the published page: the image exists, its declared size is the real one and it has the size networks need. `new_page.py` writes `type` and `published` in every article. Write the same date in `published` and in the JSON-LD `datePublished`.
-
-These keys work through `src/layout.html`. A site made before they existed keeps its layout, builds as before and ignores them; the readiness report lists it as a conditional task when a page declares a type or an image that the layout does not publish. To use them, put these lines in its `<head>` in place of the ones with the same `property` or `name`:
-
-```html
-<meta property="og:type" content="{{page_type}}">
-{{article_dates}}
-<meta property="og:image" content="{{page_image}}">
-<meta property="og:image:type" content="{{page_image_type}}">
-<meta property="og:image:width" content="{{page_image_width}}">
-<meta property="og:image:height" content="{{page_image_height}}">
-<meta property="og:image:alt" content="{{page_image_alt}}">
-<meta name="twitter:image" content="{{page_image}}">
-```
 
 ## Guided legal review
 
@@ -304,13 +266,7 @@ Each legal page declares what it is with `legal_page`, so it can live at any rou
 | `privacy-policy` | Privacy policy |
 | `cookie-policy` | Cookie policy |
 
-A small site can keep the three texts on one page. Declare every kind it holds, separated by commas, and the page counts for each of them; its `legal_review` state applies to all, and the check of third-party channels reads it as the privacy policy:
-
-```yaml
-legal_page: legal-notice, privacy-policy, cookie-policy
-```
-
-The starter drafts already carry the key; keep it when you rename their folders. A kind that no page declares falls back to the folder of the same name (`src/pages/legal-notice/` and so on), so projects written before `legal_page` existed keep working. An unknown value is reported as an invalid review state.
+The starter drafts already carry it; keep it when you rename their folders. A kind that no page declares falls back to the folder of the same name (`src/pages/legal-notice/` and so on), so projects written before `legal_page` existed keep working. An unknown value is reported as an invalid review state.
 
 Each legal page also supports this review marker:
 
@@ -345,7 +301,7 @@ Legible does not provide legal advice, certify compliance or replace qualified r
 |---|---|---|
 | `title`, `slug`, `description`, `lead`, `blocks`, `related` | yes | `title` plus ` \| <site_name>` must be 20-60 characters and `description` 70-160, as the validator demands. `slug` is lowercase letters, digits and hyphens, never `index` or `404`. `lead` is the sentence under the title. `related` is a list of `{"text", "url"}` internal links, shown under "Keep reading" |
 | `section` | no | A folder under `src/pages/` (also `--section`, which wins). The page goes to `/<section>/<slug>/` and into that section's index. Without it, to `/<slug>/` |
-| `kind` | no | `page` (default) or `article`. An article adds `Article` JSON-LD, a visible date, and `type: article` and `published` in the front matter |
+| `kind` | no | `page` (default) or `article`. An article adds `Article` JSON-LD and a visible date |
 | `published` | no | `YYYY-MM-DD`; only with `article`, default today, never later than the run date. `--date` replaces today as the run date and as `updated` |
 | `eyebrow`, `short_title` | no | The small text above the title (default: the section's name) and the last crumb of the breadcrumb (default: the title) |
 
@@ -412,7 +368,7 @@ Every page the base ships, and every page an adapted site adds by copying `examp
 
 | Area | Errors | Warnings |
 |---|---|---|
-| Metadata | missing `lang`, viewport, `title`, description or `robots`; non-HTTPS or mismatched canonical; `og:url` ≠ canonical; missing `og:image` file; the 404 with a canonical or `og:url` | title/description out of range; missing `og:*`/`twitter:*`; `og:title` ≠ `<title>`; missing `og:image:alt`; `og:image` under 1200 px wide or off the 1.91:1 ratio, or with a declared size that is not the file's; unusual `lang`/`og:locale`/`twitter:card` |
+| Metadata | missing `lang`, viewport, `title`, description or `robots`; non-HTTPS or mismatched canonical; `og:url` ≠ canonical; missing `og:image` file; the 404 with a canonical or `og:url` | title/description out of range; missing `og:*`/`twitter:*`; `og:title` ≠ `<title>`; missing `og:image:alt`; `og:image` under 1200 px wide or off the 1.91:1 ratio; unusual `lang`/`og:locale`/`twitter:card` |
 | Structure | not exactly one `h1`; empty heading | first heading not `h1`; skipped level; fewer than 250 words in `<main>` of an indexable page (120 on the home page) |
 | Images | `<img>` without `alt` | `alt` over 125 characters; missing `width`/`height`; `<img>` without `src`/`srcset` |
 | Links | broken internal link, anchor or resource; missing trailing slash; malformed `mailto:`/`tel:`; empty `href`; internal link using `http://` | external `http://` link; relative link; `target="_blank"` without `rel="noopener"`/`"noreferrer"`; no contextual inbound link |
@@ -565,8 +521,6 @@ Other gradient syntaxes, CSS background images and effects that do not match thi
 python3 legible/check_site.py --dir dist
 ```
 
-**Colours outside `:root` and removed focus outlines.** The pairs above are pairs of tokens, so they say nothing of a colour written in another rule. `stylesheet_findings(css)` lists those colours and every `outline: none` or `0` of `src/css/site.css`. They are conditional tasks of `--prelaunch` and `--readiness`, not errors or validator warnings, so they never fail a build. See [`docs/PRELAUNCH.md`](docs/PRELAUNCH.md#stylesheet-conditional).
-
 `check_site.py --prelaunch` is the focused prepublication audit; it does not run the generated-CSS audit. `check_site.py --readiness` builds the current source and combines build, generated-output validation, SEO/site integrity, automated accessibility, publication, commercial and legal review in one report, reusing the existing checks. See [`docs/READINESS.md`](docs/READINESS.md) for the report contract and [`docs/PRELAUNCH.md`](docs/PRELAUNCH.md) for publication finding rules.
 
 #### Mandatory enforcement points
@@ -592,7 +546,7 @@ This audit guarantees only the known colour relationships represented in the des
 ## Brand and design notes
 
 - **Logo:** the starter site has one `src/static/images/logo.svg`, used in the header, footer and Schema.org `logo`. It retains its vector paths, viewBox, transparent background and intrinsic ratio. The optimiser removes only insignificant XML formatting whitespace; it does not rewrite path coordinates, attributes, CSS, comments or textual content. `--logo-ratio` in `:root` is the displayed logo's width/height and `.brand-logo` / `.footer-logo img` read it. Applying a theme never modifies this file or any other brand asset.
-- **Social image:** `src/static/images/og-image.jpg` is JPEG at 1200×630 (the 1.91:1 ratio social networks crop to); the build reads its dimensions from JPEG SOF markers without decoding it. **`apple-touch-icon.png`** is 180×180; **`favicon.ico`** is at the static root and carries 16, 32 and 48 px. Open Graph declares `image/jpeg`. A page can have its own image, JPEG or PNG: see [Social card of a page](#social-card-of-a-page). If the JPEG is missing or unreadable, the build warns and leaves `{{og_image_width}}`/`{{og_image_height}}` empty instead of guessing.
+- **Social image:** `src/static/images/og-image.jpg` is JPEG at 1200×630 (the 1.91:1 ratio social networks crop to); the build reads its dimensions from JPEG SOF markers without decoding it. **`apple-touch-icon.png`** is 180×180; **`favicon.ico`** is at the static root and carries 16, 32 and 48 px. Open Graph declares `image/jpeg`. If the JPEG is missing or unreadable, the build warns and leaves `{{og_image_width}}`/`{{og_image_height}}` empty instead of guessing.
 - **Static image optimisation:** see [Lossless image optimisation](#lossless-image-optimisation) and [`docs/IMAGE_OPTIMIZER.md`](docs/IMAGE_OPTIMIZER.md).
 - **Light themes:** nine ship in the catalogue (`orchard`, `desk`, `sticker`, `atelier`, `coast`, `swiss`, `mediterranean`, `estate`, `play`); `terminal`, `cobalt` and `noir` are dark. A new palette is expressed by overriding tokens in `:root` (no selector elsewhere sets a colour). `legible/accessibility.py` owns the shared contrast policy and audits every semantic role, including text, states, surfaces, functional controls and translucent overlays. The catalogue tests run that same engine for every theme/composition combination; do not maintain a separate contrast checklist in tests or documentation.
 

@@ -38,7 +38,7 @@ Optional findings do not change the readiness state. For example, a reusable exa
 
 | Level | Meaning | Examples |
 |---|---|---|
-| **BLOCKING** | Known sample or fictitious information would be public, required core identity remains a starter value, a public page contains sample copy, or the build output cannot be audited. | Example domain/name/description, configured sample contact data, public `SAMPLE COPY`, a `data-sample` value, sample price (such as a dish at `0,00 €`) or stand-in photograph of a look, visible `TODO` or `[CONFIRM]`, missing `dist/`. |
+| **BLOCKING** | Known sample or fictitious information would be public, required core identity remains a starter value, a public page contains sample copy, or the build output cannot be audited. | Example domain/name/description, configured sample contact data, public `SAMPLE COPY`, a `data-sample` value or stand-in photograph of a look, visible `TODO` or `[CONFIRM]`, missing `dist/`. |
 | **CONDITIONAL** | A real owner decision is needed because applicability or the primary conversion method cannot be established from the available configuration. | Location or legal identity fields still contain sample values but are not emitted in public output; no email/phone is configured and the conversion route must be confirmed. |
 | **OPTIONAL** | A reusable resource exists in source but is not part of the public output. | `src/pages/example/` still contains its reusable sample content but `dist/example/index.html` is absent. |
 
@@ -63,10 +63,6 @@ A sample value detected in generated public output is **blocking**, even when th
 - Optional location/legal values may be omitted or left empty when they do not apply. If a sample value is still rendered in public output, it is promoted to a blocking finding.
 - The audit does not require phone/email for every project. The primary conversion action may use another real route, but the owner must verify it.
 
-### Social card (conditional)
-
-A published page declares `type: article` or its own `image` in the front matter, but `src/layout.html` was made before those keys existed and does not publish them. The task names the pages; "Social card of a page" in `DOCUMENTATION.md` has the lines to copy.
-
 ### Page load (conditional)
 
 The audit reads the built pages and stylesheet and lists what slows down a visit or contacts another company. None of it blocks: the owner may have a reason to keep it.
@@ -74,21 +70,6 @@ The audit reads the built pages and stylesheet and lists what slows down a visit
 - **Heavy image:** an image over 200 KB that a page or the stylesheet shows. The social image (`og-image.jpg`) does not count unless a page shows it. Legible does not resize photographs: save a smaller copy with an image tool.
 - **JavaScript:** a script file, a `<script>` written in the page, an `on...` attribute or a `javascript:` address. A `<script>` that holds data (JSON-LD, `importmap`) does not count.
 - **External resource:** any other host the browser contacts when it opens the page: fonts, stylesheets, scripts, images, maps, videos, embedded pages. An ordinary link does not count: nothing is loaded until the visitor follows it.
-
-### Facts that no longer match `site.json` (conditional)
-
-The looks up to 2.3.0 wrote the opening hours, the address and the spoken label of the large phone into the page as fixed text. When `site.json` changes, that text stays behind. The audit compares it and names the days, the address or the phone that differ, with the marker to write instead (`{{opening_week}}`, `{{street_address}}`, `{{phone_display}}`). The same hours written another way (`8.00-16.00`, `8 am – 4 pm`) are not reported. An address is only compared when the text reads as one.
-
-A page with `{{opening_week}}` has another task, a **blocking** one, while a day has no hours and `opening_hours_closed` is not `true`: the sign says "Closed" and nobody has confirmed it.
-
-### Stylesheet (conditional)
-
-The contrast audit compares tokens of `:root`, so it cannot see a colour written anywhere else. The prepublication audit reads `src/css/site.css` and lists, with the selector and the line:
-
-- **Colour outside `:root`:** a hexadecimal value, a function such as `rgb()` or `color-mix()`, or a colour name in any other rule. There is one task per colour, with every place that uses it. `transparent`, `currentColor`, system colours, masks, `@property` and `@media print` do not count.
-- **Focus outline removed:** `outline: none` or `0` (also `outline-style` and `outline-width`). A rule for `:focus:not(:focus-visible)` does not count, because it leaves the outline for the keyboard.
-
-The audit does not measure the contrast of those colours or evaluate the cascade, and it does not read `style` attributes or `<style>` elements. None of it blocks.
 
 ### Optional resources
 

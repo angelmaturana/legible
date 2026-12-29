@@ -280,7 +280,8 @@ class TestTemplateStaticAssetContract(TemplateCopy):
             ico_sizes.add((width or 256, height or 256))
         self.assertEqual(ico_sizes, {(16, 16), (32, 32), (48, 48)})
         self.assertIn('href="/images/apple-touch-icon.png"', layout)
-        self.assertIn('property="og:image" content="{{page_image}}"', layout)
+        self.assertIn('/images/og-image.jpg', layout)
+        self.assertIn('content="image/jpeg"', layout)
         link_tags = re.findall(r'<link\b[^>]*>', layout, flags=re.IGNORECASE)
         favicon_links = []
         for tag in link_tags:
@@ -305,11 +306,6 @@ class TestTemplateStaticAssetContract(TemplateCopy):
 
         ok, stdout = self.build()
         self.assertTrue(ok, stdout)
-        for path in (self.root / 'dist').rglob('*.html'):
-            page = path.read_text(encoding='utf-8')
-            self.assertIn('property="og:image:type" content="image/jpeg"', page)
-            for name in ('property="og:image"', 'name="twitter:image"'):
-                self.assertRegex(page, f'{name} content="https://[^"/]+/images/og-image.jpg"')
         output_bytes = sum(path.stat().st_size for path in (self.root / 'dist').rglob('*')
                            if path.is_file() and not path.is_symlink())
         total_match = re.search(r'Total size\s+([\d,]+) bytes', stdout)
