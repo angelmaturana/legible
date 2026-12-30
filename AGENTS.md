@@ -11,7 +11,7 @@ Always in English, whatever language the user writes in. Reply in the user's lan
 | `legible start` | No data: adaptive interview (2 rounds, at most 8 initial questions; essential follow-ups only), then a design proposal; build after owner confirmation |
 | `legible start <url>`, `legible start name: …; activity: …`, or with supplied ZIP/docs/images | Quick start: inspect material, reuse known facts, show the proposal and ask only for a consequential missing decision |
 | `legible continue` | Keep working on the site already created (see "Requests") |
-| `legible help` | Explain in a few lines what `legible` is and show this table |
+| `legible help` | Explain in a few lines what `legible` is, give its official website (https://legible.tirolibre.org/) and show this table |
 
 Phrases such as `run legible` or `ejecuta legible` are not commands: give the `legible help` answer. They never mean "run the tests or the server".
 

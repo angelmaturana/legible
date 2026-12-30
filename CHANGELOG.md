@@ -4,6 +4,10 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Documentation
+
+- The official website, [legible.tirolibre.org](https://legible.tirolibre.org/), is linked from `README.md`, `DOCUMENTATION.md` and `docs/INSTALLATION.md`, and `legible help` gives it.
+
 ## [3.0.1] - 2026-12-30
 
 Small corrections found while moving eight real sites to 3.0.0. No site has to change and the published pages are the same.
