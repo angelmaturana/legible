@@ -4,6 +4,10 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-30
+
+The included `wrangler.toml` no longer turns on the `*.workers.dev` address, and the report warns when a site depends on it. The engine builds the same pages as 3.0.1, and a site that does not replace its own `wrangler.toml` has nothing to change.
+
 ### Added
 
 - The report warns, without failing, when `site_url` is a `*.workers.dev` address and `wrangler.toml` turns it off with `workers_dev = false`.
@@ -15,6 +19,7 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 ### Documentation
 
 - The official website, [legible.tirolibre.org](https://legible.tirolibre.org/), is linked from `README.md`, `DOCUMENTATION.md` and `docs/INSTALLATION.md`, and `legible help` gives it.
+- `docs/COMPATIBILITY.md` and `docs/RELEASE_AUDIT.md` give the result of the current test suite.
 
 ## [3.0.1] - 2026-12-30
 
@@ -399,7 +404,8 @@ First development milestone, never tagged (labelled `1.0.0` in earlier copies of
 2. Prefix a breaking change with `**Breaking:**` and say what a site must change.
 3. To release, follow "Releasing a version" in [`CONTRIBUTING.md`](CONTRIBUTING.md#releasing-a-version).
 
-[Unreleased]: https://github.com/angelmaturana/legible/compare/v3.0.1...HEAD
+[Unreleased]: https://github.com/angelmaturana/legible/compare/v3.1.0...HEAD
+[3.1.0]: https://github.com/angelmaturana/legible/compare/v3.0.1...v3.1.0
 [3.0.1]: https://github.com/angelmaturana/legible/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/angelmaturana/legible/compare/v2.6.0...v3.0.0
 [2.6.0]: https://github.com/angelmaturana/legible/compare/v2.5.0...v2.6.0
