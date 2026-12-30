@@ -73,7 +73,7 @@ def _prelaunch_groups(findings):
             grouped['commercial'].append(item)
         elif file == 'src/data/site.json' and 'legal field(s)' in message:
             grouped['legal'].append(item)
-        elif file == 'src/data/site.json':
+        elif file in ('src/data/site.json', 'wrangler.toml'):
             grouped['identity'].append(item)
         else:
             grouped['content'].append(item)

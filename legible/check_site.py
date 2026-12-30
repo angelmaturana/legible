@@ -1747,6 +1747,27 @@ def _prelaunch_page_load(root, out, site_url_override=None):
     return page_load.findings(root, out, site_url, config)
 
 
+_WORKERS_DEV_OFF = 'workers_dev = false turns off the address of the site: '
+
+
+def _prelaunch_workers_dev(root, site_url_override=None):
+    """A site whose address is its *.workers.dev one, with that address turned off in wrangler.toml."""
+    path = Path(root) / 'wrangler.toml'
+    if not path.is_file():
+        return []
+    top_level = re.split(r'(?m)^[ \t]*\[', read_text(path), maxsplit=1)[0]  # the key of the default environment
+    if not re.search(r'(?m)^[ \t]*workers_dev[ \t]*=[ \t]*false\b', top_level):
+        return []
+    try:
+        host = urlsplit(resolve_site_url(load_site_config(root), site_url_override)).hostname or ''
+    except (BuildError, ValueError):
+        return []  # a missing or wrong site_url is another finding's job
+    if not host.endswith('.workers.dev'):
+        return []
+    return [('wrangler.toml', f'{_WORKERS_DEV_OFF}{host} will not answer once deployed on Cloudflare',
+             'set workers_dev = true, or connect a domain of your own in Cloudflare and use it as site_url')]
+
+
 def _prelaunch_stylesheet(root):
     """What the contrast audit cannot see in the source stylesheet. A missing one already stops the build."""
     css_file = Path(root) / 'src' / 'css' / 'site.css'
@@ -1758,7 +1779,7 @@ def prelaunch_severity(finding):
     file, message, _action = finding
     if 'excluded from the built output' in message:
         return 'optional'
-    if message.startswith(('thin content:', _UNKNOWN_KEY)):
+    if message.startswith(('thin content:', _UNKNOWN_KEY, _WORKERS_DEV_OFF)):
         return 'conditional'
     if message.startswith((*page_load.PREFIXES, *accessibility.PREFIXES)):
         return 'conditional'
@@ -1820,7 +1841,7 @@ def prelaunch_findings(root, out, site_url_override=None):
     root, out = Path(root), Path(out)
     url_given = bool(site_url_override or os.environ.get('SITE_URL'))
     found = _prelaunch_site_json(root, url_given, site_url_override) + _prelaunch_pages(root, out) + _prelaunch_brand(root)
-    found += _prelaunch_stylesheet(root)
+    found += _prelaunch_stylesheet(root) + _prelaunch_workers_dev(root, site_url_override)
     incomplete = _incomplete_output_finding(out)
     if incomplete:
         found.append(incomplete)
