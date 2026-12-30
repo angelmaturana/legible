@@ -4,6 +4,21 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [3.0.1] - 2026-12-30
+
+Small corrections found while moving eight real sites to 3.0.0. No site has to change and the published pages are the same.
+
+### Fixed
+
+- `run_all.py` no longer says that the tests of a site pass when it finds none in `tools/tests/`. On Python 3.10 and 3.11 a file with loose `test_...` functions, in the style of pytest, counted as passed without running.
+- The legal review says `not recorded` when a page has no `legal_review`, instead of `invalid status: not recorded`.
+
+### Documentation
+
+- What to replace when Legible is updated is said in one place, and now includes `docs/` and the guides of the root: "Updating an existing project" in `docs/INSTALLATION.md`.
+- `docs/SITE_CODE.md` explains that what `tools/after_build.py` adds is not minified, which elements to use to mark a place, how to list a script that imports others and how to write the tests of the site.
+- `docs/COMPATIBILITY.md` and `docs/RELEASE_AUDIT.md` give the result of the current test suite.
+
 ## [3.0.0] - 2026-12-29
 
 Each site has a place of its own for its code, outside the engine, so updating Legible means replacing the engine and losing nothing. It is a MAJOR version because a principle changes: Legible still adds no JavaScript, but a script that the owner asks for is now declared instead of only warned about. No site that built with 2.6.0 and an unmodified engine has to change. See [`docs/SITE_CODE.md`](docs/SITE_CODE.md).
@@ -372,7 +387,8 @@ First development milestone, never tagged (labelled `1.0.0` in earlier copies of
 2. Prefix a breaking change with `**Breaking:**` and say what a site must change.
 3. To release, follow "Releasing a version" in [`CONTRIBUTING.md`](CONTRIBUTING.md#releasing-a-version).
 
-[Unreleased]: https://github.com/angelmaturana/legible/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/angelmaturana/legible/compare/v3.0.1...HEAD
+[3.0.1]: https://github.com/angelmaturana/legible/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/angelmaturana/legible/compare/v2.6.0...v3.0.0
 [2.6.0]: https://github.com/angelmaturana/legible/compare/v2.5.0...v2.6.0
 [2.5.0]: https://github.com/angelmaturana/legible/compare/v2.4.0...v2.5.0
