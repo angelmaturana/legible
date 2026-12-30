@@ -2,6 +2,8 @@
 
 Legible is distributed as a source project. It is not a pip package and has no `requirements.txt`, `pyproject.toml` or third-party runtime dependencies. The engine, build, validator, design tools and test suite use Python's standard library.
 
+The official website of the project is [legible.tirolibre.org](https://legible.tirolibre.org/).
+
 ## Requirements
 
 - Python 3.10 or newer.

@@ -4,6 +4,8 @@
 
 **A lightweight static-site generator for small sites with one main entity (a business, a project or a person), built with Python's standard library.**
 
+**Official website: [legible.tirolibre.org](https://legible.tirolibre.org/)**
+
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Runtime dependencies: none](https://img.shields.io/badge/runtime%20dependencies-none-2ea44f)](#requirements)
 [![Client-side JavaScript: none](https://img.shields.io/badge/client--side%20JavaScript-none-ff6b6b)](#requirements)
