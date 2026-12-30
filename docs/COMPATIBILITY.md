@@ -68,7 +68,7 @@ The 12-theme regression matrix exercises stylesheet structure, accessibility and
 
 ## Verification record for this regression pass
 
-- The complete suite (`python3 -B -m unittest discover tests`) ran as one process on Python 3.10.20 and on Python 3.13, last repeated for 3.0.1 (2026-12-30): **1357 tests: 1353 passed, 4 skipped, 0 failed** on both. Three skips are checks of the former sample-business base, which no longer applies because `src/` holds the Legible website; one needs symbolic links.
+- The complete suite (`python3 -B -m unittest discover tests`) ran on Python 3.10.20 and on Python 3.13, last repeated for 3.1.0 (2026-12-30), one test file at a time: **1359 tests: 1355 passed, 4 skipped, 0 failed** on both. Three skips are checks of the former sample-business base, which no longer applies because `src/` holds the Legible website; one needs symbolic links.
 - The theme matrix in `tests/test_design.py` (stylesheet, accessibility and build checks with every composition) passed for all 12 themes.
 - All 10 blueprints passed `design.py blueprint validate`.
 - All 20 compositions passed an independent build plus strict validation.
