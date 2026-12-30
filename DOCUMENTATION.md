@@ -472,7 +472,7 @@ Environment:        SITE_URL=https://your-domain.com
 
 The readiness command exits non-zero for `NOT READY`, so the host will not publish a project with blocking publication tasks. `build.sh` is the recommended deployment entry point; `python3 legible/check_site.py --readiness --minify --strict` is its Python-only equivalent.
 
-`wrangler.toml` at the root serves `dist/` as static assets on Cloudflare Workers: build, then run `npx wrangler deploy`. Change its `name` to your own project, or delete the file if you deploy elsewhere; the engine does not read it.
+`wrangler.toml` at the root serves `dist/` as static assets on Cloudflare Workers: build, then run `npx wrangler deploy`. Change its `name` to your own project, or delete the file if you deploy elsewhere; the engine does not read it. The file sets `workers_dev = false`: the site is published only at the domain you connect to the Worker. If you have no domain yet, set `workers_dev = true` before deploying, or the site will have no public address.
 
 ## Themes, blueprints and compositions
 
@@ -610,4 +610,4 @@ A URL override (`SITE_URL` or `--site-url`) does not change `project_mode`: a do
 
 **Starting another site from this base.** While `site_name` is `Legible`, `project_mode` is `starter` and `site_url` is empty, `legible start` treats `src/` as the shipped base: the new project's site replaces the Legible pages, `site.json` and `entity.json`, and the source-only references (`example/`, `contact/` and the legal drafts) stay available. Any other state counts as an adapted site, and `legible start` first asks whether to start over or continue.
 
-**Deploying a starter preview.** `bash legible/build.sh` exits non-zero while the project is in `starter` mode, so a host that runs it as its build command (Cloudflare Workers Builds, Pages, Netlify) reports a failed build. This is intended. To publish, set the real HTTPS `site_url` (a `*.workers.dev` address counts) and `project_mode: production`, in `site.json` or as the host's build variables `SITE_URL` and `PROJECT_MODE`, then rebuild.
+**Deploying a starter preview.** `bash legible/build.sh` exits non-zero while the project is in `starter` mode, so a host that runs it as its build command (Cloudflare Workers Builds, Pages, Netlify) reports a failed build. This is intended. To publish, set the real HTTPS `site_url` (a `*.workers.dev` address counts, with `workers_dev = true` in `wrangler.toml`) and `project_mode: production`, in `site.json` or as the host's build variables `SITE_URL` and `PROJECT_MODE`, then rebuild.

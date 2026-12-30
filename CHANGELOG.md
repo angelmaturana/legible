@@ -4,6 +4,10 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Changed
+
+- `wrangler.toml` sets `workers_dev = false`: on Cloudflare Workers the site is only reachable at the domain connected to it. If your site uses its `*.workers.dev` address, keep `workers_dev = true` in your copy when you update.
+
 ### Documentation
 
 - The official website, [legible.tirolibre.org](https://legible.tirolibre.org/), is linked from `README.md`, `DOCUMENTATION.md` and `docs/INSTALLATION.md`, and `legible help` gives it.
