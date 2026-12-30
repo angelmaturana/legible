@@ -472,7 +472,7 @@ Environment:        SITE_URL=https://your-domain.com
 
 The readiness command exits non-zero for `NOT READY`, so the host will not publish a project with blocking publication tasks. `build.sh` is the recommended deployment entry point; `python3 legible/check_site.py --readiness --minify --strict` is its Python-only equivalent.
 
-`wrangler.toml` at the root serves `dist/` as static assets on Cloudflare Workers: build, then run `npx wrangler deploy`. Change its `name` to your own project, or delete the file if you deploy elsewhere; the engine does not read it. The file sets `workers_dev = false`: the site is published only at the domain you connect to the Worker. If you have no domain yet, set `workers_dev = true` before deploying, or the site will have no public address.
+`wrangler.toml` at the root serves `dist/` as static assets on Cloudflare Workers: build, then run `npx wrangler deploy`. Change its `name` to your own project, or delete the file if you deploy elsewhere; the build does not read it. The file sets `workers_dev = false`: the site is published only at the domain you connect to the Worker. If you have no domain yet, set `workers_dev = true` before deploying, or the site will have no public address; the readiness report warns when `site_url` is a `*.workers.dev` address and the file turns it off.
 
 ## Themes, blueprints and compositions
 

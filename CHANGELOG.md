@@ -4,6 +4,10 @@ All notable changes to `legible` are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Added
+
+- The report warns, without failing, when `site_url` is a `*.workers.dev` address and `wrangler.toml` turns it off with `workers_dev = false`.
+
 ### Changed
 
 - `wrangler.toml` sets `workers_dev = false`: on Cloudflare Workers the site is only reachable at the domain connected to it. If your site uses its `*.workers.dev` address, keep `workers_dev = true` in your copy when you update.

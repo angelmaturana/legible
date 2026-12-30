@@ -96,6 +96,30 @@ class TestReadinessStates(ReadinessFixture):
         self.assertIn('ACCESSIBILITY TASKS (2)', rendered)
         self.assertIn('LEGIBLE PREVIEW READY', rendered)
 
+    def workers_dev_report(self, wrangler, site_url):
+        fixtures.write(self.root, 'wrangler.toml', wrangler)
+        return self.report(strict=True, minify=True, site_url_override=site_url)
+
+    def test_a_workers_dev_address_turned_off_is_a_warning_that_never_fails(self):
+        report = self.workers_dev_report('name = "x"\nworkers_dev = false\n\n[assets]\ndirectory = "./dist"\n',
+                                         'https://x.me.workers.dev')
+        self.assertEqual(report['status'], 'READY WITH REVIEW')
+        self.assertEqual(readiness.readiness_exit_code(report), 0)
+        self.assertEqual([(item['file'], item['severity']) for item in report['identity']['findings']],
+                         [('wrangler.toml', 'conditional')])
+        rendered = readiness.format_readiness_report(report)
+        self.assertRegex(rendered, r'(?m)^\[WARN\]  File +wrangler\.toml$')
+        self.assertIn('x.me.workers.dev will not answer', ' '.join(rendered.split()))
+
+    def test_workers_dev_is_not_mentioned_when_the_site_does_not_depend_on_it(self):
+        for wrangler, site_url in (
+                ('workers_dev = false\n', 'https://www.example-shop.com'),
+                ('workers_dev = true\n', 'https://x.me.workers.dev'),
+                ('# workers_dev = false\n', 'https://x.me.workers.dev'),
+                ('name = "x"\n[env.test]\nworkers_dev = false\n', 'https://x.me.workers.dev')):
+            with self.subTest(wrangler=wrangler, site_url=site_url):
+                self.assertEqual(self.workers_dev_report(wrangler, site_url)['identity']['findings'], [])
+
     def test_one_page_with_the_three_legal_texts_is_one_review_task(self):
         for slug in ('legal-notice', 'privacy-policy', 'cookie-policy'):
             (self.root / f'src/pages/{slug}/index.html').unlink()

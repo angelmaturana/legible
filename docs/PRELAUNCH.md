@@ -68,6 +68,10 @@ A sample value detected in generated public output is **blocking**, even when th
 
 A key of a public page that is one or two letters away from one Legible reads (`publsh: false`, `updted: 2026-01-01`) is ignored by the build, so a draft may be public. The audit names the page, the key and the one it resembles. Other keys of your own are not listed.
 
+### Address on Cloudflare Workers (conditional)
+
+If `site_url` is a `*.workers.dev` address and `wrangler.toml` has `workers_dev = false`, the site would have no public address once deployed. Set it to `true`, or connect a domain of your own and use it as `site_url`. With a domain of your own nothing is listed.
+
 ### Page load (conditional)
 
 The audit reads the built pages and stylesheet and lists what slows down a visit or contacts another company. None of it blocks: the owner may have a reason to keep it.
